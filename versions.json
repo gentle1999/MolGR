@@ -6,5 +6,13 @@
     "properties": {
       "commit": "c70929e5822ec25ebd543c62c3c622c44595f489"
     }
+  },
+  {
+    "version": "dev",
+    "title": "dev (main)",
+    "aliases": [],
+    "properties": {
+      "commit": "c70929e5822ec25ebd543c62c3c622c44595f489"
+    }
   }
 ]
