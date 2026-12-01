@@ -18,6 +18,7 @@ on:
       - 'uv.lock'
       - 'scripts/mkdocs_hooks.py'
       - 'scripts/archive_docs.sh'
+      - 'scripts/ci_run_docs.sh'
       - '.github/workflows/docs.yml'
   workflow_call:
     inputs:
@@ -56,7 +57,7 @@ jobs:
       - name: Build English and Chinese documentation
         env:
           MOLGR_DOCS_URL: https://gentle1999.github.io/MolGR/
-        run: uv run --locked --only-group docs --python 3.11 mkdocs build --strict
+        run: bash scripts/ci_run_docs.sh mkdocs build --strict
   archive:
     if: >-
       (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') ||
@@ -118,10 +119,10 @@ jobs:
               'any(.[]; .version == "baseline" and .properties.commit == $sha)' > /dev/null
           else
             git checkout --detach "$DOCS_BASELINE"
-            uv run --locked --only-group docs --python 3.11 bash scripts/archive_docs.sh baseline
+            bash scripts/ci_run_docs.sh bash scripts/archive_docs.sh baseline
           fi
           git checkout --detach "$DOCS_SOURCE"
-          uv run --locked --only-group docs --python 3.11 bash scripts/archive_docs.sh "$DOCS_VERSION"
+          bash scripts/ci_run_docs.sh bash scripts/archive_docs.sh "$DOCS_VERSION"
           git push origin gh-pages
           mkdir "$RUNNER_TEMP/pages"
           git archive gh-pages | tar -x -C "$RUNNER_TEMP/pages"
