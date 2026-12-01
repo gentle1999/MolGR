@@ -28,6 +28,29 @@ permissions:
   contents: read
 
 jobs:
+  docs-check:
+    name: Build bilingual documentation
+    concurrency:
+      group: docs-${{ github.ref }}
+      cancel-in-progress: true
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Build English and Chinese documentation
+        env:
+          MOLGR_DOCS_URL: https://gentle1999.github.io/MolGR/
+        run: bash scripts/ci_run_docs.sh mkdocs build --strict
+
   lint:
     needs: get-metadata
     name: Lint (ubuntu-latest, Py 3.11)

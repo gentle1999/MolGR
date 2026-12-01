@@ -1,8 +1,6 @@
 name: Documentation
 
 on:
-  pull_request:
-    branches: [main, develop]
   push:
     branches: [main]
     paths:
@@ -36,31 +34,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: docs-${{ github.event_name == 'pull_request' && github.ref || 'pages' }}
+  group: docs-pages
   queue: max
 
 jobs:
-  check:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.11'
-      - uses: astral-sh/setup-uv@v9.0.0
-        with:
-          enable-cache: true
-          cache-dependency-glob: uv.lock
-      - name: Build English and Chinese documentation
-        env:
-          MOLGR_DOCS_URL: https://gentle1999.github.io/MolGR/
-        run: bash scripts/ci_run_docs.sh mkdocs build --strict
   archive:
     if: >-
-      (github.event_name != 'pull_request' && github.ref == 'refs/heads/main') ||
+      github.ref == 'refs/heads/main' ||
       (github.event_name == 'release' && !github.event.release.prerelease &&
        github.event.release.target_commitish == 'main')
     runs-on: ubuntu-latest
