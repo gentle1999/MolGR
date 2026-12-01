@@ -1,77 +1,63 @@
-# 基于已发布分子几何的跨数据集评测
+# 复现数据集评测
 
-[English](README.md)
+先用仓库自带的 30 个结构检查环境。要复现评测图中的某一组结果，准备对应数据集的输入库，再选一个方法运行和汇总。[冻结评测结果](../../docs/benchmarks/results.zh-CN.md) · [评分协议](protocol.zh-CN.md) · [English](README.md)
 
-这个入口读取原始坐标，对每个入选构象重建，再按母分子等权汇总。
-复用[已有算法适配器](../smiles_xyz_benchmark/methods)和匹配规则，重建输入不含参考键。
-原始下载、压缩 SQLite 输入、工作进程日志和逐构象结果均保存在 Git 忽略目录。
+<a id="数据集"></a>
+<a id="参考答案与构象口径"></a>
+<a id="重建方法"></a>
+<a id="汇总"></a>
 
-## 数据集状态
+## 准备评测环境
 
-| 数据集 | 评估的分子类型 | 跨数据集对比采用的输入 |
-| --- | --- | --- |
-| [GEOM-QM9](https://doi.org/10.7910/DVN/JNGTDF) | 有机小分子 | 每个母分子固定取一个发布构象 |
-| [GEOM-Drugs](https://doi.org/10.7910/DVN/JNGTDF) | 药物样分子 | 固定抽取 100,000 个母分子，每个取一个构象 |
-| [BorylXAT-DB](https://doi.org/10.5281/zenodo.21330198) | 硼自由基及其卤原子转移反应组分 | 按结构键去重的优化反应物与产物，用映射反应 SMILES 作参考 |
-| [tmQMg-Corrected](https://github.com/gentle1999/tmQMg-Corrected) | 单重态过渡金属配合物 | 发布版中有原生 Lewis 参考图的结构 |
-| [BDE](https://doi.org/10.6084/m9.figshare.12158646.v1) | 有机小分子自由基碎片 | 每个含碳双重态碎片取发布 SDF 中的优化结构 |
+在 Linux 上从 MolGR 仓库根目录运行命令。首次使用时创建专用环境，之后在新的终端中只需执行第二行。[评测依赖与可选方法](../README.zh-CN.md#环境)
 
-跨数据集对比中，每次重建限时 10 秒，随后独立进行的参考图比较限时 5 秒。各数据集分别统计匹配率，分母包括重建失败和超时的输入。
+```bash
+bash scripts/benchmark_env.sh create
+source .venv-benchmark/bin/activate
+```
 
-## 参考答案与构象口径
+冻结评测的 MolGR 源码对应提交 [`b6b93d6`](https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4)。从头复现时可使用仓库提交 [`6dccf7b`](https://github.com/gentle1999/MolGR/commit/6dccf7b8f869edd23da878e95c858cc9c16e8310)，其中的 MolGR 源码相同，评测命令还支持独立设置参考图比较限时。
 
-[GEOM 官方示例](https://github.com/learningmatter-mit/geom/blob/master/tutorials/02_loading_rdkit_mols.ipynb)
-指出，部分几何发生了解离，其图结构会与母分子 SMILES 不同。因此每个构象使用它随附的
-`rd_mol` 图作为参考，母分子 SMILES 仅用于汇总分组。发布图由 xyz2mol 赋值，
-对这类算法而言，参考匹配率仍不构成独立的化学正确率。
-入选构象保留发布时的坐标、能量、简并度、来源 ID 和统计权重。
+## 用离线样例跑通流程
 
-下列两条 GEOM 命令均使用种子 `20261125`。QM9 按归档顺序为每个母分子选取一个构象，并记录每个入选构象的参考图状态。Drugs 对 `summary_drugs.json` 中去重的 pickle 路径按带种子的 SHA-256 排序，依次选出 100,000 个母分子。若归档成员缺失、构象集为空或抽中构象的参考图不合格，则顺延至下一个母分子。两套数据均由数据集名、种子和归档成员路径确定构象，通过拒绝采样均匀选取从零开始的构象编号。对合格参考图，若查询仅指定一个确切元素，可将其转换为普通 RDKit 原子用于评分，同时记录源图和评分图的哈希。
+下面三个命令依次准备 BorylXAT 样例、用 MolGR C++ 重建、生成报告。临时目录用于保存本次运行，不需要下载数据。
 
-[QM9 输入索引](manifests/geom-qm9.csv.gz)和 [Drugs 输入索引](manifests/geom-drugs.csv.gz)按输入库顺序列出实际选中的母分子和构象，格式为 gzip 压缩的 CSV。要读取某条记录的几何，从固定发布归档中打开 `archive_member` 指定的 pickle，取 `entry["conformers"][conformer_index]["rd_mol"]` 即可。
+```bash
+workdir=$(mktemp -d)
+python -m benchmarks.dataset_xyz_benchmark.prepare \
+  --dataset borylxat-fixtures --source tests/data/borylxat --out "$workdir/cases.sqlite"
+python -m benchmarks.dataset_xyz_benchmark.run \
+  --cases "$workdir/cases.sqlite" --method molgr_cpp --workers 1 \
+  --timeout 10 --comparison-timeout 5 --out "$workdir/run"
+python -m benchmarks.dataset_xyz_benchmark.report \
+  --cases "$workdir/cases.sqlite" --results "$workdir/run/molgr_cpp.sqlite" \
+  --out "$workdir/run/summary.json"
+```
 
-| 字段 | 含义 |
-| --- | --- |
-| `archive_parent_index` | 母分子在对应子集中从 0 开始的索引。按 tar 中的物理顺序，仅计入该子集的普通 `.pickle` 文件。 |
-| `conformer_index` | 在该母分子发布的 `conformers` 列表中从 0 开始的索引。 |
-| `case_id`、`source_geom_id` | 前者是从 1 开始的 SQLite 输入编号，后者是发布者给入选构象分配的 `geom_id`。 |
-| `reference_status` | 筛选 `valid` 即得实际评分清单。QM9 收录全部 133,232 条抽样记录，其中 133,123 条参与评分；Drugs 的 100,000 条均参与评分。 |
-| `sample_rank`（仅 Drugs） | 资格筛选和母分子去重前的抽样名次，从 1 开始。跳过的候选会留下空号。 |
-
-电荷来自数据源。GEOM 的零／一个形式自由基电子分别按源图推定为单重态／双重态；
-多自由基图不能单独确定自旋耦合，多重度保持未确定。
-
-BorylXAT 使用 Zenodo v2 的 `BorylXAT-DB.db`。每条反应关联四个独立优化的结构：反应物侧的硼自由基配合物（`complex_r`）和含氯底物（`Cl`），产物侧的硼氯配合物（`complex_p`）和碳自由基（`c_radical`）。坐标取各自 `GS_OPT` 计算的最后一帧。每个组分分别重建，重复出现的结构键只计一次。
-
-参考图来自反应记录中 mapped reaction SMILES 对应侧的片段。用映射号追踪从碳转移到硼的氯，确认片段角色；逐个验证显式氢和其他原子在两侧守恒。组分坐标保留其原始原子顺序，图比较允许原子重排。没有反应标注或标注冲突的结构单列为无法判定。
-
-BDE 使用 St. John 等人发布的优化结构 SDF。保留含碳且键表标有一个未配对电子的记录，并核对逐原子自旋密度（`AtomSpins`）之和在 1 的 ±0.0001 内。闭壳层母分子和无碳碎片不进入分母。电荷取自 SDF 的形式电荷，适配器接收显式氢坐标、总电荷和双重态多重度，各算法按自身接口取用。评分使用同一记录的键表。
-
-五套数据共用同一规则：对于中性开壳层输入，RDKit 和 xyz2mol_tm 通用入口分别使用 `allowChargedFragments=False` 和 `allow_charged_fragments=False` 启用自由基赋值。闭壳层和带净电荷的输入采用上游的形式电荷赋值。xyz2mol_tm 在每次调用中独立设置价态表，自由基模式对 C、N、O 价态的调整只对当前分子生效。xyzgraph 的输出转为 RDKit 图时，须禁用隐式补氢，因为 XYZ 已含全部氢原子。cell2mol v2 的分子 XYZ 入口接收总电荷，没有多重度参数。
-
-匹配允许共振，默认忽略立体标记和金属配位键。GEOM、BorylXAT 和 BDE 默认使用
-`max_resonance=5000`、比较限时 5 秒。tmQMg-Corrected 独立发布版的设置为 100,000 和 60 秒。跨数据集耗时对比沿用其 100,000 个状态的搜索预算，比较限时统一为 5 秒。
-通用导入器检查元素组成、源电荷、电子奇偶性和形式自由基数，但这些检查不证明化学正确性。
-tmQMg 的资格和输入多重度直接采用发布版，不能用形式自由基数重新推断耦合自旋。
-所有数据源均保存原生 RDKit 参考图和 SHA-256；SMILES 仅供展示，不参与参考图还原。
-旧 schema 1 输入库需重新准备。自旋未确定和参考排除数量保留在覆盖统计中，
-只有 `valid` 参考进入重建和评分队列。
+打开 `$workdir/run/summary.json`，确认 `complete` 为 `true`，`eligible_conformers` 和 `matched_conformers` 都是 30。样例报告标记为 `pilot: true`。
 
 ## 准备本地数据
 
-使用[基准环境](../README.zh-CN.md)。GEOM 官方文件约 50 GB，导入后的数据库还需要额外空间。
-此发布版的 `.tar.gz` 实际为未压缩 tar。导入器顺序读取成员，不解包全部文件；
-反序列化时仅允许 RDKit 分子构造器。
+每套数据只需准备一次，各方法共用同一份 SQLite 输入库。选择要复现的数据集，展开下载与导入命令。GEOM 的两套数据共用一个约 50 GB 的归档，另需为输入库预留空间。
+
+| 数据集 | 输入库文件名 | 完整导入后的合格结构数 |
+| --- | --- | ---: |
+| GEOM-QM9 | `geom-qm9.sqlite` | 133,123 |
+| GEOM-Drugs | `geom-drugs.sqlite` | 100,000 |
+| BorylXAT-DB | `borylxat-optimized.sqlite` | 8,898 |
+| BDE | `bde.sqlite` | 246,323 |
+| tmQMg-Corrected | `tmqmg-corrected.sqlite` | 72,040 |
+
+输入库统一写入 `.local/datasets/benchmark-cases/`。导入若中断，重新准备时指定新的输出文件。完整评测请省略 `--limit-molecules`。
+
+<details class="rule" markdown="1">
+<summary>GEOM-QM9 和 GEOM-Drugs：下载一次，分别生成输入库</summary>
 
 ```bash
 mkdir -p .local/datasets/geom
 curl --fail --location --continue-at - \
   'https://dataverse.harvard.edu/api/access/datafile/4327252?format=original' \
   --output .local/datasets/geom/rdkit_folder.tar.gz
-mkdir -p .local/datasets/borylxat/21330198
-curl --fail --location --continue-at - \
-  'https://zenodo.org/records/21330198/files/BorylXAT-DB.db?download=1' \
-  --output .local/datasets/borylxat/21330198/BorylXAT-DB.db
 
 python -m benchmarks.dataset_xyz_benchmark.prepare \
   --dataset geom-qm9 --source .local/datasets/geom/rdkit_folder.tar.gz \
@@ -79,10 +65,34 @@ python -m benchmarks.dataset_xyz_benchmark.prepare \
 python -m benchmarks.dataset_xyz_benchmark.prepare \
   --dataset geom-drugs --source .local/datasets/geom/rdkit_folder.tar.gz \
   --out .local/datasets/benchmark-cases/geom-drugs.sqlite
+```
+
+固定归档为 50,137,579,520 字节，MD5 为 `e8f2168b7050652db22c976be25c450e`。扩展名虽为 `.tar.gz`，内容为未压缩 tar，导入器顺序读取，仅允许 RDKit 分子构造器反序列化。试跑时加 `--limit-molecules N` 会取前 N 个母分子的全部构象。固定评测的实际选择见两个输入索引。[QM9](manifests/geom-qm9.csv.gz) · [Drugs](manifests/geom-drugs.csv.gz)
+
+</details>
+
+<details class="rule" markdown="1">
+<summary>BorylXAT-DB：下载并导入优化结构</summary>
+
+```bash
+mkdir -p .local/datasets/borylxat/21330198
+curl --fail --location --continue-at - \
+  'https://zenodo.org/records/21330198/files/BorylXAT-DB.db?download=1' \
+  --output .local/datasets/borylxat/21330198/BorylXAT-DB.db
+
 python -m benchmarks.dataset_xyz_benchmark.prepare \
   --dataset borylxat --source .local/datasets/borylxat/21330198/BorylXAT-DB.db \
   --out .local/datasets/benchmark-cases/borylxat-optimized.sqlite
+```
 
+导入器按发布记录校验数据库大小和 MD5。若已有旧输入库，用新文件重新导入，以使用各组分独立优化的坐标与反应标注。
+
+</details>
+
+<details class="rule" markdown="1">
+<summary>BDE：下载并导入自由基碎片</summary>
+
+```bash
 mkdir -p .local/datasets/bde
 curl --fail --location --continue-at - \
   https://ndownloader.figshare.com/files/22357962 \
@@ -92,24 +102,14 @@ python -m benchmarks.dataset_xyz_benchmark.prepare \
   --out .local/datasets/benchmark-cases/bde.sqlite
 ```
 
-固定的 GEOM 文件为 50,137,579,520 字节，MD5 为
-`e8f2168b7050652db22c976be25c450e`。BorylXAT 导入校验发布数据库的大小和 MD5；已有输入库需重新准备，以使用独立优化的坐标与反应标注。
-GEOM 的 `--limit-molecules N` 按归档顺序取前 N 个母分子的**全部构象**，并将输入库标记为 pilot。复现上表的正式 benchmark 时省略该选项。
-导入中断后保留未完成标记，不能开始评测；重新导入需使用新的输出文件。
+</details>
 
-另有独立的 Zenodo 回归夹具，可离线运行：
+### tmQMg-Corrected
 
-```bash
-python -m benchmarks.dataset_xyz_benchmark.prepare \
-  --dataset borylxat-fixtures --source tests/data/borylxat \
-  --out .local/datasets/benchmark-cases/borylxat-fixtures.sqlite
-```
+从独立仓库获取发布版 `v2026-11-23`。已有完整副本时，可直接将准备命令的 `--source` 指向该目录。[固定数据版本](https://github.com/gentle1999/tmQMg-Corrected/tree/aac372de0e859a6daf451084abe84a9ae58ad8e6)
 
-## tmQMg-Corrected
-
-唯一标准是 [tmQMg-Corrected 2026-11-23](https://github.com/gentle1999/tmQMg-Corrected)，
-固定 tag `v2026-11-23`、revision `aac372de0e859a6daf451084abe84a9ae58ad8e6`。
-数据在独立仓库维护，不随 MolGR 打包。下载较大；从 MolGR 根目录运行：
+<details class="rule" markdown="1">
+<summary>下载、核对提交并导入</summary>
 
 ```bash
 git clone --depth 1 --branch v2026-11-23 \
@@ -121,6 +121,91 @@ git -C .local/datasets/tmqmg-corrected rev-parse HEAD
 python -m benchmarks.dataset_xyz_benchmark.prepare \
   --dataset tmqmg-corrected --source .local/datasets/tmqmg-corrected \
   --out .local/datasets/benchmark-cases/tmqmg-corrected.sqlite
+```
+
+</details>
+
+<details class="rule" markdown="1">
+<summary>核对发布版覆盖范围、文件和署名</summary>
+
+发布版共有 74,547 个输入，72,040 个有原生 Lewis 参考图。其余 2,507 个只进入覆盖统计，包括 1,189 个硼簇、354 个硼氢桥、770 个缺氢输入和 194 个因电子态证据被排除的输入。发布版收录的单重态配体双自由基照常参与评分。
+
+- **输入与参考图。** 重建只接收 XYZ、源电荷和多重度。评分直接读取校正发布版的原生 Lewis 图。上游原始 SMILES 由 xyz2mol_tm 的 Hückel 方法生成，仓库自带的离线样例是校正发布版的回归子集。[原始数据说明](https://github.com/uiocompcat/tmQMg#data) · [离线样例](../../tests/data/tmqmg/README.md)
+- **文件校验。** Layout v4 需要完整的 `data/*.sdf` 和 `evidence/inputs/` 下的 XYZ、JSONL。清单路径相对于发布仓库根目录，清单 SHA-256 为 `ea04563079dfe4344601f6c896e36c24a847a69e4f320ec4f906a69203c3faf3`。导入器验证清单、所读分片、XYZ 身份和原生图哈希，完整导入还核对发布总数。
+- **小规模试跑。** 在准备命令中加 `--limit-molecules 10`，并使用新的输入库和结果目录。它按来源顺序取前 10 个母分子，其中可能包含排除项。
+- **数据署名。** 新增 Lewis 标注使用 CC BY 4.0。引用 tmQMg 和 tmQMg-Corrected，注明发布版及所作修改。[数据许可与署名要求](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md)
+
+</details>
+
+如需在开发中快速检查 tmQMg 全集，可跳到[原生批处理吞吐](#测量原生批处理吞吐)。
+
+## 测量与续跑
+
+以 GEOM-Drugs 和 MolGR C++ 为例。把 `cases` 换成上表中相应的输入库，并为该数据集指定结果目录。每次只运行一种方法。
+
+```bash
+cases=.local/datasets/benchmark-cases/geom-drugs.sqlite
+out=.local/reports/dataset-performance/geom-drugs
+method=molgr_cpp
+
+python -m benchmarks.dataset_xyz_benchmark.run \
+  --cases "$cases" --out "$out" --method "$method" \
+  --workers 64 --timeout 10 --comparison-timeout 5
+```
+
+**五套数据统一使用 10 秒重建、5 秒参考图比较**，包括 tmQMg-Corrected。每个工作进程绑定一个逻辑 CPU，使用一个原生线程。只核对匹配结果时也可以减少工作进程数，比较耗时则需同时核对硬件和并发配置。
+
+**中断后**，用相同参数和输出目录重跑即可续接已写入的记录。输入哈希、代码、原生扩展、依赖版本、CPU 分配或限时变化时，改用新的结果目录。
+
+<details class="rule" markdown="1">
+<summary>切换重建方法</summary>
+
+将上例的 `method` 换成所需方法，随后运行同一条测量命令和下方的汇总命令。
+
+| 方法 | `--method` |
+| --- | --- |
+| MolGR C++ / Python | `molgr_cpp` / `molgr_fallback` |
+| RDKit / Open Babel | `rdkit_determine_bonds` / `openbabel_read_xyz` |
+| cell2mol v2 / xyzgraph | `cell2mol_v2` / `xyzgraph_cheminf_full` |
+| xyz2mol_tm | `xyz2mol_tm` |
+
+`xyz2mol_tm` 在计时前按 XYZ 中的元素选入口。含上游过渡金属列表中的元素（包括 La 和 Lu）时走 Hückel 路径，其余走通用入口。每条结果的 `upstream_entry` 记录实际入口。单独测试通用入口时可用 `xyz2mol_tm_local`。
+
+cell2mol 输出中仅指定一个元素的 RDKit 查询原子会转为普通原子，保留原子顺序、键、电荷、同位素、立体标记、氢数、自由基数和坐标。有歧义的原子或键查询记为错误。
+
+</details>
+
+<details class="rule" markdown="1">
+<summary>计时范围与默认限时</summary>
+
+Linux 入口使用持久的 spawn 工作进程。逐例重建计时包含适配器转换与后处理，输入读取、进程启动、预热和参考图比较另计。省略限时参数时，默认重建限时为 30 秒，比较限时取数据源配置（tmQMg-Corrected 为 60 秒）。显式设置的比较限时可缩短来源限时。
+
+</details>
+
+## 汇总并核对结果
+
+在同一终端中，用刚才的输入库和方法名生成报告。
+
+```bash
+python -m benchmarks.dataset_xyz_benchmark.report \
+  --cases "$cases" --results "$out/$method.sqlite" \
+  --out "$out/$method-summary.json"
+```
+
+1. 检查 `complete` 为 `true`、`pilot` 为 `false`，确认处理的是完整数据集。
+2. 核对 `eligible_conformers` 与上表一致，再将 `matched_conformers` 与冻结汇总 CSV 中同一数据集、同一方法的 `match` 列比较。[下载汇总 CSV](../../docs/benchmarks/results.csv)
+3. 结果有差异时，查看 `<method>.sqlite` 中的逐例判定及工作进程日志。崩溃、超时也会记录，接口报错后仍返回的图会进入比较。运行环境、来源策略和实际限时见 `<method>-provenance.json`。
+
+运行尚未完成时，可给汇总命令加 `--allow-partial` 查看进度。此时报告仍用完整的合格样本数作分母，并标记为未完成。
+
+## 测量原生批处理吞吐
+
+开发时可用以下两个入口检查吞吐。冻结评测图中的逐结构耗时使用上文的 `run` 入口测量。
+
+<details class="rule" markdown="1">
+<summary>在 tmQMg-Corrected 全集上检查重建与评分</summary>
+
+```bash
 python -m benchmarks.dataset_xyz_benchmark.native_batch \
   --cases .local/datasets/benchmark-cases/tmqmg-corrected.sqlite \
   --workers 8 --checkers 4 \
@@ -131,71 +216,18 @@ python -m benchmarks.dataset_xyz_benchmark.report \
   --out .local/reports/dataset-performance/tmqmg-corrected-batch/molgr_cpp-summary.json
 ```
 
-开发期全量判定默认使用 8 个原生重建线程和 4 个独立的 RDKit 后处理与评分进程。每例只重建一次。评分端保留双精度坐标和 MolGR 电子属性，按发布版规则比较实际分子图。日志给出含检查的端到端吞吐。需要逐分子延迟或进程隔离的硬超时控制时，使用通用的 `run` 入口。相同来源和配置可从已写入的批次继续。
+默认用 8 个原生重建线程和 4 个独立的 RDKit 后处理与评分进程，每例重建一次。评分端保留双精度坐标和 MolGR 电子属性。日志给出端到端吞吐，来源与配置相同时可从已写入的批次继续。
 
-- Manifest SHA-256：`ea04563079dfe4344601f6c896e36c24a847a69e4f320ec4f906a69203c3faf3`。
-- Layout v4：`data/*.sdf`、`evidence/inputs/*.xyz`、`evidence/inputs/*.jsonl`，
-  manifest 使用相对仓库根目录的路径。只有 SDF 的归档不足以重建。
-- 74,547 个输入中，72,040 个有发布的原生 Lewis 图；2,507 个排除项包括
-  1,189 个硼簇、354 个硼氢桥、770 个缺氢输入和 194 个因电子态证据排除的输入。发布版保留的单重态配体双自由基进入准确率分母；
-  MolGR 按总自由基预算重建，无法匹配这些参考图时按实际结果计分。
+</details>
 
-可用 `--source` 指定其他完整 checkout。导入器验证固定 manifest、所读 XYZ/SDF 分片哈希、
-原始 XYZ 身份和原生图哈希，不隐式下载、不退回旧草案或原始 CSV 标签。
-完整导入还检查分片及全量计数。排除项保留在覆盖统计，不进入评测队列；
-报告同时携带发布版总量、排除分类、实际导入范围和比较策略。
-小规模检查在准备时添加 `--limit-molecules 10`，并使用新的输入库和结果目录。
-该选项按源顺序选择母分子（包括排除项），不是随机样本，也不是按合格目标编号选择。
-
-重建只接收 XYZ、源电荷和源多重度；参考键、原子电子赋值及本地历史答案不进入重建。
-比较直接使用发布的原生图，不接受本地备选答案，不按 SMILES 往返重建参考图。
-[离线 fixtures](../../tests/data/tmqmg/README.md) 只是发布版的回归子集，不是第二套标准。
-旧草案的 **99.41% / 72,578 个目标** 不能作为本发布版成绩。
-
-新增 Lewis 标注采用 **CC BY 4.0**：注明 tmQMg-Corrected、固定发布版及所作变更，并引用 tmQMg。
-参见上游[数据许可与署名](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md)。
-MolGR 的软件许可不替代数据许可。
-
-## 测量与续跑
-
-每种方法独立运行，多进程分配分子／构象，每个工作进程绑定一个逻辑 CPU，内部一个原生线程。
-Linux 入口使用持久的 spawn 工作进程，默认重建限时 30 秒，匹配限时由数据源配置决定。
-复现五套数据的对比时，全部使用 `--timeout 10 --comparison-timeout 5`，包括 tmQMg-Corrected。
-省略 `--comparison-timeout` 时沿用数据源默认值（tmQMg-Corrected 为 60 秒）。显式限时可以缩短发布版的时限。运行记录分别保存来源策略和实际策略。不同限时的结果写入不同目录。
-进程崩溃和超时仍写入结果；算法报错后保留的图照常匹配。
-计时不包含输入读取、进程启动、预热和参考匹配。
-五套数据均可使用 `--method xyz2mol_tm`。工作进程在计时前读取每个 XYZ 的元素符号。含上游 TMC 列表中任一元素（包括 La 和 Lu）的结构走 Hückel 入口，其余结构走 `xyz2mol_local.xyz2mol`。逐条结果中的 `upstream_entry` 记录实际入口。显式传入 `--method xyz2mol_tm_local` 仍可直接使用通用入口。
+<details class="rule" markdown="1">
+<summary>用回归样例测量本机吞吐</summary>
 
 ```bash
-python -m benchmarks.dataset_xyz_benchmark.run \
-  --cases .local/datasets/benchmark-cases/geom-drugs.sqlite \
-  --method molgr_cpp --workers 64 --timeout 10 --comparison-timeout 5 \
-  --out .local/reports/dataset-performance/geom-drugs
-python -m benchmarks.dataset_xyz_benchmark.report \
-  --cases .local/datasets/benchmark-cases/geom-drugs.sqlite \
-  --results .local/reports/dataset-performance/geom-drugs/molgr_cpp.sqlite \
-  --out .local/reports/dataset-performance/geom-drugs/molgr_cpp-summary.json
+uv run --frozen python benchmarks/native_batch_throughput.py \
+  --mode cpp_batch --workers 0 --items 1000 --repeats 3 --warmup 1
 ```
 
-依次替换为 `rdkit_determine_bonds`、`openbabel_read_xyz`、`cell2mol_v2`、
-`xyzgraph_cheminf_full` 和 `molgr_fallback`。同一输出目录仅在输入哈希、代码、原生二进制、
-依赖版本、CPU 和限时设置一致时续跑，不把不同代码版本的耗时混成一组结果。
+`cpp_batch` 测量端到端吞吐。只测原生层时，将 `--mode` 改为 `cpp_native_batch`。
 
-
-cell2mol 的有机输出可能残留仅限定元素的 RDKit 查询原子。适配器将其普通原子字段复制为
-确定的原子，保留键、电荷、同位素、立体标记、氢数、自由基数、原子顺序和坐标。
-有歧义的原子或键查询仍报错；此转换使图可以比较，不改变上游的化学赋值。
-
-每种方法写入 `<method>.sqlite`、`<method>-provenance.json` 和工作进程日志；
-报告 JSON 包含来源／运行溯源、比较配置、覆盖范围和汇总比例，不另写 tmQMg 专用 CSV。
-
-## 汇总
-
-设分子 *i* 有 *nᵢ* 个可用参考构象，其中 *mᵢ* 个匹配，主匹配率是各分子
-*mᵢ / nᵢ* 的平均值，每个分子权重相同。同时报告**全部可用构象均匹配**的分子比例，
-以及不加权的逐构象匹配率。超时、无输出图和无法判定均不计为匹配。
-参考排除与算法无关，必须与各项匹配率一起报告覆盖范围。
-
-汇总器默认拒绝未完成的运行。`--allow-partial` 可查看进度，但保留完整可用参考分母，
-并标记为未完成。pilot 不会被自动提升为全量结果。
-完整数据和测试完成前，不发布跨数据集的主性能图。
+</details>

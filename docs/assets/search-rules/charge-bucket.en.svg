@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="152" viewBox="0 0 600 152" role="img" aria-labelledby="title">
+  <title id="title">Swapping metal charges leaves both ligand targets unchanged.</title>
+  <rect width="600" height="152" fill="white"/>
+  <g font-family="WenQuanYi Micro Hei,Microsoft YaHei,PingFang SC,sans-serif" text-anchor="middle" fill="#243741">
+    <g font-size="15"><text x="54" y="24">State</text><text x="155" y="24">Site A</text><text x="241" y="24">Site B</text></g>
+    <path d="M20 36H280" stroke="#d3dedb"/>
+    <g font-size="21"><text x="54" y="72">I</text><text x="155" y="72">+1</text><text x="241" y="72">+2</text>
+    <text x="54" y="123">II</text><text x="155" y="123">+2</text><text x="241" y="123">+1</text></g>
+    <path d="M275 65H308L343 90H364 M275 115H308L343 90" fill="none" stroke="#849c98" stroke-width="1.6"/>
+    <rect x="365" y="52" width="212" height="78" rx="6" fill="#e6f2ef"/>
+    <text x="471" y="83" font-size="17" fill="#17665f">One ligand search</text><text x="471" y="112" font-size="20">(q, r) = (−3, 0)</text>
+  </g>
+</svg>

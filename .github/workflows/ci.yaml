@@ -431,3 +431,13 @@ jobs:
         with:
           tag_name: ${{ needs.get-metadata.outputs.release_tag }}
           files: dist/*
+
+  publish-release-docs:
+    needs: [deploy, get-metadata]
+    uses: ./.github/workflows/docs.yml
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    with:
+      release_tag: ${{ needs.get-metadata.outputs.release_tag }}

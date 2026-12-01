@@ -1,109 +1,41 @@
-# SMILES/XYZ Benchmark
+# 从 SMILES 评测重建
 
-[English](README.md) | [中文](README.zh-CN.md)
+给定一列 SMILES，运行器用 RDKit 生成三维坐标，再检查各方法能否从坐标重建原始分子图。这个入口适合用一份小清单做回归检查。[English](README.md)
 
-这个 benchmark 在由 SMILES 生成的 XYZ case 上比较分子重建方法。它适合快速回归检查，
-因为输入文件紧凑，并且 RDKit 可以提供参考分子。
+## 运行样例
 
-## Case 准备
-
-对每个 SMILES 条目，[`../../scripts/molgr_cases_smiles_csv.py`](../../scripts/molgr_cases_smiles_csv.py) 会：
-
-1. 使用 RDKit 解析 SMILES。
-2. 生成 canonical reference SMILES。
-3. 添加氢原子。
-4. 使用 RDKit 嵌入 3D 构象。
-5. 使用 UFF 优化构象。
-6. 计算总形式电荷和自由基电子数。
-7. 将分子转换为 XYZ block。
-
-如果 case 准备失败，benchmark 会为每个方法记录一行 skipped。
-
-## 方法
-
-Benchmark 使用 [`methods/__init__.py`](methods/__init__.py) 中的共享方法注册表：
-
-- `rdkit_determine_bonds`
-- `openbabel_read_xyz`
-- `cell2mol_v2`
-- `molgr_fallback`
-- `molgr_cpp`
-- `xyzgraph_cheminf_full`
-- `xyz2mol_tm`（可选，面向过渡金属配合物）
-
-## 环境
-
-使用 [`../README.zh-CN.md`](../README.zh-CN.md) 中说明的专用 benchmark 环境。
-该环境使用 Python `>=3.10,<3.12`，benchmark-only 依赖位于 [`../pyproject.toml`](../pyproject.toml)。
-
-默认按行串行执行；`molgr_cpp` 的单分子调用仍保留后端 target-bucket 并行。需要批量
-吞吐时可给入口增加 `--jobs N`，由 native batch 池统一管理 C++ worker。
-
-在仓库根目录创建或刷新环境：
+在仓库根目录激活评测环境，取示例文件中的前 10 个分子。首次使用时，先[创建评测环境](../README.zh-CN.md#环境)。
 
 ```bash
-bash scripts/benchmark_env.sh create
-```
-
-## 运行
-
-推荐直接运行：
-
-```bash
-bash scripts/benchmark_env.sh run python benchmarks/smiles_xyz_benchmark/run.py \
-  --input tests/test_cases.csv \
-  --limit 10 \
+source .venv-benchmark/bin/activate
+python -m benchmarks.smiles_xyz_benchmark.run \
+  --input tests/test_cases.csv --limit 10 \
   --out benchmarks/_runs/smiles-demo
 ```
 
-如果需要连续运行 benchmark 命令，可以切换当前 shell：
+打开输出目录下的 `results.csv`。默认七种方法各尝试 10 个输入，共 70 条记录。`summary.csv` 每种方法一行，给出匹配数和耗时统计。[CSV 字段与匹配率分母](../README.zh-CN.md#结果解读)
 
-```bash
-eval "$(bash scripts/benchmark_env.sh env)"
+## 换成自己的 SMILES
+
+准备一个 UTF-8 文本文件，每个非空行写一个 SMILES，把 `--input` 改为该文件路径。下面是可以直接读取的单列格式：
+
+```text
+smiles
+CCO
+c1ccccc1
 ```
 
-然后运行：
+表头可省略，也可写成 `smiles`、`canonicalsmiles` 或 `canonicalsmi`。若第一行是 `general`，第二行可使用上述任一表头。运行器先跳过空行和表头，再用 `--limit` 截取条目。[仓库示例文件](../../tests/test_cases.csv)
 
-```bash
-uv run python benchmarks/smiles_xyz_benchmark/run.py \
-  --input tests/test_cases.csv \
-  --limit 10 \
-  --out benchmarks/_runs/smiles-demo
-```
+## 坐标与参考图
 
-恢复默认项目环境：
+1. RDKit 解析输入 SMILES，保留源分子作参考，同时生成规范 SMILES 供结果表展示。
+2. 给分子加显式氢，用固定随机种子嵌入三维构象，再用 UFF 力场优化坐标。
+3. 从含氢结构计算总形式电荷和自由基电子数，生成 XYZ 供各方法重建。若准备失败，该输入在每种方法下都记为 `skipped`。[输入处理代码](../../scripts/molgr_cases_smiles_csv.py)
 
-```bash
-unset UV_PROJECT UV_PROJECT_ENVIRONMENT UV_PYTHON
-```
+<details class="rule" markdown="1">
+<summary>比较两次运行或测量 MolGR C++ 批量吞吐</summary>
 
-## 输入
+比较两次运行时，使用相同输入、条目数、方法注册表和依赖锁文件，记录 Git 提交并分别保存输出。默认按样本串行运行，MolGR C++ 保留单个分子内部的并行搜索。在命令末尾加 `--jobs N`（N 大于 1），MolGR C++ 改用原生批处理调度多个样本。[评测依赖锁文件](../uv.lock)
 
-`--input` 指向包含 SMILES 的文本或 CSV 风格文件。loader 接受：
-
-- 每个非空行一个 SMILES 的普通文件
-- 名为 `smiles` 的表头
-- 名为 `canonicalsmiles` 的表头
-- 名为 `canonicalsmi` 的表头
-- 两行 `general` + SMILES 表头布局
-
-`--limit` 在表头解析后生效，用于限制本次运行使用的 SMILES 条目数。
-
-## 输出
-
-输出目录包含：
-
-- `results.csv`：每个 `(case, method)` 运行一行。
-- `summary.csv`：按方法聚合的数量和延迟统计。
-
-CSV schema 与 `molfile_xyz_benchmark` 共享。可用的计时字段会被展开，
-`timing_ms_breakdown_json` 保留完整计时字典。
-
-## 可复现性
-
-为了比较不同运行：
-
-- 固定输入文件和 `--limit`
-- 固定方法注册表
-- 使用同一个 [`../uv.lock`](../uv.lock)
-- 记录 Git commit 和输出目录名
+</details>

@@ -1,8 +1,7 @@
 [project]
 name = "molgr"
-dynamic = ["version"]
+dynamic = ["version", "readme"]
 description = "Reconstruct molecular graphs from XYZ coordinates with RDKit and Open Babel."
-readme = "README.md"
 license = { file = "LICENSE" }
 authors = [{ name = "Miao-jiong Tang" }, { name = "Ying-zi Luo" }]
 maintainers = [{ name = "Miao-jiong Tang", email = "mj_t@zju.edu.cn" }]
@@ -53,7 +52,7 @@ dependencies = [
 [project.urls]
 Homepage = "https://github.com/gentle1999/MolGR"
 Repository = "https://github.com/gentle1999/MolGR"
-Documentation = "https://github.com/gentle1999/MolGR/tree/main/docs"
+Documentation = "https://gentle1999.github.io/MolGR/"
 Issues = "https://github.com/gentle1999/MolGR/issues"
 
 [build-system]
@@ -79,10 +78,20 @@ sdist.include = ["src/molgr/_version.py"]
 [[tool.dynamic-metadata]]
 provider = "scikit_build_core.metadata.setuptools_scm"
 
+[[tool.dynamic-metadata]]
+provider = { path = "scripts", module = "pypi_readme" }
+
 [tool.setuptools_scm]
 write_to = "src/molgr/_version.py"
 
 [dependency-groups]
+docs = [
+    "mkdocs==1.6.1",
+    "mkdocs-material==9.7.6",
+    "mkdocs-static-i18n==1.3.1",
+    "jieba==0.42.1",
+    "mike==2.2.0",
+]
 dev = [
     "ipykernel",
     "ipywidgets",
@@ -103,6 +112,9 @@ dev = [
     "rdkit-dof>=0.2.1",
     "pyright>=1.1.408",
 ]
+
+[tool.uv.dependency-groups]
+docs = { requires-python = ">=3.10" }
 
 [tool.ruff]
 exclude = [".git", ".venv", "__pycache__", "build", "dist"]
