@@ -365,26 +365,24 @@ def xyz_to_rdmol(
 
     Examples
     --------
+    Reconstruct a square-planar tetrachloroplatinate(II) ion from idealized
+    coordinates in angstroms. Supply charge -2 and singlet multiplicity.
+
+    >>> from rdkit import Chem
     >>> from molgr.interface import xyz_to_rdmol
-    >>> water = "3\nwater\nO 0 0 0\nH 0.7586 0 0.5043\nH -0.7586 0 0.5043\n"
-    >>> mol = xyz_to_rdmol(water)
+    >>> xyz = "5\n[PtCl4]2-\nPt 0 0 0\nCl 2.3 0 0\nCl 0 2.3 0\nCl -2.3 0 0\nCl 0 -2.3 0\n"
+    >>> mol = xyz_to_rdmol(xyz, total_charge=-2, spin_multiplicity=1)
     >>> mol.GetNumAtoms(), mol.GetNumBonds(), mol.GetConformer().Is3D()
-    (3, 2, True)
+    (5, 4, True)
+    >>> Chem.GetFormalCharge(mol), mol.GetAtomWithIdx(0).GetFormalCharge()
+    (-2, 2)
 
-    Pass the electronic state explicitly for an ion. A chloride ion has 18
-    electrons and a singlet ground state.
-
-    >>> from rdkit.Chem.rdmolops import GetFormalCharge
-    >>> chloride = xyz_to_rdmol("1\nchloride\nCl 0 0 0\n", total_charge=-1, spin_multiplicity=1)
-    >>> GetFormalCharge(chloride)
-    -1
-
-    Water has ten electrons. Requesting a doublet fails input validation
+    The ion has 148 electrons. Requesting a doublet fails input validation
     before either backend runs.
 
     >>> from molgr import ReconstructionError
     >>> try:
-    ...     xyz_to_rdmol(water, spin_multiplicity=2)
+    ...     xyz_to_rdmol(xyz, total_charge=-2, spin_multiplicity=2)
     ... except ReconstructionError as exc:
     ...     print(exc.diagnostics.code.value, exc.diagnostics.stage)
     INVALID_ELECTRONIC_TARGET input.electronic_state

@@ -458,3 +458,7 @@ image
 /datasets/tmqmg/
 /datasets/tmqmg-corrected/
 /tests/data/**/*.sqlite*
+
+# Historical benchmark exports belong under .local/reports/.
+/docs/assets/tmqmg-performance*
+/docs/assets/TMQMG_PERFORMANCE*.md

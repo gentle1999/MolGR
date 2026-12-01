@@ -166,10 +166,9 @@ release:
 	@echo "---------------------------------------------------"
 	@echo "Since you are using CI/CD driven releases:"
 	@echo "1. Commit all your changes."
-	@echo "2. Go to your repository release page:"
-	@echo "   🔗 GitHub: https://github.com/YourUser/$(PACKAGE_NAME)/releases/new"
-	@echo "   🔗 Gitea:  (Your Gitea URL)/$(PACKAGE_NAME)/releases/new"
-	@echo "3. Draft a new release and create a tag (e.g., v0.1.0)."
+	@echo "2. Create a stable vX.Y.Z tag on main and push it to GitHub."
+	@echo "3. Publish a GitHub Release for that tag targeting main, with prerelease cleared."
+	@echo "   https://github.com/gentle1999/MolGR/releases/new"
 	@echo "---------------------------------------------------"
 
 # =============================================================================

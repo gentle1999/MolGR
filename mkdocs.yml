@@ -1,0 +1,107 @@
+site_name: MolGR
+site_url: !ENV MOLGR_DOCS_URL
+strict: !ENV [MOLGR_DOCS_STRICT, false]
+site_description: Molecular graph reconstruction from XYZ coordinates, charge and spin multiplicity.
+repo_url: https://github.com/gentle1999/MolGR
+repo_name: gentle1999/MolGR
+use_directory_urls: false
+theme:
+  name: material
+  font: false
+  features:
+    - navigation.tabs
+    - navigation.top
+    - content.code.copy
+plugins:
+  - search:
+      lang: [en, zh]
+  - i18n:
+      docs_structure: suffix
+      languages:
+        - locale: en
+          name: English
+          default: true
+        - locale: zh-CN
+          name: 简体中文
+          theme:
+            language: zh
+          nav_translations:
+            Documentation: 文档目录
+            Start: 入门
+            User guides: 操作指南
+            Reconstruction: 重建分子
+            Batches: 批量处理
+            Diagnostics: 排查失败
+            Algorithm: 算法
+            Reconstruction model: 重建模型
+            Architecture: 架构总览
+            Search and ranking: 搜索与排序
+            Benchmarks: 基准测试
+            Results: 评测结果
+            Scoring protocol: 评分协议
+            Reproduction guide: 复现指南
+            Benchmark environment: 评测环境
+            SMILES inputs: SMILES 输入
+            Molfile inputs: Molfile 输入
+            Reference: 参考
+            API: 重建 API
+            Graph equivalence: 图等价判定
+            SMILES round trips: SMILES 往返校验
+            Development: 开发
+            Build and test: 构建与测试
+            Backend validation: 后端验证
+            Figures: 文档插图
+            Release: 发布流程
+extra:
+  version:
+    provider: mike
+extra_css:
+  - docs/stylesheets/search-rules.css
+markdown_extensions:
+  - md_in_html
+  - tables
+  - attr_list
+  - toc:
+      slugify: !!python/name:markdown.extensions.toc.slugify_unicode
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+hooks:
+  - scripts/mkdocs_hooks.py
+validation:
+  nav:
+    omitted_files: warn
+  links:
+    not_found: warn
+    anchors: warn
+
+nav:
+  - MolGR: README.md
+  - Documentation: docs/README.md
+  - Start: docs/tutorials/first-reconstruction.md
+  - User guides:
+      - Reconstruction: docs/usage/USAGE.md
+      - Batches: docs/usage/batches.md
+      - Diagnostics: docs/usage/diagnostics.md
+  - Algorithm:
+      - Reconstruction model: docs/explanation/reconstruction-model.md
+      - Architecture: docs/architecture/ALGORITHM_ARCHITECTURE.md
+      - Search and ranking: docs/architecture/search-rules.md
+  - Benchmarks:
+      - Results: docs/benchmarks/results.md
+      - Scoring protocol: benchmarks/dataset_xyz_benchmark/protocol.md
+      - Reproduction guide: benchmarks/dataset_xyz_benchmark/README.md
+      - Benchmark environment: benchmarks/README.md
+      - SMILES inputs: benchmarks/smiles_xyz_benchmark/README.md
+      - Molfile inputs: benchmarks/molfile_xyz_benchmark/README.md
+  - Reference:
+      - API: docs/reference/api.md
+      - Graph equivalence: docs/evaluator-contract.md
+      - SMILES round trips: docs/smiles-roundtrip.md
+  - Development:
+      - Build and test: docs/development/DEVELOPMENT.md
+      - Backend validation: docs/development/backend-validation.md
+      - Figures: docs/assets/README.md
+      - Release: docs/release/DEVELOPMENT_RELEASE_GUIDE.md

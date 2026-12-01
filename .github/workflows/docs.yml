@@ -1,0 +1,125 @@
+name: Documentation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'README*.md'
+      - 'docs/**'
+      - 'benchmarks/README*.md'
+      - 'benchmarks/*_benchmark/README*.md'
+      - 'benchmarks/dataset_xyz_benchmark/protocol*.md'
+      - 'benchmarks/dataset_xyz_benchmark/manifests/*.csv.gz'
+      - 'tests/data/xyz/338-S.xyz'
+      - 'mkdocs.yml'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'scripts/mkdocs_hooks.py'
+      - 'scripts/archive_docs.sh'
+      - 'scripts/ci_run_docs.sh'
+      - '.github/workflows/docs.yml'
+  workflow_call:
+    inputs:
+      release_tag:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing stable GitHub Release to archive (empty for dev)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-pages
+  queue: max
+
+jobs:
+  archive:
+    if: >-
+      github.ref == 'refs/heads/main' ||
+      (github.event_name == 'release' && !github.event.release.prerelease &&
+       github.event.release.target_commitish == 'main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Select documentation source
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # First main revision that shipped this versioned documentation workflow.
+          baseline=$(git log --first-parent --diff-filter=A --format=%H --reverse origin/main -- .github/workflows/docs.yml | sed -n '1p')
+          test -n "$baseline"
+          commit=$(git rev-parse HEAD)
+          if [[ -n "$RELEASE_TAG" ]]; then
+            [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" \
+              --jq '(.draft == false) and (.prerelease == false) and (.target_commitish == "main")' | grep -qx true
+            curl --fail --silent --show-error --retry 4 --retry-all-errors \
+              "https://pypi.org/pypi/molgr/${RELEASE_TAG#v}/json" | \
+              jq -e --arg version "${RELEASE_TAG#v}" \
+                '.info.version == $version and any(.urls[]; .packagetype == "bdist_wheel" and (.yanked | not))' > /dev/null
+            commit=$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")
+            git merge-base --is-ancestor "$commit" origin/main
+            if ! git merge-base --is-ancestor "$baseline" "$commit"; then
+              echo "::error::The release predates the documentation baseline ($baseline)."
+              exit 1
+            fi
+          fi
+          echo "DOCS_BASELINE=$baseline" >> "$GITHUB_ENV"
+          echo "DOCS_SOURCE=$commit" >> "$GITHUB_ENV"
+          echo "DOCS_VERSION=${RELEASE_TAG:-dev}" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Archive bilingual site
+        env:
+          MOLGR_DOCS_URL: https://gentle1999.github.io/MolGR/
+          MOLGR_DOCS_STRICT: 'true'
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git cat-file -e origin/gh-pages:baseline/index.html 2>/dev/null; then
+            git show origin/gh-pages:versions.json | jq -e --arg sha "$DOCS_BASELINE" \
+              'any(.[]; .version == "baseline" and .properties.commit == $sha)' > /dev/null
+          else
+            git checkout --detach "$DOCS_BASELINE"
+            bash scripts/ci_run_docs.sh bash scripts/archive_docs.sh baseline
+          fi
+          git checkout --detach "$DOCS_SOURCE"
+          bash scripts/ci_run_docs.sh bash scripts/archive_docs.sh "$DOCS_VERSION"
+          git push origin gh-pages
+          mkdir "$RUNNER_TEMP/pages"
+          git archive gh-pages | tar -x -C "$RUNNER_TEMP/pages"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/pages
+
+  deploy:
+    needs: archive
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy documentation
+        id: deployment
+        uses: actions/deploy-pages@v4

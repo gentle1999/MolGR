@@ -1,100 +1,34 @@
-# Molfile/SDF XYZ Benchmark
+# Benchmark reconstruction from Molfile or SDF
 
-[English](README.md) | [中文](README.zh-CN.md)
+Reconstruct from the coordinates already in a molecular file, then compare the result with its stored graph. The example uses a metal complex from the [fixture directory](../../tests/data/sdf/). [简体中文](README.zh-CN.md)
 
-This benchmark compares molecule reconstruction methods on XYZ cases generated from
-`.mol`, `.molfile`, or `.sdf` fixtures. It is useful for regression checks against
-curated molecules with explicit coordinates, including metal-containing systems.
+## Run one structure
 
-## Case Preparation
-
-For each molfile/SDF fixture, [`../../scripts/molgr_cases_molfile.py`](../../scripts/molgr_cases_molfile.py):
-
-1. Loads the source file with RDKit using `sanitize=False`, `removeHs=False`, and
-   `strictParsing=False`.
-2. Verifies that conformer coordinates are present.
-3. Computes total formal charge and radical electron count.
-4. Converts the structure to an XYZ block.
-5. Uses the source RDKit molecule as the ground-truth structure for equivalence checking.
-
-If case preparation fails, the benchmark records a skipped row for each method.
-
-## Methods
-
-This benchmark reuses the shared method registry from `smiles_xyz_benchmark`:
-
-- `rdkit_determine_bonds`
-- `openbabel_read_xyz`
-- `cell2mol_v2`
-- `molgr_fallback`
-- `molgr_cpp`
-- `xyzgraph_cheminf_full`
-- `xyz2mol_tm` (optional, for transition-metal complexes)
-
-## Environment
-
-Use the dedicated benchmark environment documented in [`../README.md`](../README.md).
-The environment uses Python `>=3.10,<3.12` and keeps benchmark-only dependencies in
-[`../pyproject.toml`](../pyproject.toml).
-
-Create or refresh it from the repository root:
+From the repository root, activate the [benchmark environment](../README.md#environment) and run the molybdenum complex `MoNNMo.sdf`.
 
 ```bash
-bash scripts/benchmark_env.sh create
-```
-
-## Run
-
-Recommended direct run:
-
-```bash
-bash scripts/benchmark_env.sh run python benchmarks/molfile_xyz_benchmark/run.py \
-  --input tests/data/sdf/MoNNMo.sdf \
-  --limit 1 \
+source .venv-benchmark/bin/activate
+python -m benchmarks.molfile_xyz_benchmark.run \
+  --input tests/data/sdf/MoNNMo.sdf --limit 1 \
   --out benchmarks/_runs/molfile-demo
 ```
 
-Optional shell switch for repeated benchmark commands:
+In the output directory, `results.csv` has seven rows for the same `case_idx`, one per method. Read `evaluator_decision` for the outcome and `error` for details of a failed attempt. The file `summary.csv` groups counts and timings by method. [CSV fields and denominators](../README.md#interpret-the-results)
+
+## Run a directory of files
+
+Set `--input` to a directory to scan it recursively. The runner collects `.mol`, `.molfile`, and `.sdf` files, sorts by path, then applies `--limit`. This example takes up to five files.
 
 ```bash
-eval "$(bash scripts/benchmark_env.sh env)"
+python -m benchmarks.molfile_xyz_benchmark.run \
+  --input tests/data/sdf --limit 5 \
+  --out benchmarks/_runs/molfile-first-five
 ```
 
-Then run:
+Each file contributes one case. For a multi-record SDF, the runner reads the first record. Use a separate file for each structure to compare them individually.
 
-```bash
-uv run python benchmarks/molfile_xyz_benchmark/run.py \
-  --input tests/data/sdf/MoNNMo.sdf \
-  --limit 1 \
-  --out benchmarks/_runs/molfile-demo
-```
+## Coordinates and reference graph
 
-Restore the normal project environment:
-
-```bash
-unset UV_PROJECT UV_PROJECT_ENVIRONMENT UV_PYTHON
-```
-
-## Inputs
-
-`--input` accepts either:
-
-- a single `.mol`, `.molfile`, or `.sdf` file
-- a directory recursively scanned for those suffixes
-
-Recommended fixture root: [`../../tests/data/sdf/`](../../tests/data/sdf/).
-
-Nested directories under [`../../tests/data/sdf/`](../../tests/data/sdf/) are supported,
-so you can run either a specific category path or the whole fixture tree.
-
-`--limit` caps the number of discovered files after recursive path sorting.
-
-## Outputs
-
-The output directory contains:
-
-- `results.csv`: one row per `(case, method)` run.
-- `summary.csv`: aggregate counts and latency statistics by method.
-
-The CSV schema is shared with `smiles_xyz_benchmark`. Timing fields are flattened where
-available, and `timing_ms_breakdown_json` keeps the full timing dictionary.
+1. RDKit reads the source molecule, preserves explicit hydrogens, and checks for conformer coordinates. The reader uses `sanitize=False`, `removeHs=False`, and `strictParsing=False`.
+2. The runner derives total formal charge and radical-electron count from the source and converts its coordinates to XYZ. Each method reconstructs from those coordinates. The RDKit graph from the same file is the reference.
+3. An unreadable file or missing conformer produces a `skipped` record for each method. Look up the case ID in the per-case results for the reason. [Input preparation](../../scripts/molgr_cases_molfile.py)
