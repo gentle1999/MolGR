@@ -14,5 +14,13 @@
     "properties": {
       "commit": "eb3e7b02fcef1bf9957203589aaf058e2a474348"
     }
+  },
+  {
+    "version": "v0.1.11",
+    "title": "v0.1.11",
+    "aliases": [],
+    "properties": {
+      "commit": "eb3e7b02fcef1bf9957203589aaf058e2a474348"
+    }
   }
 ]

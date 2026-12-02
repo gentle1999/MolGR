@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="172" viewBox="0 0 600 172" role="img" aria-labelledby="title">
+  <title id="title">Layer zero raises bond order. Layer one also tries either direction of charge separation.</title>
+  <rect width="600" height="172" fill="white"/>
+  <g fill="none" stroke="#8ba19e" stroke-width="1.6"><path d="M140 90H178V45H225 M178 90V130H225"/></g>
+  <g font-family="WenQuanYi Micro Hei,Microsoft YaHei,PingFang SC,sans-serif" fill="#243741">
+    <text x="17" y="54" font-size="16">Adjacent radicals</text>
+    <text x="17" y="101" font-size="27">·A—B·</text>
+    <text x="241" y="51" font-size="23" font-family="DejaVu Sans,sans-serif">A=B</text>
+    <text x="241" y="137" font-size="23" font-family="DejaVu Sans,sans-serif">A⁺—B⁻</text>
+    <text x="323" y="137" font-size="23" font-family="DejaVu Sans,sans-serif">A⁻—B⁺</text>
+    <text x="414" y="50" font-size="17" fill="#17665f">Layer 0 · pair electrons</text>
+    <text x="414" y="135" font-size="17" fill="#17665f">Layer 1 · separate charge</text>
+  </g>
+</svg>
