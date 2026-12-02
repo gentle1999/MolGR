@@ -24,6 +24,6 @@ python -m scripts.render_jegloa_grid
 
 | Figure | Source or regeneration command |
 | --- | --- |
-| [Benchmark results](benchmark.svg) | [Summary data](../benchmarks/results.csv) and [metric definitions](../benchmarks/results.md) |
+| [Benchmark results](benchmark.svg) | [Results, metric definitions and frozen data](../benchmarks/results.md) |
 | [Full architecture diagram](../architecture/ALGORITHM_ARCHITECTURE.md) | With Matplotlib installed, run `python scripts/render_algorithm_architecture.py`. |
 | [Search rule examples](../architecture/search-rules.md) | From the benchmark environment, run `python -m scripts.render_search_examples`. |

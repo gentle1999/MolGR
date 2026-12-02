@@ -12,8 +12,13 @@ try:
     # One electron cannot have singlet multiplicity.
     xyz_to_rdmol("1\nhydrogen\nH 0 0 0\n", spin_multiplicity=1)
 except ReconstructionError as exc:
-    print(exc.diagnostics.code.value)  # INVALID_ELECTRONIC_TARGET
-    print(exc.diagnostics.stage)       # input.electronic_state
+    print(exc.diagnostics.code.value)
+    print(exc.diagnostics.stage)
+```
+
+```text
+INVALID_ELECTRONIC_TARGET
+input.electronic_state
 ```
 
 For the hydrogen example above, the neutral atom has one electron. If the intended target is neutral atomic hydrogen, repeat the call with `spin_multiplicity=2`. For a failed batch item, inspect its `status` and retain the corresponding request when retrying.

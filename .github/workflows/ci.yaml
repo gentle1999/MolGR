@@ -455,6 +455,13 @@ jobs:
           tag_name: ${{ needs.get-metadata.outputs.release_tag }}
           files: dist/*
 
+      - name: Attach queued benchmark results to the stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.get-metadata.outputs.release_tag }}
+        run: bash scripts/attach_benchmark_release.sh "$RELEASE_TAG"
+
   publish-release-docs:
     needs: [deploy, get-metadata]
     uses: ./.github/workflows/docs.yml

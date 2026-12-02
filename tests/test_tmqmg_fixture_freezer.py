@@ -142,12 +142,9 @@ def test_regression_selection_rejects_invalid_ids(tmp_path, monkeypatch, selecti
 def test_auxiliary_manifests_only_select_retained_eligible_inputs():
     manifests = list((ROOT / "tmqmg").rglob("manifest.json")) + [
         ROOT / "reviewed/tmqmg/manifest.json",
-        ROOT / "reviewed/reconstruction/manifest.json",
     ]
     for path in manifests:
         for row in json.loads(path.read_text(encoding="utf-8"))["fixtures"]:
-            if row.get("source") == "molgr_reconstruction":
-                continue  # Independent manual controls, not tmQMg inputs.
             assert data.fixture(row["case_id"])["benchmark"]
             assert row.get("kind") != "published_excluded"
 
@@ -307,7 +304,7 @@ def test_regeneration_is_idempotent_and_removes_retired_approval(
     excluded_xyz = target / "tmqmg/excluded/AB.xyz"
     excluded_xyz.parent.mkdir()
     excluded_xyz.write_bytes(xyz)
-    excluded_sdf = target / "reviewed/reconstruction/reference_graph/AB.sdf"
+    excluded_sdf = target / "reviewed/tmqmg/reference_graph/AB.sdf"
     excluded_sdf.parent.mkdir(parents=True)
     excluded_sdf.write_text("Retired excluded target")
     freezer._write_json(
@@ -330,14 +327,6 @@ def test_regeneration_is_idempotent_and_removes_retired_approval(
     freezer._write_json(
         target / "reviewed/tmqmg/manifest.json",
         {"fixtures": [{"case_id": "AA"}, {"case_id": "AB"}]},
-    )
-    freezer._write_json(
-        target / "reviewed/reconstruction/manifest.json",
-        {
-            "fixtures": [
-                {"case_id": "AB", "source": "tmQMg-Corrected", "kind": "published_excluded"}
-            ]
-        },
     )
     freezer._write_json(target / "tmqmg/published/regression_case_ids.json", ["AA", "AB"])
     (target / "xyz_stress_manifest.csv").write_text(
@@ -367,12 +356,6 @@ def test_regeneration_is_idempotent_and_removes_retired_approval(
     )
     assert (
         json.loads((target / "tmqmg/excluded/manifest.json").read_text(encoding="utf-8"))[
-            "fixtures"
-        ]
-        == []
-    )
-    assert (
-        json.loads((target / "reviewed/reconstruction/manifest.json").read_text(encoding="utf-8"))[
             "fixtures"
         ]
         == []

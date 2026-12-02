@@ -6,6 +6,133 @@
 
 无金属分子直接用输入的总电荷和“自旋多重度减一”作为目标，从[有机部分的准备与搜索](#无金属准备种子枚举与恢复层)开始。
 
+## 规则索引
+
+<details markdown="1">
+<summary>由金属态确定配体的重建目标</summary>
+
+- [金属价态从哪里来](#rule-where-do-candidate-metal-states-come-from)
+- [配体场怎样限定自旋分支](#rule-how-does-the-ligand-field-constrain-spin)
+- [金属和配体怎样分配自旋预算](#rule-how-is-the-spin-budget-shared)
+- [多金属组合剪枝、分层和共享配体的条件](#rule-when-can-metal-combinations-share-a-ligand-search)
+
+</details>
+
+<details markdown="1">
+<summary>无金属准备、种子枚举与恢复层</summary>
+
+- [无金属图的初始建键顺序](#rule-how-is-the-initial-metal-free-graph-prepared)
+- [两个氧何时可以交换单键和负电荷](#rule-when-can-the-carboxylate-oxygens-exchange-assignments)
+- [何时保留额外种子](#rule-when-does-preparation-retain-another-seed)
+- [四配位磷的键角、键长与种子数上限](#rule-four-coordinate-phosphorus-and-the-seed-limit)
+- [BUBNUK 的结构证据](#rule-structural-evidence-for-bubnuk)
+- [二配位硅的电子占据](#rule-electronic-occupation-of-two-coordinate-silicon)
+- [孤立 CO / CS 的初始键级](#rule-initial-bond-order-of-isolated-co-and-cs)
+- [三碳片段开启还原分支的条件](#rule-when-does-a-three-carbon-fragment-admit-a-reduced-branch)
+- [相邻自由基如何组合动作](#rule-combining-choices-for-adjacent-radicals)
+- [为什么保留 N/O 的未闭合种子](#rule-when-does-an-unclosed-n-o-seed-survive)
+- [一个种子在哪一层停止](#rule-where-does-an-individual-seed-stop)
+
+</details>
+
+<details markdown="1">
+<summary>共振恢复策略</summary>
+
+- [有几条路可走时，先试哪条？](#rule-which-move-is-tried-first)
+- [“加深”和“放宽”各允许多试什么？](#rule-what-do-depth-and-discrepancy-allow)
+- [为什么要在整理结构前后各去重一次？](#rule-why-deduplicate-twice)
+- [无金属候选的五级排序](#rule-how-are-metal-free-candidates-ranked)
+
+</details>
+
+<details markdown="1">
+<summary>局部几何与恢复条件</summary>
+
+- [几何判据在准备、终态校验和有效候选比较中的作用](#rule-where-does-geometry-enter-the-search)
+- [含磷位点](#rule-phosphorus-centers)
+- [三配位 R₂P–S](#rule-three-coordinate-r2p-s)
+- [环状 RPN₂](#rule-cyclic-rpn2)
+- [三角锥形 P⁺=C](#rule-pyramidal-p-c)
+- [芳环及共轭配体](#rule-aromatic-rings-and-conjugated-ligands)
+- [邻位双氧取代芳环](#rule-ortho-dioxygen-substituted-aryl-rings)
+- [芳环上的氨基负离子与氮杂环卡宾（NHC）](#rule-ortho-amido-and-n-heterocyclic-carbene-nhc-substituents)
+- [氨基取代的环戊二烯基（Cp）与茚基](#rule-amino-substituted-cyclopentadienyl-cp-and-indenyl-rings)
+- [含 N–N–C–N–N 骨架的双邻苯氧基配体（formazan）](#rule-bis-ortho-phenoxy-formazans)
+- [醌二亚胺](#rule-quinodiimines)
+- [末端多烯胺](#rule-terminal-polyenamines)
+- [含氧片段](#rule-oxygen-containing-fragments)
+- [C–O 多重键](#rule-c-o-multiple-bonds)
+- [C–N=O 与 C=N–O](#rule-c-n-o-and-c-n-o)
+- [弯曲的 O=N⁺=O](#rule-bent-o-n-o)
+- [N⁺–C(=S)–S⁻ 的电荷补偿](#rule-charge-compensation-in-n-c-s-s)
+- [含 N–N 键的片段](#rule-fragments-with-an-n-n-bond)
+- [链状 C–N=N–C](#rule-acyclic-c-n-n-c)
+- [不对称偶氮／硫酮](#rule-asymmetric-azo-thione-units)
+- [长且弯曲的 C–N⁺≡N](#rule-long-bent-c-n-n)
+- [弯曲的 C=N⁺=N](#rule-bent-c-n-n)
+- [短 N–N 与两侧 C–N 键长](#rule-short-n-n-and-the-two-flanking-c-n-bonds)
+- [拟议的 N–N / N–O 电子转移如何预检](#rule-how-are-proposed-n-n-and-n-o-electron-transfers-checked)
+- [含氮大环与折叠碳环](#rule-nitrogen-macrocycles-and-folded-carbon-rings)
+- [酞菁金属偏离供体平面](#rule-phthalocyanine-metal-displacement-from-the-donor-plane)
+- [四吡咯大环的 4n / 4n+2 比较](#rule-comparing-4n-and-4n-2-tetrapyrrole-circuits)
+- [含六元环的 15 元含氮内环](#rule-fifteen-membered-aza-circuits-with-a-fused-six-membered-ring)
+- [折叠八元碳环](#rule-folded-eight-carbon-rings)
+- [环间与环外的多重键](#rule-multiple-bonds-between-and-outside-rings)
+- [扭转的环间 C=C](#rule-twisted-inter-ring-c-c)
+- [弯曲烯酮](#rule-bent-ketenes)
+- [烷氧基氧鎓与还原态](#rule-alkoxy-oxonium-and-reduced-alternatives)
+
+</details>
+
+<details markdown="1">
+<summary>补充局部几何约束</summary>
+
+- [三碳片段与吡咯环连接键](#rule-three-carbon-fragments-and-links-between-pyrrole-rings)
+- [长而弯曲的 C≡N⁺](#rule-long-bent-c-n)
+
+</details>
+
+<details markdown="1">
+<summary>金属候选评分</summary>
+
+- [同一金属组合内如何选配体](#rule-which-ligand-is-kept-for-one-metal-combination)
+- [芳香环和芳香原子的计数](#rule-counting-aromatic-atoms-and-rings)
+- [共轭原子、共轭键与局部平面](#rule-conjugated-atoms-bonds-and-local-planes)
+- [电荷与自由基局域化](#rule-charge-and-radical-localization)
+- [内圈半径与可见性](#rule-inner-sphere-radius-and-visibility)
+- [内圈的双自由基](#rule-visible-inner-sphere-diradicals)
+- [相邻的同号电荷](#rule-adjacent-charges-of-the-same-sign)
+- [配位原子与金属同号](#rule-when-donor-and-metal-have-the-same-charge-sign)
+- [零价金属与有机阳离子](#rule-zero-valent-metals-and-an-organic-cation)
+- [零价金属下的共振补偿路径](#rule-resonance-compensation-with-zero-valent-metals)
+- [欠饱和的有机阳离子](#rule-unsaturated-organic-cations)
+- [负价金属的电荷平衡](#rule-balancing-a-negative-metal)
+- [重复配体的电荷对称性](#rule-charge-symmetry-of-repeated-ligands)
+- [多齿碳环中的 π 键中断](#rule-interrupted-pi-bonding-in-a-multidentate-carbon-ring)
+- [配位构型与金属高价态](#rule-high-metal-valence-and-coordination-geometry)
+- [短 C–O 与长 O–O](#rule-short-c-o-and-long-o-o)
+- [长羰基及适用范围](#rule-elongated-carbonyls)
+- [自由基清理后如何校验 N=N 和 N=O](#rule-checking-n-n-and-n-o-after-radical-cleanup)
+- [环内累积双键的角度与金属配位](#rule-cyclic-cumulene-angles-and-metal-coordination)
+- [紧凑平面含氮六元环](#rule-compact-planar-six-membered-nitrogen-rings)
+- [结构失谐分包含哪些项](#rule-what-enters-structural-discordance)
+- [自旋预算和双电子中心的分组基准](#rule-reference-groups-for-spin-and-two-electron-centers)
+- [电荷局域化容差](#rule-charge-localization-tolerance)
+- [拓扑、几何、UFF 与平局处理](#rule-topology-geometry-uff-and-ties)
+
+</details>
+
+<details markdown="1">
+<summary>配位恢复</summary>
+
+- [σ 供体的方向](#rule-sigma-donor-directions)
+- [弯折供体与羰基氧的孤对方向](#rule-lone-pair-directions-on-bent-donors-and-carbonyl-oxygen)
+- [桥联阴离子与配位距离](#rule-bridging-anions-and-coordination-distances)
+- [补 π 配位键的距离与夹角](#rule-distance-and-angle-checks-for-pi-coordination)
+- [自由基和未解析双电子中心](#rule-radicals-and-unresolved-two-electron-centers)
+
+</details>
+
 ## 由金属态确定配体的重建目标 {#金属搜索与选择}
 
 ### 金属态枚举
@@ -15,7 +142,7 @@
 以快速开始中的钌配合物 JEGLOA（中性、单重态）为例，若钌取 +2 且没有未配对电子，配体合计就必须带 −2，未配对电子目标为零。重建结果中，两个氯各承担 −1。[查看 JEGLOA 的结构对照](../../README.zh-CN.md#快速开始)
 
 <details class="rule" markdown="1">
-<summary>金属价态从哪里来</summary>
+<summary id="rule-where-do-candidate-metal-states-come-from">金属价态从哪里来</summary>
 
 Open Babel 先从 XYZ 中识别金属原子。对每个金属，MolGR 从元素表中取出优先尝试的价态和备选价态，再用周围的配位原子估计每种价态下可能有几个未配对电子。一个价态配上一个未配对电子数，就是这个金属的一种候选状态。
 
@@ -24,7 +151,7 @@ Open Babel 先从 XYZ 中识别金属原子。对每个金属，MolGR 从元素�
 </details>
 
 <details class="rule" markdown="1">
-<summary>配体场怎样限定自旋分支</summary>
+<summary id="rule-how-does-the-ligand-field-constrain-spin">配体场怎样限定自旋分支</summary>
 
 同一种金属价态可能有几种电子排布。电子较多地成对时，未配对电子较少，称为**低自旋**；未配对电子较多时称为**高自旋**。周围配体对这种排布的影响称为**配体场**。
 
@@ -41,7 +168,7 @@ MolGR 先根据元素和候选价态估算各电子壳层的占据。对过渡�
 </details>
 
 <details class="rule" markdown="1">
-<summary>金属和配体怎样分配自旋预算</summary>
+<summary id="rule-how-is-the-spin-budget-shared">金属和配体怎样分配自旋预算</summary>
 
 在 MolGR 中，**自旋预算**指整张图允许分配的未配对电子数，取输入多重度减一。例如三重态的预算为 2：若金属中心合计占用 1 个，配体就须保留 1 个。若金属已经占用 3 个，该组合立即跳过。
 
@@ -60,7 +187,7 @@ MolGR 先根据元素和候选价态估算各电子壳层的占据。对过渡�
 </figure>
 
 <details class="rule" markdown="1">
-<summary>多金属组合剪枝、分层和共享配体的条件</summary>
+<summary id="rule-when-can-metal-combinations-share-a-ligand-search">多金属组合剪枝、分层和共享配体的条件</summary>
 
 **剪枝**就是提前跳过已经不可能满足输入的组合。多金属体系还用三种办法控制尝试次数。
 
@@ -95,7 +222,7 @@ MolGR 用距离先圈出**可能直接配位**的原子。对每个金属，落�
 如果钠离两个氧都很远，两氧都在外圈，略微靠近钠也没有优先权。两条 C–O 键的长度若已明显不同，则保留原来的键级判断。图中关闭了配位键补全，以便直接观察配体内部的变化。[甲酸根对照测试](../../tests/test_coordinated_anion.py)
 
 <details class="rule" markdown="1">
-<summary>无金属图的初始建键顺序</summary>
+<summary id="rule-how-is-the-initial-metal-free-graph-prepared">无金属图的初始建键顺序</summary>
 
 1. 检查从坐标感知到的初始键，删去过长的连接，再根据距离和可用价态补键（`make_connections`）。
 2. 整理容易被误判的局部键级（`pre_clean`）。例如，孤立 CO 的初始单双键画法会先统一，后面再分配电荷。
@@ -107,7 +234,7 @@ MolGR 用距离先圈出**可能直接配位**的原子。对每个金属，落�
 </details>
 
 <details class="rule" markdown="1">
-<summary>两个氧何时可以交换单键和负电荷</summary>
+<summary id="rule-when-can-the-carboxylate-oxygens-exchange-assignments">两个氧何时可以交换单键和负电荷</summary>
 
 先按局部成键模式（用 SMARTS 这种子结构查询写法描述）、剩余电荷和元素决定哪些原子优先带负电。只有这些条件都打平时，才比较到金属的距离。同一目标组内，每个原子到最近内圈可见金属的距离只算一次，取整到 0.001 Å。距离相等或两者均无内圈接触时沿用原子顺序。
 正电中心的邻位补偿仍先比较电负性，环戊二烯基负离子规则在已有的合格匹配间使用同一距离判据。
@@ -135,7 +262,7 @@ MolGR 用距离先圈出**可能直接配位**的原子。对每个金属，落�
 保持输入的总电荷和单重态，两个后端都选中 Pd 的形式电荷为 +2、这个磷为 −1 的结构。[BUBNUK 回归测试](../../tests/test_cpp_python_metal_candidate_parity.py)
 
 <details class="rule" markdown="1">
-<summary>何时保留额外种子</summary>
+<summary id="rule-when-does-preparation-retain-another-seed">何时保留额外种子</summary>
 
 若坐标也支持另一种起始画法（如图中的 P⁻），MolGR 保留两张起始图，各自继续尝试。
 
@@ -144,7 +271,7 @@ MolGR 用距离先圈出**可能直接配位**的原子。对每个金属，落�
 </details>
 
 <details class="rule" markdown="1">
-<summary>四配位磷的键角、键长与种子数上限</summary>
+<summary id="rule-four-coordinate-phosphorus-and-the-seed-limit">四配位磷的键角、键长与种子数上限</summary>
 
 磷中心以四根单键连接 C/F 或 O/N 时，先检查这四根键的空间排列。两根近乎相对的键称为轴向键，另外两根是赤道向键。若符合跷跷板构型，就额外尝试 P⁻。C/F 类要求两个轴向 F，P–F 长度
 1.45–1.85 Å、P–C 长度 1.60–2.05 Å；O/N 类要求两个轴向 O，P–O／P–N 长度
@@ -157,14 +284,14 @@ MolGR 用距离先圈出**可能直接配位**的原子。对每个金属，落�
 </details>
 
 <details class="rule" markdown="1">
-<summary>BUBNUK 的结构证据</summary>
+<summary id="rule-structural-evidence-for-bubnuk">BUBNUK 的结构证据</summary>
 
 已有结构研究将同类配体组合表征为 Pd(II) 磷烷负离子／亚磷酰胺配合物，为四配位磷可带负电提供了实验依据。对新的输入，仍需比较符合其几何、电荷和自旋约束的候选。[原始报道](https://doi.org/10.1016/j.ica.2019.119239)
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>二配位硅的电子占据</summary>
+<summary id="rule-electronic-occupation-of-two-coordinate-silicon">二配位硅的电子占据</summary>
 
 中性硅只连接两个邻居时，MolGR 可以先把两个电子留在这个原子上，暂缓决定它们如何排列。这就是**待解析双电子中心**。校验时根据目标未配对电子数，选择两个电子成对的单重态，或两个电子都未配对的三重态。
 
@@ -173,7 +300,7 @@ MolGR 用距离先圈出**可能直接配位**的原子。对每个金属，落�
 </details>
 
 <details class="rule" markdown="1">
-<summary>孤立 CO / CS 的初始键级</summary>
+<summary id="rule-initial-bond-order-of-isolated-co-and-cs">孤立 CO / CS 的初始键级</summary>
 
 对于无金属图中孤立、中性的 CO 和 CS，`pre_clean` 将单、双、三键种子统一为 C=X
 准备态，再由电子推断和现有杂原子供电子规则生成 C⁻≡X⁺（X = O、S）。该规则要求两端
@@ -184,7 +311,7 @@ MolGR 用距离先圈出**可能直接配位**的原子。对每个金属，落�
 </details>
 
 <details class="rule" markdown="1">
-<summary>三碳片段开启还原分支的条件</summary>
+<summary id="rule-when-does-a-three-carbon-fragment-admit-a-reduced-branch">三碳片段开启还原分支的条件</summary>
 
 同一扩展阶段还允许非环状、三个碳均为二配位的局部片段探索还原分支：两条 C–C 键长须
 均为 1.35–1.50 Å，差值不超过 0.05 Å，三个局部键角均为 110–150°。相邻碳是只连两根单键的卡宾中心，C=C 两端各有一个未成对电子，剩余负电荷预算至少为 2。附加的
@@ -208,14 +335,14 @@ C⁻=C⁻ 种子消费这两个负电荷，同时保留原有闭键种子。
 </figure>
 
 <details class="rule" markdown="1">
-<summary>相邻自由基如何组合动作</summary>
+<summary id="rule-combining-choices-for-adjacent-radicals">相邻自由基如何组合动作</summary>
 
 两个相邻原子各有一个未配对电子时，可以让这两个电子成键，把原来的单键升为双键；也可以把电子移到同一端，得到一正一负两个位点。多个相邻原子对可以各用不同的处理方式，即使它们共用一个原子，也会按顺序尝试可行的组合。
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>为什么保留 N/O 的未闭合种子</summary>
+<summary id="rule-when-does-an-unclosed-n-o-seed-survive">为什么保留 N/O 的未闭合种子</summary>
 
 当单键相连的 N 和 O 各有一个未配对电子、O 是不带氢的末端、N 还连着其他重原子时，若马上配成 N=O，就可能错过合理的肟酸根结构。因此，第 0 层除了尝试提高键级，还保留这张 N–O 单键图，让它也接受电荷、自旋和几何检查。
 
@@ -224,7 +351,7 @@ C⁻=C⁻ 种子消费这两个负电荷，同时保留原有闭键种子。
 </details>
 
 <details class="rule" markdown="1">
-<summary>一个种子在哪一层停止</summary>
+<summary id="rule-where-does-an-individual-seed-stop">一个种子在哪一层停止</summary>
 
 同一个种子的各层共用一份搜索记录。若两条路径抵达相同的电子分配，已经处理过的结构只需整理一次。判断还要不要沿新路径继续走时，MolGR 同时比较已走的步数和累计的分支偏差。找到有效候选的第一层会交出该层的全部结果，其他种子继续各自的搜索。
 
@@ -247,7 +374,7 @@ C⁻=C⁻ 种子消费这两个负电荷，同时保留原有闭键种子。
 以烯丙基自由基为例，`·CH₂–CH=CH₂ ↔ CH₂=CH–CH₂·`。圆点代表一个未配对电子。从左式换到右式，原子位置不变，双键和圆点换了位置。这算一步**共振迁移**。从一个起始结构出发，依次尝试这样的迁移，就是这里所说的**遍历**。
 
 <details class="rule" markdown="1">
-<summary>有几条路可走时，先试哪条？</summary>
+<summary id="rule-which-move-is-tried-first">有几条路可走时，先试哪条？</summary>
 
 默认设置 `uff_lite_gain` 会给每种迁移估分：改变键级后，局部键长和键角是否更合适？未配对电子的位置和共轭范围怎样变化？预估改善越大，越先尝试。Python 和 C++ 都按原子编号累加几何评分，避免近乎并列的分支因求和顺序不同而换位。
 
@@ -256,7 +383,7 @@ C⁻=C⁻ 种子消费这两个负电荷，同时保留原有闭键种子。
 </details>
 
 <details class="rule" markdown="1">
-<summary>“加深”和“放宽”各允许多试什么？</summary>
+<summary id="rule-what-do-depth-and-discrepancy-allow">“加深”和“放宽”各允许多试什么？</summary>
 
 **深度**是一条路径可以连续走几步。**偏差**记录这条路径偏离首选分支的程度：每一步选排第一的方向加 0，选第二加 1，选第三加 2，沿途累加。例如，预算为 1 时，可以先选第二、再选第一（1 + 0），不能连续两步都选第二（1 + 1）。
 
@@ -265,7 +392,7 @@ C⁻=C⁻ 种子消费这两个负电荷，同时保留原有闭键种子。
 </details>
 
 <details class="rule" markdown="1">
-<summary>为什么要在整理结构前后各去重一次？</summary>
+<summary id="rule-why-deduplicate-twice">为什么要在整理结构前后各去重一次？</summary>
 
 1. **整理前**，两条路径可能走到完全相同的电子分配。MolGR 按原子编号记录形式电荷、未配对电子、孤对电子等标记，以及各条键的键级。这份记录就是“状态键”。状态键和剩余电荷都相同的结构，只整理一次。程序用一张键索引表按两端的原子编号找到发生变化的键，更新这份记录。
 2. **整理后**，不同的起点也可能得到同一张图。例如，`process_resonance` 可以把相邻的未配对电子配成键。如果整理后的状态键和剩余电荷相同，就只送一份去校验。`validate_omol` 再检查候选是否符合目标电荷、未配对电子数和局部成键条件。
@@ -273,7 +400,7 @@ C⁻=C⁻ 种子消费这两个负电荷，同时保留原有闭键种子。
 </details>
 
 <details class="rule" markdown="1">
-<summary>无金属候选的五级排序</summary>
+<summary id="rule-how-are-metal-free-candidates-ranked">无金属候选的五级排序</summary>
 
 多张配体图都满足输入时，按下列顺序逐项比较，前一项打平才看后一项。
 
@@ -298,7 +425,7 @@ C⁻=C⁻ 种子消费这两个负电荷，同时保留原有闭键种子。
 125° 的候选不能作为最终答案，但搜索仍可从它出发改变键级。180° 的候选可以继续参与选择。亚硝酸根的电荷和键级不同，这条检查对它不适用。[不同角度与电子态的对照测试](../../tests/test_fallback_validate_omol.py)
 
 <details class="rule" markdown="1">
-<summary>几何判据在准备、终态校验和有效候选比较中的作用</summary>
+<summary id="rule-where-does-geometry-enter-the-search">几何判据在准备、终态校验和有效候选比较中的作用</summary>
 
 局部几何在以下步骤参与重建。
 
@@ -320,10 +447,10 @@ C⁻=C⁻ 种子消费这两个负电荷，同时保留原有闭键种子。
 </details>
 
 <details class="rule" markdown="1">
-<summary>含磷位点</summary>
+<summary id="rule-phosphorus-centers">含磷位点</summary>
 
 <details class="rule" markdown="1">
-<summary>三配位 R₂P–S</summary>
+<summary id="rule-three-coordinate-r2p-s">三配位 R₂P–S</summary>
 
 对于对金属可见的三配位 R2P–S 位点，可用 P 的锥形几何比较已有的 P⁺=S 与
 P–S⁻ 候选。三个仅含配体邻居的键角须分别在 80°–130° 内，角度和在
@@ -336,7 +463,7 @@ P–S⁻ 替代候选，且其金属形式电荷高二、金属与配体自旋�
 </details>
 
 <details class="rule" markdown="1">
-<summary>环状 RPN₂</summary>
+<summary id="rule-cyclic-rpn2">环状 RPN₂</summary>
 
 对应的环状 RPN2 比较仅覆盖对金属可见、带一个饱和碳邻居和两个环内氮邻居的
 三配位 P。P–N 距离须为 1.64–1.85 Å，三个配体键角各在 80°–130° 内、总和在 300°–330° 内；发生变化的
@@ -349,7 +476,7 @@ N 只能连接两个 P。仅当完整的 P⁺=N 与 P–N⁻ 候选满足相同�
 </details>
 
 <details class="rule" markdown="1">
-<summary>三角锥形 P⁺=C</summary>
+<summary id="rule-pyramidal-p-c">三角锥形 P⁺=C</summary>
 
 P⁺=C 终态同时接受键长与三角锥几何检查：P 不在环内，只有三个碳邻居且键级
 总和为四，双键端碳为中性；P=C 严格介于 1.78–2.10 Å，每个 C–P–C 角严格
@@ -362,10 +489,10 @@ P⁺=C 终态同时接受键长与三角锥几何检查：P 不在环内，只�
 </details>
 
 <details class="rule" markdown="1">
-<summary>芳环及共轭配体</summary>
+<summary id="rule-aromatic-rings-and-conjugated-ligands">芳环及共轭配体</summary>
 
 <details class="rule" markdown="1">
-<summary>邻位双氧取代芳环</summary>
+<summary id="rule-ortho-dioxygen-substituted-aryl-rings">邻位双氧取代芳环</summary>
 
 邻位双氧取代六元碳环的候选比较要求：环平面二面角偏离不超过 15°，
 C–C 距离为 1.35–1.45 Å、极差不超过 0.06 Å，两个 C–O 距离均为
@@ -379,7 +506,7 @@ C–C 距离为 1.35–1.45 Å、极差不超过 0.06 Å，两个 C–O 距离�
 </details>
 
 <details class="rule" markdown="1">
-<summary>芳环上的氨基负离子与氮杂环卡宾（NHC）</summary>
+<summary id="rule-ortho-amido-and-n-heterocyclic-carbene-nhc-substituents">芳环上的氨基负离子与氮杂环卡宾（NHC）</summary>
 
 邻位氨基负离子氮／NHC 取代芳环的对应比较要求两个芳基 C–N 距离均为
 1.36–1.46 Å，六元碳环还须接近平面（二面角偏离不超过 15°），环内 C–C 为 1.35–1.45 Å，最长键与最短键相差不超过 0.06 Å。NHC 必须是电子分配已完成的
@@ -393,7 +520,7 @@ C–C 距离为 1.35–1.45 Å、极差不超过 0.06 Å，两个 C–O 距离�
 </details>
 
 <details class="rule" markdown="1">
-<summary>氨基取代的环戊二烯基（Cp）与茚基</summary>
+<summary id="rule-amino-substituted-cyclopentadienyl-cp-and-indenyl-rings">氨基取代的环戊二烯基（Cp）与茚基</summary>
 
 氨基取代 Cp／茚基候选采用独立的局部比较。平面 C5 环须整体对同一金属可见，
 C–C 距离为 1.38–1.48 Å、极差不超过 0.06 Å。环外 C–N 距离为
@@ -407,7 +534,7 @@ C–C 距离为 1.38–1.48 Å、极差不超过 0.06 Å。环外 C–N 距离�
 </details>
 
 <details class="rule" markdown="1">
-<summary>含 N–N–C–N–N 骨架的双邻苯氧基配体（formazan）</summary>
+<summary id="rule-bis-ortho-phenoxy-formazans">含 N–N–C–N–N 骨架的双邻苯氧基配体（formazan）</summary>
 
 对于双邻苯氧基 formazan 配体，候选集比较识别与两个不相交的平面 C6 环相连的
 平面 N–N–C–N–N 骨架。要求 N–N 为 1.24–1.33 Å、中心 C–N 为 1.32–1.43 Å
@@ -425,7 +552,7 @@ C–C 距离为 1.38–1.48 Å、极差不超过 0.06 Å。环外 C–N 距离�
 </details>
 
 <details class="rule" markdown="1">
-<summary>醌二亚胺</summary>
+<summary id="rule-quinodiimines">醌二亚胺</summary>
 
 醌二亚胺比较识别平面 C6 环：C–C 为 1.35–1.45 Å、极差不超过 0.06 Å，
 局部二面角偏离平面小于 15°；相邻两个环外二配位 N 的 C–N 为 1.36–1.46 Å，
@@ -440,7 +567,7 @@ C–C 距离为 1.38–1.48 Å、极差不超过 0.06 Å。环外 C–N 距离�
 </details>
 
 <details class="rule" markdown="1">
-<summary>末端多烯胺</summary>
+<summary id="rule-terminal-polyenamines">末端多烯胺</summary>
 
 多烯胺比较识别以显式 CH2 终止的完整非环状 N–C3/C5/C7/C9 链。三配位 N
 须近似平面（键角和 >355°），C–N 为 1.30–1.43 Å，C–C 为 1.30–1.50 Å，
@@ -456,10 +583,10 @@ C–C 距离为 1.38–1.48 Å、极差不超过 0.06 Å。环外 C–N 距离�
 </details>
 
 <details class="rule" markdown="1">
-<summary>含氧片段</summary>
+<summary id="rule-oxygen-containing-fragments">含氧片段</summary>
 
 <details class="rule" markdown="1">
-<summary>C–O 多重键</summary>
+<summary id="rule-c-o-multiple-bonds">C–O 多重键</summary>
 
 候选验证排除两类限定的 C–O 模式：有取代基的碳与末端氧形成三键，且
 1.20 < C–O < 1.60 Å、0° < R–C–O < 150°；以及连接二配位氧的 C=O，且
@@ -469,7 +596,7 @@ C–C 距离为 1.38–1.48 Å、极差不超过 0.06 Å。环外 C–N 距离�
 </details>
 
 <details class="rule" markdown="1">
-<summary>C–N=O 与 C=N–O</summary>
+<summary id="rule-c-n-o-and-c-n-o">C–N=O 与 C=N–O</summary>
 
 另一个局部筛选针对 C–N=O：当 N 为二配位、O 为无氢的末端氧，且 N–O 为
 1.30–1.50 Å、单键 C–N 为 1.20–1.34 Å 时，排除该键级候选，保留 C=N–O 的搜索机会。
@@ -480,7 +607,7 @@ C–C 距离为 1.38–1.48 Å、极差不超过 0.06 Å。环外 C–N 距离�
 </details>
 
 <details class="rule" markdown="1">
-<summary>弯曲的 O=N⁺=O</summary>
+<summary id="rule-bent-o-n-o">弯曲的 O=N⁺=O</summary>
 
 对于电子分配已完成的闭壳层 O=N⁺=O，若两个 O 均为末端氧、N 只有两个显式邻居、
 两条 N–O 均为 1.05–1.40 Å，且 0° < O–N–O < 150°，则排除该最终候选。
@@ -491,7 +618,7 @@ C–C 距离为 1.38–1.48 Å、极差不超过 0.06 Å。环外 C–N 距离�
 </details>
 
 <details class="rule" markdown="1">
-<summary>N⁺–C(=S)–S⁻ 的电荷补偿</summary>
+<summary id="rule-charge-compensation-in-n-c-s-s">N⁺–C(=S)–S⁻ 的电荷补偿</summary>
 
 局部阳离子补偿还识别 N⁺–C(=S)–S⁻：三配位亚胺鎓 N 必须另有一条 C=N 键，
 中心碳和两个末端硫均须为电子分配已完成的闭壳层。该限定路径不计入未补偿的
@@ -502,10 +629,10 @@ C–C 距离为 1.38–1.48 Å、极差不超过 0.06 Å。环外 C–N 距离�
 </details>
 
 <details class="rule" markdown="1">
-<summary>含 N–N 键的片段</summary>
+<summary id="rule-fragments-with-an-n-n-bond">含 N–N 键的片段</summary>
 
 <details class="rule" markdown="1">
-<summary>链状 C–N=N–C</summary>
+<summary id="rule-acyclic-c-n-n-c">链状 C–N=N–C</summary>
 
 针对 C–N=N–C，另一个局部筛选要求两个 N 均只有两个显式邻居、无隐式氢，
 N–N 不在共价环内、键长为 1.30–1.50 Å，且两侧 C–N 单键都为 1.20–1.35 Å。
@@ -516,7 +643,7 @@ N–N 不在共价环内、键长为 1.30–1.50 Å，且两侧 C–N 单键都�
 </details>
 
 <details class="rule" markdown="1">
-<summary>不对称偶氮／硫酮</summary>
+<summary id="rule-asymmetric-azo-thione-units">不对称偶氮／硫酮</summary>
 
 不对称 C–N=N–C(=S) 另有一项限定检查：N/N/C/S 均须为电子分配已完成的中性
 闭壳层，两个 N 均为二配位且各自连接碳；非环 N–N 为 1.30–1.50 Å，一侧单键
@@ -527,7 +654,7 @@ N–H、自由基／未解析电子状态及缺失几何不适用。
 </details>
 
 <details class="rule" markdown="1">
-<summary>长且弯曲的 C–N⁺≡N</summary>
+<summary id="rule-long-bent-c-n-n">长且弯曲的 C–N⁺≡N</summary>
 
 已解析的 C–N⁺≡N 分配还须满足局部三键几何：当中性末端 N 只有一个配体邻居、
 正电 N 有两个配体邻居，N–N 为 1.24–1.50 Å、C–N 单键为 1.15–1.60 Å 时，
@@ -538,7 +665,7 @@ N–H、自由基／未解析电子状态及缺失几何不适用。
 </details>
 
 <details class="rule" markdown="1">
-<summary>弯曲的 C=N⁺=N</summary>
+<summary id="rule-bent-c-n-n">弯曲的 C=N⁺=N</summary>
 
 已解析、非环的 C=N⁺=N 分配也接受局部几何检查：外侧 N 为中性且有两个
 配体邻居，或带负电且只有一个邻居；碳为中性且有三个邻居，C–N 为 1.15–1.50 Å，N–N 为
@@ -549,7 +676,7 @@ N–H、自由基／未解析电子状态及缺失几何不适用。
 </details>
 
 <details class="rule" markdown="1">
-<summary>短 N–N 与两侧 C–N 键长</summary>
+<summary id="rule-short-n-n-and-the-two-flanking-c-n-bonds">短 N–N 与两侧 C–N 键长</summary>
 
 相应的短 N–N 检查在 N–N 为 1.20–1.31 Å、两端 C–N 均为 1.35–1.50 Å 时，
 排除已解析、中性的 C=N–N=C 终态。两个 N 均不在环内且有两个显式邻居；
@@ -563,7 +690,7 @@ N–H、自由基／未解析电子状态及缺失几何不适用。
 </details>
 
 <details class="rule" markdown="1">
-<summary>拟议的 N–N / N–O 电子转移如何预检</summary>
+<summary id="rule-how-are-proposed-n-n-and-n-o-electron-transfers-checked">拟议的 N–N / N–O 电子转移如何预检</summary>
 
 正电荷分配也会先在临时图上执行拟议的 N–N/N–O 电子供给操作，再用最终校验的
 同一判据检查其电荷、电子状态和键级。被拒绝的操作不消耗电荷或自由基预算，
@@ -573,10 +700,10 @@ N–H、自由基／未解析电子状态及缺失几何不适用。
 </details>
 
 <details class="rule" markdown="1">
-<summary>含氮大环与折叠碳环</summary>
+<summary id="rule-nitrogen-macrocycles-and-folded-carbon-rings">含氮大环与折叠碳环</summary>
 
 <details class="rule" markdown="1">
-<summary>酞菁金属偏离供体平面</summary>
+<summary id="rule-phthalocyanine-metal-displacement-from-the-donor-plane">酞菁金属偏离供体平面</summary>
 
 大环候选比较也识别酞菁等结构中的平面 C8N8 十六元交替环，并要求四个 C4N
 五元环各与内环共享三个原子。只有这四个五元环上的 N 须同时可接近同一金属，
@@ -587,7 +714,7 @@ N–H、自由基／未解析电子状态及缺失几何不适用。
 </details>
 
 <details class="rule" markdown="1">
-<summary>四吡咯大环的 4n / 4n+2 比较</summary>
+<summary id="rule-comparing-4n-and-4n-2-tetrapyrrole-circuits">四吡咯大环的 4n / 4n+2 比较</summary>
 
 这里的 4n 和 4n+2 按环中参与离域的 π 电子计数。例如 16 个属于 4n，18 个属于 4n+2；计数对象是配体内环。
 
@@ -605,7 +732,7 @@ N(0，3)／N(−1，2)，内环模型按原子数减去环内形式电荷计算 
 </details>
 
 <details class="rule" markdown="1">
-<summary>含六元环的 15 元含氮内环</summary>
+<summary id="rule-fifteen-membered-aza-circuits-with-a-fused-six-membered-ring">含六元环的 15 元含氮内环</summary>
 
 同一候选比较还识别一类限定的含氮大环：平面的 15 元 C/N 内环与三个 C4N
 五元环、一个 C4N2 六元环相连，每个小环与内环共享三个原子；内环键长须为 1.25–1.50 Å，键角为 60–170°，各局部二面角偏离平面小于 15°。内环 C 有三个显式邻居，N 有两个或三个，全部氢显式。
@@ -616,7 +743,7 @@ N(0，3)／N(−1，2)，内环模型按原子数减去环内形式电荷计算 
 </details>
 
 <details class="rule" markdown="1">
-<summary>折叠八元碳环</summary>
+<summary id="rule-folded-eight-carbon-rings">折叠八元碳环</summary>
 
 折叠八元碳环使用独立的局部判据：四碳片段的三条键为 1.40–1.46 Å，极差不超过
 0.03 Å，两侧连接键为 1.43–1.55 Å；相对的片段中，两条 1.30–1.40 Å 键由一条
@@ -637,10 +764,10 @@ C⁻–C=C–C⁻ 候选具有相同的识别位点、相容的自旋预算和�
 </details>
 
 <details class="rule" markdown="1">
-<summary>环间与环外的多重键</summary>
+<summary id="rule-multiple-bonds-between-and-outside-rings">环间与环外的多重键</summary>
 
 <details class="rule" markdown="1">
-<summary>扭转的环间 C=C</summary>
+<summary id="rule-twisted-inter-ring-c-c">扭转的环间 C=C</summary>
 
 终态校验还排除连接两个环碳的长且强烈扭转的 C=C：连接键长须为
 1.47–1.65 Å，四种邻居组合的二面角均偏离共面超过 45°；至少一端连接
@@ -652,7 +779,7 @@ C⁻–C=C–C⁻ 候选具有相同的识别位点、相容的自旋预算和�
 </details>
 
 <details class="rule" markdown="1">
-<summary>弯曲烯酮</summary>
+<summary id="rule-bent-ketenes">弯曲烯酮</summary>
 
 环上 O=C–C=C=O 的弯曲烯酮（C=C=O） 终态，只有在完整局部几何同时支持酚氧负离子／
 酰基分配时才被排除：末端烯酮 C=O 为 1.15–1.35 Å、C=C 为 1.44–1.65 Å、
@@ -665,7 +792,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>烷氧基氧鎓与还原态</summary>
+<summary id="rule-alkoxy-oxonium-and-reduced-alternatives">烷氧基氧鎓与还原态</summary>
 
 候选选择还会比较烷氧基氧鎓 C=C–C=O⁺–R 与已有的还原态 C⁻–C=C–O–R。
 三个碳必须均为非芳香、具有三个显式邻居、无自由基和隐式氢，并对同一个金属
@@ -685,7 +812,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 有些几何偏好必须成对比较。例如，看见长短交替的三碳片段后，还要找到同位点的还原候选，并确认金属电荷能补偿这两个电子，才能对竞争分配记入冲突。
 
 <details class="rule" markdown="1">
-<summary>三碳片段与吡咯环连接键</summary>
+<summary id="rule-three-carbon-fragments-and-links-between-pyrrole-rings">三碳片段与吡咯环连接键</summary>
 
 `local_cc_geometry` 比较两类限定 C–C 位点的已有有效候选：紧凑平面吡咯环之间
 1.47–1.58 Å 的连接键，以及非环三碳片段中相邻的 1.46–1.60 Å／1.28–1.40 Å
@@ -701,7 +828,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>长而弯曲的 C≡N⁺</summary>
+<summary id="rule-long-bent-c-n">长而弯曲的 C≡N⁺</summary>
 
 最终校验还会排除一种长 C≡N⁺ 分配：两端均为非环原子、恰有两个显式邻居，
 外侧邻居均为碳，1.26 < d(C,N) < 1.50 Å，且两端夹角均小于 150°。
@@ -727,7 +854,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 这个判据只适用于限定范围内、对金属可见的独立 O₂ 组分。排序比较整套金属与配体分配，单凭一条 O–O 键长无法指定钼的价态。[过氧配体与金属电荷回归测试](../../tests/test_cpp_python_metal_candidate_parity.py)
 
 <details class="rule" markdown="1">
-<summary>同一金属组合内如何选配体</summary>
+<summary id="rule-which-ligand-is-kept-for-one-metal-combination">同一金属组合内如何选配体</summary>
 
 含金属路径保留全部通过验证的配体候选，包括独立配体选优时排在后面的备选。
 同一目标组内，每个配体都和每组金属态配对评分；每组金属态最后只保留一个配体。`combination_index` 是诊断中记录的金属组合编号。组合内先比较末端配位几何罚分、吡啶鎓类环几何、
@@ -739,7 +866,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>芳香环和芳香原子的计数</summary>
+<summary id="rule-counting-aromatic-atoms-and-rings">芳香环和芳香原子的计数</summary>
 
 - 芳香环先由 Open Babel 标记，共享键的环合并为稠合环系，再整体检查。如果环系唯一原子的形式电荷和绝对值大于等于 4，整个环系不计入芳香环或芳香原子数。
 - 该过滤避免高度电荷分离的环仅因形式上满足 `4n+2` 电子数而被当成芳环。
@@ -748,7 +875,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>共轭原子、共轭键与局部平面</summary>
+<summary id="rule-conjugated-atoms-bonds-and-local-planes">共轭原子、共轭键与局部平面</summary>
 
 以 C=C–C=C 为例，若两段双键所在的平面几乎互相垂直，π 电子就难以沿四个碳连续离域。MolGR 用平面重叠程度决定该片段能获得多少共轭评分。
 
@@ -770,7 +897,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>电荷与自由基局域化</summary>
+<summary id="rule-charge-and-radical-localization">电荷与自由基局域化</summary>
 
 **局域化**描述电荷或未配对电子集中在哪些原子上。两张图的总电荷相同，分布仍可能不同。例如，相邻的 C⁻–N⁺ 可以局部抵消，两个远隔数根键的电荷则要分别评估。
 
@@ -791,7 +918,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 #### 金属附近的位点
 
 <details class="rule" markdown="1">
-<summary>内圈半径与可见性</summary>
+<summary id="rule-inner-sphere-radius-and-visibility">内圈半径与可见性</summary>
 
 先检查距离。内圈半径等于金属与配位原子共价半径之和乘以 `metal_access_radius_scale`（默认 1.0），再加 `metal_coordination_extra_tolerance_angstrom`（默认 0.75 Å）。
 
@@ -802,14 +929,14 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>内圈的双自由基</summary>
+<summary id="rule-visible-inner-sphere-diradicals">内圈的双自由基</summary>
 
 内圈可见的双自由基位点会记为冲突。例如，把氧化物配体画成孤立中性双自由基氧，可能说明候选金属态给配体留下的电荷不合适。P、S、Cl、Br、I 的双自由基标记可能代表孤对电子，予以豁免。
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>相邻的同号电荷</summary>
+<summary id="rule-adjacent-charges-of-the-same-sign">相邻的同号电荷</summary>
 
 相邻原子都带负电或都带正电，只要一端位于外圈或不可见，就计为冲突。
 
@@ -818,7 +945,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>配位原子与金属同号</summary>
+<summary id="rule-when-donor-and-metal-have-the-same-charge-sign">配位原子与金属同号</summary>
 
 内圈可见原子与非零价金属同号，或零价金属旁有正电配位原子时，检查局部电荷。如果该原子与相邻非金属原子的形式电荷之和为零，计 0。
 
@@ -829,7 +956,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 #### 体系电荷的平衡
 
 <details class="rule" markdown="1">
-<summary>零价金属与有机阳离子</summary>
+<summary id="rule-zero-valent-metals-and-an-organic-cation">零价金属与有机阳离子</summary>
 
 体系总电荷 ≤ 0、全部金属均为零价，且配体有未获补偿的阳离子时，整个候选计 1 次冲突。该项涵盖内圈和外圈。
 
@@ -838,7 +965,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>零价金属下的共振补偿路径</summary>
+<summary id="rule-resonance-compensation-with-zero-valent-metals">零价金属下的共振补偿路径</summary>
 
 只剩一个已解析且满足八隅体的 +1 阳离子时，可在候选副本上沿交替键路径，将正电荷移到与阴离子相邻的中性 N/O/P/S 供体。中间原子限中性四价碳，路径上不能有隐式氢、自由基或未解析中心。
 
@@ -847,14 +974,14 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>欠饱和的有机阳离子</summary>
+<summary id="rule-unsaturated-organic-cations">欠饱和的有机阳离子</summary>
 
 正电非金属原子的局部电子数为“外层电子数 − 形式电荷 + 总键级”。低于闭壳层目标（H 为 2，其余为 8）且未获豁免时，金属候选计 1 次冲突。按键级计数可区分一个三键和一个单键。芳香阳离子和局部电荷已抵消的阳离子豁免。
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>负价金属的电荷平衡</summary>
+<summary id="rule-balancing-a-negative-metal">负价金属的电荷平衡</summary>
 
 每个负价金属默认计 0.5 分。有另一个正价金属，或存在位于所有金属内圈之外的 H⁺ 时，可豁免。其他外圈有机阳离子不能替代这两种补偿。
 
@@ -863,7 +990,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 #### 配体对称性与构型
 
 <details class="rule" markdown="1">
-<summary>重复配体的电荷对称性</summary>
+<summary id="rule-charge-symmetry-of-repeated-ligands">重复配体的电荷对称性</summary>
 
 把彼此断开的有机片段按元素和连接关系分组，分组时忽略键级和形式电荷。同组片段的净电荷有差异，该组计 1 次冲突。
 
@@ -872,14 +999,14 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>多齿碳环中的 π 键中断</summary>
+<summary id="rule-interrupted-pi-bonding-in-a-multidentate-carbon-ring">多齿碳环中的 π 键中断</summary>
 
 “多齿”指同一个配体可以通过多个原子接近同一金属。同一金属至少能看见五元或六元全碳环中的三个内圈碳时，检查环上的 π 键。保留完整芳香或 Kekulé 表示，包括六元环的三个交替双键和负五元碳环的两个非相邻双键。其他符合条件的环中，每个负电碳计 1 分。
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>配位构型与金属高价态</summary>
+<summary id="rule-high-metal-valence-and-coordination-geometry">配位构型与金属高价态</summary>
 
 平面四方配位的 Pd/Pt 取 +4 或更高价态，或线性配位的 Ag/Au 取 +3 或更高价态，各记 1 次冲突。
 
@@ -888,7 +1015,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 #### 配体的局部成键
 
 <details class="rule" markdown="1">
-<summary>短 C–O 与长 O–O</summary>
+<summary id="rule-short-c-o-and-long-o-o">短 C–O 与长 O–O</summary>
 
 - 两项氧键几何检查各按每条冲突键计 1 分：末端无氢 O 与 C 均带负电、以单键相连，
   且 1.10 < C–O <1.30 Å；独立无氢 O₂ 组分在 1.40–1.65 Å 仍具有多重键，
@@ -904,7 +1031,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>长羰基及适用范围</summary>
+<summary id="rule-elongated-carbonyls">长羰基及适用范围</summary>
 
 - 长羰基规则单独覆盖 1.35–1.60 Å 的醛酮型 C–O：O 为无氢末端原子，
   C 的配位数（计入显式／隐式氢）为 3，其余取代基仅为以单键相连的 H/C。
@@ -919,7 +1046,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>自由基清理后如何校验 N=N 和 N=O</summary>
+<summary id="rule-checking-n-n-and-n-o-after-radical-cleanup">自由基清理后如何校验 N=N 和 N=O</summary>
 
 - 四原子和六原子自由基清理在副本上应用完整的耦合键级变化后，使用最终校验相同的
   局部几何判据检查拟生成的 N=N 和 N=O。涉及电荷迁移的归一化也同时应用拟议的
@@ -929,7 +1056,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>环内累积双键的角度与金属配位</summary>
+<summary id="rule-cyclic-cumulene-angles-and-metal-coordination">环内累积双键的角度与金属配位</summary>
 
 - 环内成键与电荷迁移清理避免新生成夹角小于 150°、两条双键均在环内的 C=C=C。
   会形成这种结构的相邻自由基暂交电荷／自旋归一化处理；羰基负电荷迁移也不能制造这种结构。
@@ -945,7 +1072,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>紧凑平面含氮六元环</summary>
+<summary id="rule-compact-planar-six-membered-nitrogen-rings">紧凑平面含氮六元环</summary>
 
 - 无金属图的排序在电荷分离之前增加限定的吡啶鎓类环几何冲突项：仅检查六元 C/N 环，
   含一个碳负离子、其余环原子电荷为零、两条环内双键，以及两条环键均为单键的中性三配位 N；
@@ -959,7 +1086,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 #### 排序与平局处理
 
 <details class="rule" markdown="1">
-<summary>结构失谐分包含哪些项</summary>
+<summary id="rule-what-enters-structural-discordance">结构失谐分包含哪些项</summary>
 
 - 每个配体与金属态组合的配对复用该配体的有机骨架力场分数。
 - `metal_discordance_structural_count` 是结构失谐之和，包括负价金属的分数型惩罚。
@@ -969,7 +1096,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>自旋预算和双电子中心的分组基准</summary>
+<summary id="rule-reference-groups-for-spin-and-two-electron-centers">自旋预算和双电子中心的分组基准</summary>
 
 在结构冲突最少的候选中，MolGR 为每种电子分配找一个参照：在可比的图里，电荷分布罚分最低是多少？把配体上的中性自由基改画成闭壳层阴离子时，未配对电子的位置也变了，直接比较两图的电荷罚分会偏向其中一种分配。
 
@@ -981,7 +1108,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>电荷局域化容差</summary>
+<summary id="rule-charge-localization-tolerance">电荷局域化容差</summary>
 
 先用候选的电荷分布罚分减去同类候选的基准罚分。这个差值表示当前画法多付出了多少代价。默认容差为 0.3：差值为 0.29 仍在范围内，达到 0.30 就标记为超出容差。若任一金属的候选价态与基准相差超过 2，则只要差值大于零，就标记为超出。
 
@@ -990,7 +1117,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>拓扑、几何、UFF 与平局处理</summary>
+<summary id="rule-topology-geometry-uff-and-ties">拓扑、几何、UFF 与平局处理</summary>
 
 先在结构冲突最少的候选中，保留末端配位几何罚分最低的图。这一步只针对能识别的配位模式。
 
@@ -1013,7 +1140,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 [腈、亚胺与胺的给电子方向测试](../../tests/test_post_process_config.py)
 
 <details class="rule" markdown="1">
-<summary>σ 供体的方向</summary>
+<summary id="rule-sigma-donor-directions">σ 供体的方向</summary>
 
 - σ 配位根据描述键级、电荷和孤对电子的路易斯结构、杂化类型及显式氢坐标判断。端位 sp 供体（如腈氮和 CO 的碳端）
   接受位于键轴外侧半球的金属。二配位亚胺氮和单重态卡宾取外角平分线，三角锥形的胺、膦和胂取
@@ -1023,7 +1150,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>弯折供体与羰基氧的孤对方向</summary>
+<summary id="rule-lone-pair-directions-on-bent-donors-and-carbonyl-oxygen">弯折供体与羰基氧的孤对方向</summary>
 
 - 对折线形 sp³ 氧及其较重同族供体（如硫醚），两个理想化孤对方向分居配体键平面两侧。
   与三角平面中心相连的羰基氧，其两个方向位于平面内，与 C=O 键向外的延长线各成 60°。
@@ -1033,7 +1160,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>桥联阴离子与配位距离</summary>
+<summary id="rule-bridging-anions-and-coordination-distances">桥联阴离子与配位距离</summary>
 
 - 同一阴离子可以同时与多个金属配位，这称为桥联。对阴离子，多个金属也可以位于同一给电子方向。末端烷氧负离子、硫醇盐或共价连接的卤素只有一根配体键，
   绕键轴的方位无法确定，只排除从取代基方向 60° 锥内接近的金属。游离卤离子没有配体键轴。
@@ -1046,7 +1173,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>补 π 配位键的距离与夹角</summary>
+<summary id="rule-distance-and-angle-checks-for-pi-coordination">补 π 配位键的距离与夹角</summary>
 
 两端到金属的距离差在 `pi_dative_distance_difference_tolerance_angstrom` 内（默认 0.10 Å）才考虑补键。对于两侧供体已配位同一金属的“供体–X=Y–供体”，如果从 X=Y 中点指向金属的方向与两侧供体–X–Y 平面的夹角均 ≤ 30°，则跳过中间键。芳香连接键也适用。
 
@@ -1055,7 +1182,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary>自由基和未解析双电子中心</summary>
+<summary id="rule-radicals-and-unresolved-two-electron-centers">自由基和未解析双电子中心</summary>
 
 补配位键要知道配体能提供哪些电子。若原子有未配对电子，或它的两个电子还没确定是否成对，就跳过常规的原子给电子和 π 配位补全。
 

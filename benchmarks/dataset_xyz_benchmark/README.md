@@ -16,7 +16,7 @@ bash scripts/benchmark_env.sh create
 source .venv-benchmark/bin/activate
 ```
 
-The frozen MolGR source corresponds to [`b6b93d6`](https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4). For a fresh reproduction, repository commit [`6dccf7b`](https://github.com/gentle1999/MolGR/commit/6dccf7b8f869edd23da878e95c858cc9c16e8310) contains the same MolGR source and lets the runner set a separate reference-comparison timeout.
+The frozen run used MolGR and benchmark scripts from commit `0714b6eac847eaacae8bff0fa66f97f73df87b70`. Build and run from a clean checkout of this commit.
 
 ## Check the workflow offline
 
@@ -157,6 +157,10 @@ python -m benchmarks.dataset_xyz_benchmark.run \
 
 **To resume**, repeat the command with the same arguments and output directory. Use a fresh directory if the input hash, code, native extension, dependency versions, CPU allocation, or timeouts change.
 
+The measurement host has two Intel Xeon Gold 6530 processors, 64 physical cores and 128 logical CPUs, with a maximum clock of 4.00 GHz. The 64 workers each bind to a separate physical core when available. Each method’s provenance JSON records the hostname, CPU topology, available and selected CPUs, RAM and container limits, kernel, Python, installed packages, thread settings, source commit, and input and extension hashes. For a Git archive, set `MOLGR_BENCHMARK_COMMIT` to the archived SHA. For Docker runs, supply the image ID, native compiler and build options, and upstream xyz2mol_tm revision via `MOLGR_BENCHMARK_IMAGE_ID`, `MOLGR_BENCHMARK_NATIVE_BUILD`, and `MOLGR_BENCHMARK_XYZ2MOL_REVISION`.
+
+If a worker cannot start or receive its case ID, the runner retries that slot and queues any undelivered case for another worker. Five consecutive startup failures disable the slot. Other slots continue. In the frozen summary, `input_timeout` counts input timeouts with no reconstruction time. Each `reconstruction_timeout` contributes the configured reconstruction limit (10,000 ms in this run) to the time percentiles. A comparison timeout retains the measured reconstruction time and counts as an inconclusive comparison.
+
 <details class="rule" markdown="1">
 <summary>Switch reconstruction methods</summary>
 
@@ -193,7 +197,7 @@ python -m benchmarks.dataset_xyz_benchmark.report \
 ```
 
 1. Check for `complete: true` and `pilot: false` to confirm a full run.
-2. Check `eligible_conformers` against the table above. Compare `matched_conformers` with the frozen CSV’s `match` column for the same dataset and method. [Download the summary CSV](../../docs/benchmarks/results.csv)
+2. Compare `eligible_conformers` with the table above and `matched_conformers` with `match` in the corresponding row of the release archive’s `summary.csv`. [Frozen results](../../docs/benchmarks/results.md)
 3. If results differ, inspect per-case decisions in `<method>.sqlite` and the worker logs. Crashes and timeouts are recorded. A graph retained after an API error still enters comparison. See `<method>-provenance.json` for the environment, source policy, and effective timeouts.
 
 During a run, add `--allow-partial` to inspect progress. The report keeps all eligible inputs in the denominator and is marked incomplete.

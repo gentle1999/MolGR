@@ -6,6 +6,133 @@ For a metal complex, MolGR first assigns a possible formal charge and number of 
 
 For a metal-free molecule, the input charge and multiplicity minus one are already the targets. Start at [ligand preparation](#ligand-preparation).
 
+## Rule index
+
+<details markdown="1">
+<summary>Metal states set the ligand targets</summary>
+
+- [Where do candidate metal states come from?](#rule-where-do-candidate-metal-states-come-from)
+- [How does the ligand field constrain spin?](#rule-how-does-the-ligand-field-constrain-spin)
+- [How is the spin budget shared?](#rule-how-is-the-spin-budget-shared)
+- [When can metal combinations share a ligand search?](#rule-when-can-metal-combinations-share-a-ligand-search)
+
+</details>
+
+<details markdown="1">
+<summary>Ligand preparation, seeds, and recovery layers</summary>
+
+- [How is the initial metal-free graph prepared?](#rule-how-is-the-initial-metal-free-graph-prepared)
+- [When can the carboxylate oxygens exchange assignments?](#rule-when-can-the-carboxylate-oxygens-exchange-assignments)
+- [When does preparation retain another seed?](#rule-when-does-preparation-retain-another-seed)
+- [Four-coordinate phosphorus and the seed limit](#rule-four-coordinate-phosphorus-and-the-seed-limit)
+- [Structural evidence for BUBNUK](#rule-structural-evidence-for-bubnuk)
+- [Electronic occupation of two-coordinate silicon](#rule-electronic-occupation-of-two-coordinate-silicon)
+- [Initial bond order of isolated CO and CS](#rule-initial-bond-order-of-isolated-co-and-cs)
+- [When does a three-carbon fragment admit a reduced branch?](#rule-when-does-a-three-carbon-fragment-admit-a-reduced-branch)
+- [Combining choices for adjacent radicals](#rule-combining-choices-for-adjacent-radicals)
+- [When does an unclosed N/O seed survive?](#rule-when-does-an-unclosed-n-o-seed-survive)
+- [Where does an individual seed stop?](#rule-where-does-an-individual-seed-stop)
+
+</details>
+
+<details markdown="1">
+<summary>Resonance recovery</summary>
+
+- [Which move is tried first?](#rule-which-move-is-tried-first)
+- [What do depth and discrepancy allow?](#rule-what-do-depth-and-discrepancy-allow)
+- [Why deduplicate twice?](#rule-why-deduplicate-twice)
+- [How are metal-free candidates ranked?](#rule-how-are-metal-free-candidates-ranked)
+
+</details>
+
+<details markdown="1">
+<summary>Local geometry and recovery eligibility</summary>
+
+- [Where does geometry enter the search?](#rule-where-does-geometry-enter-the-search)
+- [Phosphorus centers](#rule-phosphorus-centers)
+- [Three-coordinate R₂P–S](#rule-three-coordinate-r2p-s)
+- [Cyclic RPN₂](#rule-cyclic-rpn2)
+- [Pyramidal P⁺=C](#rule-pyramidal-p-c)
+- [Aromatic rings and conjugated ligands](#rule-aromatic-rings-and-conjugated-ligands)
+- [Ortho-dioxygen-substituted aryl rings](#rule-ortho-dioxygen-substituted-aryl-rings)
+- [Ortho amido and N-heterocyclic carbene (NHC) substituents](#rule-ortho-amido-and-n-heterocyclic-carbene-nhc-substituents)
+- [Amino-substituted cyclopentadienyl (Cp) and indenyl rings](#rule-amino-substituted-cyclopentadienyl-cp-and-indenyl-rings)
+- [Bis(ortho-phenoxy) formazans](#rule-bis-ortho-phenoxy-formazans)
+- [Quinodiimines](#rule-quinodiimines)
+- [Terminal polyenamines](#rule-terminal-polyenamines)
+- [Oxygen-containing fragments](#rule-oxygen-containing-fragments)
+- [C–O multiple bonds](#rule-c-o-multiple-bonds)
+- [C–N=O and C=N–O](#rule-c-n-o-and-c-n-o)
+- [Bent O=N⁺=O](#rule-bent-o-n-o)
+- [Charge compensation in N⁺–C(=S)–S⁻](#rule-charge-compensation-in-n-c-s-s)
+- [Fragments with an N–N bond](#rule-fragments-with-an-n-n-bond)
+- [Acyclic C–N=N–C](#rule-acyclic-c-n-n-c)
+- [Asymmetric azo/thione units](#rule-asymmetric-azo-thione-units)
+- [Long, bent C–N⁺≡N](#rule-long-bent-c-n-n)
+- [Bent C=N⁺=N](#rule-bent-c-n-n)
+- [Short N–N and the two flanking C–N bonds](#rule-short-n-n-and-the-two-flanking-c-n-bonds)
+- [How are proposed N–N and N–O electron transfers checked?](#rule-how-are-proposed-n-n-and-n-o-electron-transfers-checked)
+- [Nitrogen macrocycles and folded carbon rings](#rule-nitrogen-macrocycles-and-folded-carbon-rings)
+- [Phthalocyanine metal displacement from the donor plane](#rule-phthalocyanine-metal-displacement-from-the-donor-plane)
+- [Comparing 4n and 4n+2 tetrapyrrole circuits](#rule-comparing-4n-and-4n-2-tetrapyrrole-circuits)
+- [Fifteen-membered aza circuits with a fused six-membered ring](#rule-fifteen-membered-aza-circuits-with-a-fused-six-membered-ring)
+- [Folded eight-carbon rings](#rule-folded-eight-carbon-rings)
+- [Multiple bonds between and outside rings](#rule-multiple-bonds-between-and-outside-rings)
+- [Twisted inter-ring C=C](#rule-twisted-inter-ring-c-c)
+- [Bent ketenes](#rule-bent-ketenes)
+- [Alkoxy oxonium and reduced alternatives](#rule-alkoxy-oxonium-and-reduced-alternatives)
+
+</details>
+
+<details markdown="1">
+<summary>Additional local geometry constraints</summary>
+
+- [Three-carbon fragments and links between pyrrole rings](#rule-three-carbon-fragments-and-links-between-pyrrole-rings)
+- [Long, bent C≡N⁺](#rule-long-bent-c-n)
+
+</details>
+
+<details markdown="1">
+<summary>Metal candidate scoring</summary>
+
+- [Which ligand is kept for one metal combination?](#rule-which-ligand-is-kept-for-one-metal-combination)
+- [Counting aromatic atoms and rings](#rule-counting-aromatic-atoms-and-rings)
+- [Conjugated atoms, bonds, and local planes](#rule-conjugated-atoms-bonds-and-local-planes)
+- [Charge and radical localization](#rule-charge-and-radical-localization)
+- [Inner-sphere radius and visibility](#rule-inner-sphere-radius-and-visibility)
+- [Visible inner-sphere diradicals](#rule-visible-inner-sphere-diradicals)
+- [Adjacent charges of the same sign](#rule-adjacent-charges-of-the-same-sign)
+- [When donor and metal have the same charge sign](#rule-when-donor-and-metal-have-the-same-charge-sign)
+- [Zero-valent metals and an organic cation](#rule-zero-valent-metals-and-an-organic-cation)
+- [Resonance compensation with zero-valent metals](#rule-resonance-compensation-with-zero-valent-metals)
+- [Unsaturated organic cations](#rule-unsaturated-organic-cations)
+- [Balancing a negative metal](#rule-balancing-a-negative-metal)
+- [Charge symmetry of repeated ligands](#rule-charge-symmetry-of-repeated-ligands)
+- [Interrupted π bonding in a multidentate carbon ring](#rule-interrupted-pi-bonding-in-a-multidentate-carbon-ring)
+- [High metal valence and coordination geometry](#rule-high-metal-valence-and-coordination-geometry)
+- [Short C–O and long O–O](#rule-short-c-o-and-long-o-o)
+- [Elongated carbonyls](#rule-elongated-carbonyls)
+- [Checking N=N and N=O after radical cleanup](#rule-checking-n-n-and-n-o-after-radical-cleanup)
+- [Cyclic cumulene angles and metal coordination](#rule-cyclic-cumulene-angles-and-metal-coordination)
+- [Compact planar six-membered nitrogen rings](#rule-compact-planar-six-membered-nitrogen-rings)
+- [What enters structural discordance?](#rule-what-enters-structural-discordance)
+- [Reference groups for spin and two-electron centers](#rule-reference-groups-for-spin-and-two-electron-centers)
+- [Charge-localization tolerance](#rule-charge-localization-tolerance)
+- [Topology, geometry, UFF, and ties](#rule-topology-geometry-uff-and-ties)
+
+</details>
+
+<details markdown="1">
+<summary>Coordination restoration</summary>
+
+- [σ-donor directions](#rule-sigma-donor-directions)
+- [Lone-pair directions on bent donors and carbonyl oxygen](#rule-lone-pair-directions-on-bent-donors-and-carbonyl-oxygen)
+- [Bridging anions and coordination distances](#rule-bridging-anions-and-coordination-distances)
+- [Distance and angle checks for π coordination](#rule-distance-and-angle-checks-for-pi-coordination)
+- [Radicals and unresolved two-electron centers](#rule-radicals-and-unresolved-two-electron-centers)
+
+</details>
+
 ## Metal states set the ligand targets {#metal-search-and-selection}
 
 ### Metal-state enumeration
@@ -15,7 +142,7 @@ The ligand charge **q** is the total charge minus the sum of metal formal charge
 In the neutral singlet JEGLOA example, Ru assigned +2 with no unpaired electrons leaves q = −2 and r = 0. The two chlorides each carry −1 in the reconstruction. [Compare the JEGLOA graphs](../../README.md#quickstart)
 
 <details class="rule" markdown="1">
-<summary>Where do candidate metal states come from?</summary>
+<summary id="rule-where-do-candidate-metal-states-come-from">Where do candidate metal states come from?</summary>
 
 Open Babel identifies the metal atoms. MolGR tries preferred and alternative valences from element tables and estimates possible unpaired-electron counts from the surrounding donors. One valence paired with one such count defines a metal state.
 
@@ -24,7 +151,7 @@ Ligand reconstruction temporarily removes metals from the bonding graph but reta
 </details>
 
 <details class="rule" markdown="1">
-<summary>How does the ligand field constrain spin?</summary>
+<summary id="rule-how-does-the-ligand-field-constrain-spin">How does the ligand field constrain spin?</summary>
 
 Low-spin assignments pair more electrons. High-spin assignments leave more unpaired. MolGR estimates shell occupation for each element and valence. Transition-metal s and p electrons can fill the d shell up to ten. Covalent radii and coordination cutoffs identify nearby donor atoms. Halides contribute weak fields, O/S weak to intermediate, N intermediate, and neutral phosphines and carbon donors strong. Distances and coordination geometry adjust the estimate.
 
@@ -39,7 +166,7 @@ Square-planar d⁷, d⁸, and d⁹ centers have a separate geometry-specific low
 </details>
 
 <details class="rule" markdown="1">
-<summary>How is the spin budget shared?</summary>
+<summary id="rule-how-is-the-spin-budget-shared">How is the spin budget shared?</summary>
 
 The spin budget is multiplicity minus one. A triplet gives a budget of two. Assigning one unpaired electron to a metal leaves one for the ligands. A combination assigning three to the metals is skipped immediately. For a singlet the budget is zero throughout. Identifying local radicals coupled to a singlet requires independent electronic-structure or experimental evidence.
 
@@ -56,7 +183,7 @@ In a neutral, closed-shell bimetallic system, swapping +1 and +2 between the sit
 </figure>
 
 <details class="rule" markdown="1">
-<summary>When can metal combinations share a ligand search?</summary>
+<summary id="rule-when-can-metal-combinations-share-a-ligand-search">When can metal combinations share a ligand search?</summary>
 
 Pruning skips partial assignments that can no longer satisfy the input. Above the same-element count threshold, MolGR prioritizes identical states at those sites. For open-shell multimetal systems it groups assignments by priority and moves to a lower layer only if the entire preceding layer yields no scorable pair. It builds partial assignments for two halves of the metal list and joins compatible halves. Within one layer, equal q **and** equal r allow a shared ligand search.
 
@@ -92,7 +219,7 @@ Both C–O distances in this formate are 1.25 Å. The two inputs differ only in 
 If both oxygens are distant, neither has an inner-sphere contact. If the C–O lengths differ substantially, their existing bond-order assignment takes precedence. Coordination completion is disabled in this illustration so the change within formate is visible. [Formate comparison tests](../../tests/test_coordinated_anion.py)
 
 <details class="rule" markdown="1">
-<summary>How is the initial metal-free graph prepared?</summary>
+<summary id="rule-how-is-the-initial-metal-free-graph-prepared">How is the initial metal-free graph prepared?</summary>
 
 1. Remove excessively long connections and fill missing bonds using distance and available valence (`make_connections`).
 2. Normalize susceptible local bond orders (`pre_clean`), including the initial drawing of isolated CO.
@@ -104,7 +231,7 @@ If both oxygens are distant, neither has an inner-sphere contact. If the C–O l
 </details>
 
 <details class="rule" markdown="1">
-<summary>When can the carboxylate oxygens exchange assignments?</summary>
+<summary id="rule-when-can-the-carboxylate-oxygens-exchange-assignments">When can the carboxylate oxygens exchange assignments?</summary>
 
 With unassigned metal sites present, ligand reconstruction computes the nearest
 visible inner-sphere metal distance for each atom once per target bucket, rounded
@@ -139,7 +266,7 @@ In a four-coordinate seesaw, the two axial bonds are nearly collinear. Suitable 
 Both backends satisfy the input charge and singlet constraint with Pd at +2 and this phosphorus at −1. [Regression test](../../tests/test_cpp_python_metal_candidate_parity.py)
 
 <details class="rule" markdown="1">
-<summary>When does preparation retain another seed?</summary>
+<summary id="rule-when-does-preparation-retain-another-seed">When does preparation retain another seed?</summary>
 
 When local coordination geometry supports another bond order or electronic assignment,
 preparation adds the eligible alternative alongside the ordinary seed. Each alternative
@@ -151,7 +278,7 @@ the same resonance search. The metal stage scores the pooled valid candidates.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Four-coordinate phosphorus and the seed limit</summary>
+<summary id="rule-four-coordinate-phosphorus-and-the-seed-limit">Four-coordinate phosphorus and the seed limit</summary>
 
 After deterministic preparation, `expand_geometry_electronic_seeds(...)` retains
 the ordinary seed and adds a P⁻ hypothesis for four-single-bond C/F phosphorus
@@ -170,7 +297,7 @@ or prescribing the metal oxidation state.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Structural evidence for BUBNUK</summary>
+<summary id="rule-structural-evidence-for-bubnuk">Structural evidence for BUBNUK</summary>
 
 A Pd(II) phosphoranide/phosphoramidite complex with the same ligand combination
 has been structurally characterized. This provides experimental support for
@@ -181,7 +308,7 @@ of the input. [Original report](https://doi.org/10.1016/j.ica.2019.119239)
 </details>
 
 <details class="rule" markdown="1">
-<summary>Electronic occupation of two-coordinate silicon</summary>
+<summary id="rule-electronic-occupation-of-two-coordinate-silicon">Electronic occupation of two-coordinate silicon</summary>
 
 Neutral two-coordinate silicon uses the same deferred two-electron-center
 bookkeeping as carbon. Validation resolves singlet or triplet occupancy against
@@ -193,7 +320,7 @@ force all silicon centers to be singlets or prescribe the metal oxidation state.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Initial bond order of isolated CO and CS</summary>
+<summary id="rule-initial-bond-order-of-isolated-co-and-cs">Initial bond order of isolated CO and CS</summary>
 
 For isolated neutral CO and CS in the metal-free graph, `pre_clean` uses a C=X
 precursor regardless of the seed's single, double, or triple bond. Fresh electron
@@ -207,7 +334,7 @@ therefore cannot acquire a sixth bond-valence unit by donating a nonexistent pai
 </details>
 
 <details class="rule" markdown="1">
-<summary>When does a three-carbon fragment admit a reduced branch?</summary>
+<summary id="rule-when-does-a-three-carbon-fragment-admit-a-reduced-branch">When does a three-carbon fragment admit a reduced branch?</summary>
 
 Seed expansion also admits reduction of a neutral C=C radical pair within
 a noncyclic, two-coordinate three-carbon chain when at least two negative charge
@@ -237,7 +364,7 @@ Two adjacent radicals may pair to form a higher-order bond. The same atoms may a
 </figure>
 
 <details class="rule" markdown="1">
-<summary>Combining choices for adjacent radicals</summary>
+<summary id="rule-combining-choices-for-adjacent-radicals">Combining choices for adjacent radicals</summary>
 
 The deterministic preparation stops before neighboring-radical resolution.
 `enumerate_neighbor_radical_seeds(...)` then enumerates complete local action
@@ -252,7 +379,7 @@ later layers contain resolutions with one or more charge-separation actions.
 </details>
 
 <details class="rule" markdown="1">
-<summary>When does an unclosed N/O seed survive?</summary>
+<summary id="rule-when-does-an-unclosed-n-o-seed-survive">When does an unclosed N/O seed survive?</summary>
 
 For a single-bonded N/O radical pair with terminal hydrogen-free O and a heavy
 substituent on N, layer zero also retains the unclosed prepared seed. It passes
@@ -266,7 +393,7 @@ affected atoms explicitly.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Where does an individual seed stop?</summary>
+<summary id="rule-where-does-an-individual-seed-stop">Where does an individual seed stop?</summary>
 
 For each prepared seed, the primary search opens one session for all its discrepancy
 layers. The session tracks raw resonance states, Pareto traversal labels, and
@@ -292,14 +419,14 @@ If every primary layer is empty, the search can increase depth and widen travers
 In the allyl radical, `·CH₂–CH=CH₂ ↔ CH₂=CH–CH₂·` moves a double bond and one unpaired electron without moving the atoms. This is one **resonance move**. Traversal explores sequences of these moves from a seed.
 
 <details class="rule" markdown="1">
-<summary>Which move is tried first?</summary>
+<summary id="rule-which-move-is-tried-first">Which move is tried first?</summary>
 
 The default `uff_lite_gain` estimates how a move changes local bond lengths and angles relative to the proposed bond orders, radical placement, and conjugation. Moves with the greatest estimated improvement go first. Python and C++ sum geometric terms in atom-index order so near-ties do not depend on summation order. With `input_order`, moves follow enumeration order.
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>What do depth and discrepancy allow?</summary>
+<summary id="rule-what-do-depth-and-discrepancy-allow">What do depth and discrepancy allow?</summary>
 
 Depth counts steps along one path. Discrepancy counts departures from the first-ranked move. The first choice adds zero, the second one, the third two. With a budget of one, second then first is allowed (1 + 0), but second then second exceeds it (1 + 1).
 
@@ -315,7 +442,7 @@ Equivalence enumeration uses separate budgets.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Why deduplicate twice?</summary>
+<summary id="rule-why-deduplicate-twice">Why deduplicate twice?</summary>
 
 Before normalization, two paths can reach the same electronic assignment. A **state key** records atom-indexed electronic labels and bond orders. A bond index map locates the changed bond by its endpoints. The same raw key and residual charge require normalization only once per session.
 
@@ -324,7 +451,7 @@ After normalization, different inputs may again coincide. For example, `process_
 </details>
 
 <details class="rule" markdown="1">
-<summary>How are metal-free candidates ranked?</summary>
+<summary id="rule-how-are-metal-free-candidates-ranked">How are metal-free candidates ranked?</summary>
 
 Compare the following criteria in order. Move on only when the preceding criteria tie.
 
@@ -349,7 +476,7 @@ A final candidate is a complete graph that could end the search. An incompatible
 The 180° candidate can proceed to ranking. Nitrite has a different charge and bond pattern and falls outside this check. [Angle and electronic-state tests](../../tests/test_fallback_validate_omol.py)
 
 <details class="rule" markdown="1">
-<summary>Where does geometry enter the search?</summary>
+<summary id="rule-where-does-geometry-enter-the-search">Where does geometry enter the search?</summary>
 
 | Role | Effect on search | Implemented example |
 | --- | --- | --- |
@@ -369,10 +496,10 @@ Every additional branch remains subject to the original charge and spin targets.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Phosphorus centers</summary>
+<summary id="rule-phosphorus-centers">Phosphorus centers</summary>
 
 <details class="rule" markdown="1">
-<summary>Three-coordinate R₂P–S</summary>
+<summary id="rule-three-coordinate-r2p-s">Three-coordinate R₂P–S</summary>
 
 For a visible three-coordinate R2P–S site, a pyramidal P geometry can distinguish
 existing P⁺=S and P–S⁻ candidates. The three ligand-only angles must each lie
@@ -387,7 +514,7 @@ field is `metal_pyramidal_ps_geometry_conflict_count`.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Cyclic RPN₂</summary>
+<summary id="rule-cyclic-rpn2">Cyclic RPN₂</summary>
 
 The analogous cyclic RPN2 comparison is restricted to a metal-visible,
 three-coordinate P with one saturated carbon and two cyclic nitrogen neighbors. At a
@@ -402,7 +529,7 @@ their coupled redox alternatives exceed this local model. The diagnostic field i
 </details>
 
 <details class="rule" markdown="1">
-<summary>Pyramidal P⁺=C</summary>
+<summary id="rule-pyramidal-p-c">Pyramidal P⁺=C</summary>
 
 A P⁺=C endpoint is screened jointly by bond length and pyramidal geometry when
 P is acyclic, has three carbon neighbors and bond-order sum four, and the
@@ -418,10 +545,10 @@ an available lone pair or prescribe a metal oxidation state.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Aromatic rings and conjugated ligands</summary>
+<summary id="rule-aromatic-rings-and-conjugated-ligands">Aromatic rings and conjugated ligands</summary>
 
 <details class="rule" markdown="1">
-<summary>Ortho-dioxygen-substituted aryl rings</summary>
+<summary id="rule-ortho-dioxygen-substituted-aryl-rings">Ortho-dioxygen-substituted aryl rings</summary>
 
 An ortho-dioxygen ring preference compares resolved quinonoid and aromatic
 O/O candidates. It requires a planar six-carbon ring (torsions within 15°),
@@ -438,7 +565,7 @@ These bounds apply to this local candidate comparison.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Ortho amido and N-heterocyclic carbene (NHC) substituents</summary>
+<summary id="rule-ortho-amido-and-n-heterocyclic-carbene-nhc-substituents">Ortho amido and N-heterocyclic carbene (NHC) substituents</summary>
 
 For an ortho amido/NHC-substituted aryl ring, the analogous comparison requires
 both aryl C–N distances at 1.36–1.46 Å and the same six-carbon ring geometry.
@@ -454,7 +581,7 @@ two-electron metal-charge, spin and independent-score constraints. This count af
 </details>
 
 <details class="rule" markdown="1">
-<summary>Amino-substituted cyclopentadienyl (Cp) and indenyl rings</summary>
+<summary id="rule-amino-substituted-cyclopentadienyl-cp-and-indenyl-rings">Amino-substituted cyclopentadienyl (Cp) and indenyl rings</summary>
 
 Amino-substituted Cp/indenyl candidates use a separate local comparison.
 The planar C5 ring must be visible to one metal, with C–C distances of
@@ -473,7 +600,7 @@ systems and absent partners abstain.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Bis(ortho-phenoxy) formazans</summary>
+<summary id="rule-bis-ortho-phenoxy-formazans">Bis(ortho-phenoxy) formazans</summary>
 
 For bis(ortho-phenoxy) formazans, a candidate-set comparison recognizes a planar
 N–N–C–N–N core attached to two disjoint planar C6 rings. It requires N–N at
@@ -494,7 +621,7 @@ C/N valences, admitting both C⁻ and N⁻ resonance contributors.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Quinodiimines</summary>
+<summary id="rule-quinodiimines">Quinodiimines</summary>
 
 The quinodiimine comparison recognizes a planar C6 ring (C–C 1.35–1.45 Å,
 spread at most 0.06 Å, torsions within 15° of planar) with two adjacent exocyclic
@@ -512,7 +639,7 @@ is `metal_quinodiimine_geometry_conflict_count`.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Terminal polyenamines</summary>
+<summary id="rule-terminal-polyenamines">Terminal polyenamines</summary>
 
 The polyenamine comparison recognizes a complete acyclic N–C3/C5/C7/C9 chain
 ending in explicit CH2. The three-coordinate N must be planar (angle sum >355°),
@@ -531,10 +658,10 @@ Both comparisons act on validated candidates and leave search intermediates avai
 </details>
 
 <details class="rule" markdown="1">
-<summary>Oxygen-containing fragments</summary>
+<summary id="rule-oxygen-containing-fragments">Oxygen-containing fragments</summary>
 
 <details class="rule" markdown="1">
-<summary>C–O multiple bonds</summary>
+<summary id="rule-c-o-multiple-bonds">C–O multiple bonds</summary>
 
 Candidate validation rejects two narrowly defined C–O patterns: a substituted
 carbon with terminal oxygen assigned a triple bond at 1.20 < C–O < 1.60 Å and
@@ -546,7 +673,7 @@ states remain traversable because later transformations can repair their bond or
 </details>
 
 <details class="rule" markdown="1">
-<summary>C–N=O and C=N–O</summary>
+<summary id="rule-c-n-o-and-c-n-o">C–N=O and C=N–O</summary>
 
 A further local screen excludes C–N=O when N is two-coordinate, O is terminal
 and hydrogen-free, 1.30 < N–O < 1.50 Å, and the single C–N is 1.20–1.34 Å.
@@ -558,7 +685,7 @@ a four-coordinate carbon, which interrupts the continuous pi system.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Bent O=N⁺=O</summary>
+<summary id="rule-bent-o-n-o">Bent O=N⁺=O</summary>
 
 Resolved closed-shell O=N⁺=O is also rejected when both oxygens are terminal,
 N has exactly two explicit neighbors, both N–O distances are 1.05–1.40 Å,
@@ -570,7 +697,7 @@ candidates cannot terminate recovery, but remain traversable intermediate states
 </details>
 
 <details class="rule" markdown="1">
-<summary>Charge compensation in N⁺–C(=S)–S⁻</summary>
+<summary id="rule-charge-compensation-in-n-c-s-s">Charge compensation in N⁺–C(=S)–S⁻</summary>
 
 Local cation compensation additionally recognizes N⁺–C(=S)–S⁻ when the
 three-coordinate iminium N has an external C=N bond and the central carbon and
@@ -583,10 +710,10 @@ a saturated spacer, or a substituted sulfur does not provide that exemption.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Fragments with an N–N bond</summary>
+<summary id="rule-fragments-with-an-n-n-bond">Fragments with an N–N bond</summary>
 
 <details class="rule" markdown="1">
-<summary>Acyclic C–N=N–C</summary>
+<summary id="rule-acyclic-c-n-n-c">Acyclic C–N=N–C</summary>
 
 For C–N=N–C, a separate screen requires both nitrogens to have exactly two
 explicit neighbors and no implicit H, a non-ring N–N at 1.30–1.50 Å, and a single C–N
@@ -599,7 +726,7 @@ resolved; rejected intermediate states remain available for further exploration.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Asymmetric azo/thione units</summary>
+<summary id="rule-asymmetric-azo-thione-units">Asymmetric azo/thione units</summary>
 
 A separate asymmetric C–N=N–C(=S) screen requires resolved neutral N/N/C/S
 labels, two-coordinate nitrogens with carbon substituents, non-ring N–N at
@@ -611,7 +738,7 @@ Substituted sulfur, N–H, open-shell/deferred labels and missing geometry absta
 </details>
 
 <details class="rule" markdown="1">
-<summary>Long, bent C–N⁺≡N</summary>
+<summary id="rule-long-bent-c-n-n">Long, bent C–N⁺≡N</summary>
 
 A resolved C–N⁺≡N assignment is screened when the neutral terminal N has one
 ligand neighbor, the positive N has two, N–N is 1.24–1.50 Å, and the single
@@ -624,7 +751,7 @@ metal charges or change candidate-scoring weights.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Bent C=N⁺=N</summary>
+<summary id="rule-bent-c-n-n">Bent C=N⁺=N</summary>
 
 A resolved acyclic C=N⁺=N assignment is also screened when the outer N is
 neutral with two ligand neighbors or negative with one; the carbon is neutral and has three,
@@ -637,7 +764,7 @@ and proposed pi-bond cleanup use the same predicate in both backends.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Short N–N and the two flanking C–N bonds</summary>
+<summary id="rule-short-n-n-and-the-two-flanking-c-n-bonds">Short N–N and the two flanking C–N bonds</summary>
 
 The complementary short-N–N screen excludes resolved neutral C=N–N=C when
 N–N is 1.20–1.31 Å and both C–N bonds are 1.35–1.50 Å. Both nitrogens must
@@ -650,7 +777,7 @@ left to the broader candidate comparison. No metal oxidation state is imposed.
 </details>
 
 <details class="rule" markdown="1">
-<summary>How are proposed N–N and N–O electron transfers checked?</summary>
+<summary id="rule-how-are-proposed-n-n-and-n-o-electron-transfers-checked">How are proposed N–N and N–O electron transfers checked?</summary>
 
 Positive-charge assignment also probes each proposed N–N/N–O donation with
 the final-validation predicates, after applying its charge and electron changes
@@ -664,10 +791,10 @@ input constraints and the ordering of geometrically eligible actions are retaine
 </details>
 
 <details class="rule" markdown="1">
-<summary>Nitrogen macrocycles and folded carbon rings</summary>
+<summary id="rule-nitrogen-macrocycles-and-folded-carbon-rings">Nitrogen macrocycles and folded carbon rings</summary>
 
 <details class="rule" markdown="1">
-<summary>Phthalocyanine metal displacement from the donor plane</summary>
+<summary id="rule-phthalocyanine-metal-displacement-from-the-donor-plane">Phthalocyanine metal displacement from the donor plane</summary>
 
 The macrocycle partner comparison also recognizes a planar, alternating C8N8
 16-member circuit fused to four C4N five-membered rings, as in phthalocyanines.
@@ -681,7 +808,7 @@ eligible for the other scoring criteria. The distance threshold is empirical for
 </details>
 
 <details class="rule" markdown="1">
-<summary>Comparing 4n and 4n+2 tetrapyrrole circuits</summary>
+<summary id="rule-comparing-4n-and-4n-2-tetrapyrrole-circuits">Comparing 4n and 4n+2 tetrapyrrole circuits</summary>
 
 Count the π electrons on the inner ligand circuit. For example, 16 is a 4n count and 18 is a 4n+2 count.
 
@@ -704,7 +831,7 @@ not impose a universal 18-electron metal rule.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Fifteen-membered aza circuits with a fused six-membered ring</summary>
+<summary id="rule-fifteen-membered-aza-circuits-with-a-fused-six-membered-ring">Fifteen-membered aza circuits with a fused six-membered ring</summary>
 
 The same candidate comparison also recognizes a bounded aza-macrocycle motif:
 a planar 15-member C/N circuit fused to three C4N five-membered rings and one
@@ -719,7 +846,7 @@ This extension compares existing candidates.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Folded eight-carbon rings</summary>
+<summary id="rule-folded-eight-carbon-rings">Folded eight-carbon rings</summary>
 
 For a folded eight-carbon ring, a separate local motif recognizes a planar C4
 segment with three 1.40–1.46 Å bonds (spread at most 0.03 Å), flanked by
@@ -742,10 +869,10 @@ Nearly equal ring bond lengths alone do not exclude quinoid or reduced-ring elec
 </details>
 
 <details class="rule" markdown="1">
-<summary>Multiple bonds between and outside rings</summary>
+<summary id="rule-multiple-bonds-between-and-outside-rings">Multiple bonds between and outside rings</summary>
 
 <details class="rule" markdown="1">
-<summary>Twisted inter-ring C=C</summary>
+<summary id="rule-twisted-inter-ring-c-c">Twisted inter-ring C=C</summary>
 
 Final validation also excludes a long, strongly twisted C=C link between ring
 carbons when an attached planar C6 ring has nearly equal bond lengths. The link
@@ -761,7 +888,7 @@ the original charge and spin constraints intact.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Bent ketenes</summary>
+<summary id="rule-bent-ketenes">Bent ketenes</summary>
 
 For a ring-bound O=C–C=C=O motif, a bent ketene endpoint is screened only when
 the complete local geometry supports the competing phenoxide/acyl allocation:
@@ -776,7 +903,7 @@ eventual formal states. Metal coordinates are not inferred by either screen.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Alkoxy oxonium and reduced alternatives</summary>
+<summary id="rule-alkoxy-oxonium-and-reduced-alternatives">Alkoxy oxonium and reduced alternatives</summary>
 
 Candidate selection also compares an alkoxy-oxonium C=C–C=O⁺–R assignment with
 an existing reduced C⁻–C=C–O–R alternative. All three carbons must be nonaromatic,
@@ -799,7 +926,7 @@ The diagnostic field is `metal_alkoxy_allylic_geometry_conflict_count`.
 Some preferences require a pair of compatible graphs. A long–short three-carbon fragment, for example, also needs a reduced partner at the same site with a metal charge that balances the two electrons.
 
 <details class="rule" markdown="1">
-<summary>Three-carbon fragments and links between pyrrole rings</summary>
+<summary id="rule-three-carbon-fragments-and-links-between-pyrrole-rings">Three-carbon fragments and links between pyrrole rings</summary>
 
 `local_cc_geometry` compares validated candidates for two bounded C–C motifs:
 a 1.47–1.58 Å link between compact planar pyrrole rings, and an acyclic
@@ -820,7 +947,7 @@ assign aromaticity or modify the candidates. The diagnostic field is
 </details>
 
 <details class="rule" markdown="1">
-<summary>Long, bent C≡N⁺</summary>
+<summary id="rule-long-bent-c-n">Long, bent C≡N⁺</summary>
 
 Final validation also excludes a long C≡N⁺ assignment when both non-ring atoms
 have exactly two explicit neighbors, both outside neighbors are carbon,
@@ -846,7 +973,7 @@ The metal search scores the valid ligands with the assignments that produced the
 This criterion applies to isolated O₂ components in the specified distance range with an inner-sphere contact. The Mo assignment depends on the complete comparison. [Peroxide and metal-state tests](../../tests/test_cpp_python_metal_candidate_parity.py)
 
 <details class="rule" markdown="1">
-<summary>Which ligand is kept for one metal combination?</summary>
+<summary id="rule-which-ligand-is-kept-for-one-metal-combination">Which ligand is kept for one metal combination?</summary>
 
 Each metal assignment has an enumeration index, `combination_index`. The metal path retains the entire validated ligand pool, including alternatives
 to the isolated-ligand winner. It scores each ligand with each assignment in
@@ -860,14 +987,14 @@ The first layer with scored pairs supplies the assignments for final selection.
 </details>
 
 <details class="rule" markdown="1">
-<summary>Counting aromatic atoms and rings</summary>
+<summary id="rule-counting-aromatic-atoms-and-rings">Counting aromatic atoms and rings</summary>
 
 Open Babel marks aromatic rings. Rings sharing a bond form a fused system and are evaluated together. A system with absolute net formal charge of at least four over its distinct atoms is excluded. Aromatic-ring and stability deficits remain available for ranking and diagnostics.
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>Conjugated atoms, bonds, and local planes</summary>
+<summary id="rule-conjugated-atoms-bonds-and-local-planes">Conjugated atoms, bonds, and local planes</summary>
 
 In C=C–C=C, rotating the two local π planes toward perpendicular suppresses delocalization across the central bond. The score uses the overlap of these planes.
 
@@ -880,7 +1007,7 @@ In C=C–C=C, rotating the two local π planes toward perpendicular suppresses d
 </details>
 
 <details class="rule" markdown="1">
-<summary>Charge and radical localization</summary>
+<summary id="rule-charge-and-radical-localization">Charge and radical localization</summary>
 
 Localization describes where charge and unpaired electrons reside. Directly bonded charged atoms can offset one another. Neutral atoms do not connect distant charges for this purpose. A resolved C⁻–N⁺ ylide with bond-order sums three and four retains local cancellation even when its π planes are misaligned. Radicals, unresolved centers, and implicit H do not qualify. Individual atom and radical penalties are still evaluated separately.
 
@@ -893,7 +1020,7 @@ Discordance counts local or global conflicts between a proposed metal state and 
 #### Sites around a metal
 
 <details class="rule" markdown="1">
-<summary>Inner-sphere radius and visibility</summary>
+<summary id="rule-inner-sphere-radius-and-visibility">Inner-sphere radius and visibility</summary>
 
 The contact cutoff is the sum of metal and ligand covalent radii times `metal_access_radius_scale` (default 1.0), plus `metal_coordination_extra_tolerance_angstrom` (default 0.75 Å). A possible blocker uses its covalent radius times the same scale plus `metal_access_clearance_angstrom`. Coordination completion uses the same distance and visibility checks.
 
@@ -902,21 +1029,21 @@ For example, N at 2.10 Å from Zn can be visible. Place a carbon halfway along t
 </details>
 
 <details class="rule" markdown="1">
-<summary>Visible inner-sphere diradicals</summary>
+<summary id="rule-visible-inner-sphere-diradicals">Visible inner-sphere diradicals</summary>
 
 A visible diradical can conflict with the proposed metal state. An isolated neutral diradical oxygen may represent an oxide that needs a different ligand charge target. Diradical markers on P, S, Cl, Br, and I are exempt because they may represent a lone pair.
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>Adjacent charges of the same sign</summary>
+<summary id="rule-adjacent-charges-of-the-same-sign">Adjacent charges of the same sign</summary>
 
 Adjacent charges of the same sign add a conflict if either site is outside the inner sphere or occluded. Like-signed carbon ions also count when adjacent or separated by a conjugating double-bond bridge, even if both are visible. An example is C⁻–C=C–C⁻. When metal charge sign is needed, use the nearest metal’s candidate valence.
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>When donor and metal have the same charge sign</summary>
+<summary id="rule-when-donor-and-metal-have-the-same-charge-sign">When donor and metal have the same charge sign</summary>
 
 A visible inner-sphere site of the same sign as a nonzero-valent metal, or a positive site next to a zero-valent metal, triggers a local charge check. If its charge plus the charges of adjacent nonmetals sums to zero, it contributes zero. Otherwise a resolved positive donor with an available Lewis pair counts 0.5, a like-signed ion without that pair counts one, and a neutral donor counts zero.
 
@@ -925,28 +1052,28 @@ A visible inner-sphere site of the same sign as a nonzero-valent metal, or a pos
 #### Charge balance across the system
 
 <details class="rule" markdown="1">
-<summary>Zero-valent metals and an organic cation</summary>
+<summary id="rule-zero-valent-metals-and-an-organic-cation">Zero-valent metals and an organic cation</summary>
 
 If total charge is nonpositive, every metal is zero-valent, and an uncompensated organic cation remains, count one conflict anywhere in the ligand graph. Adjacent compensation and specific terminal coordination geometries can qualify for exemptions. A neutral conjugated region with negative charge only on carbon also qualifies. Saturated bridges and orthogonal π systems interrupt that region.
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>Resonance compensation with zero-valent metals</summary>
+<summary id="rule-resonance-compensation-with-zero-valent-metals">Resonance compensation with zero-valent metals</summary>
 
 For one remaining resolved +1 cation with a full octet, move the positive charge on a copy along alternating bonds to a neutral N/O/P/S donor adjacent to an anion. Intermediates must be neutral tetravalent carbons. Exclude implicit H, radicals, and unresolved centers along the path. The entire copy must pass compensation. Limits are 32 paths, 32 atoms per path, and 4,096 states. Exhaustion retains the penalty.
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>Unsaturated organic cations</summary>
+<summary id="rule-unsaturated-organic-cations">Unsaturated organic cations</summary>
 
 Count one conflict for an unexempted positive nonmetal whose outer-shell electrons minus formal charge plus total bond order falls below two for H or eight otherwise. Counting bond orders distinguishes a triple bond from a single bond. Aromatic and locally compensated cations are exempt.
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>Balancing a negative metal</summary>
+<summary id="rule-balancing-a-negative-metal">Balancing a negative metal</summary>
 
 Each negative metal contributes 0.5 unless another metal is positive or an explicit H⁺ lies outside every metal’s inner sphere. Other outer-sphere organic cations do not qualify.
 
@@ -955,21 +1082,21 @@ Each negative metal contributes 0.5 unless another metal is positive or an expli
 #### Ligand symmetry and coordination geometry
 
 <details class="rule" markdown="1">
-<summary>Charge symmetry of repeated ligands</summary>
+<summary id="rule-charge-symmetry-of-repeated-ligands">Charge symmetry of repeated ligands</summary>
 
 Group disconnected fragments by element and connectivity, ignoring bond order and formal charge. Count one conflict per group with unequal net charges. Two disconnected CH₃ fragments carrying −1 and zero give one conflict. Two carrying −1 each give zero.
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>Interrupted π bonding in a multidentate carbon ring</summary>
+<summary id="rule-interrupted-pi-bonding-in-a-multidentate-carbon-ring">Interrupted π bonding in a multidentate carbon ring</summary>
 
 If one metal can see at least three inner-sphere carbons on a five- or six-membered all-carbon ring, inspect its π pattern. Complete aromatic and Kekulé forms are accepted, including three alternating double bonds in a six-ring and two nonadjacent double bonds in an anionic five-ring. Otherwise each negative carbon in the qualifying ring counts once.
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>High metal valence and coordination geometry</summary>
+<summary id="rule-high-metal-valence-and-coordination-geometry">High metal valence and coordination geometry</summary>
 
 Count one conflict for square-planar Pd/Pt at +4 or above or linear Ag/Au at +3 or above.
 
@@ -978,7 +1105,7 @@ Count one conflict for square-planar Pd/Pt at +4 or above or linear Ag/Au at +3 
 #### Local ligand bonding
 
 <details class="rule" markdown="1">
-<summary>Short C–O and long O–O</summary>
+<summary id="rule-short-c-o-and-long-o-o">Short C–O and long O–O</summary>
 
 - Two oxygen-bond geometry checks contribute one structural conflict per bond:
   a terminal, hydrogen-free O singly bonded to a negative C with both atoms
@@ -998,7 +1125,7 @@ Count one conflict for square-planar Pd/Pt at +4 or above or linear Ag/Au at +3 
 </details>
 
 <details class="rule" markdown="1">
-<summary>Elongated carbonyls</summary>
+<summary id="rule-elongated-carbonyls">Elongated carbonyls</summary>
 
 - A separate long-carbonyl rule covers terminal, hydrogen-free O attached to a
   three-coordinate carbon (including explicit/implicit H), whose other substituents
@@ -1017,7 +1144,7 @@ Count one conflict for square-planar Pd/Pt at +4 or above or linear Ag/Au at +3 
 </details>
 
 <details class="rule" markdown="1">
-<summary>Checking N=N and N=O after radical cleanup</summary>
+<summary id="rule-checking-n-n-and-n-o-after-radical-cleanup">Checking N=N and N=O after radical cleanup</summary>
 
 - Four- and six-atom radical cleanup checks proposed N=N and N=O bonds on a
   copy with all coupled bond-order changes applied, using the same local geometry
@@ -1030,7 +1157,7 @@ Count one conflict for square-planar Pd/Pt at +4 or above or linear Ag/Au at +3 
 </details>
 
 <details class="rule" markdown="1">
-<summary>Cyclic cumulene angles and metal coordination</summary>
+<summary id="rule-cyclic-cumulene-angles-and-metal-coordination">Cyclic cumulene angles and metal coordination</summary>
 
 - Ring-pi generation and charge-shifting cleanup avoid introducing a C=C=C center
   with two ring double bonds at a measured angle below 150 degrees. Adjacent
@@ -1051,7 +1178,7 @@ Count one conflict for square-planar Pd/Pt at +4 or above or linear Ag/Au at +3 
 </details>
 
 <details class="rule" markdown="1">
-<summary>Compact planar six-membered nitrogen rings</summary>
+<summary id="rule-compact-planar-six-membered-nitrogen-rings">Compact planar six-membered nitrogen rings</summary>
 
 - A scoped azinium geometry preference precedes absolute charge separation in the
   no-metal selection key. It counts six-membered C/N rings with one carbanion,
@@ -1068,14 +1195,14 @@ Count one conflict for square-planar Pd/Pt at +4 or above or linear Ag/Au at +3 
 #### Ranking and ties
 
 <details class="rule" markdown="1">
-<summary>What enters structural discordance?</summary>
+<summary id="rule-what-enters-structural-discordance">What enters structural discordance?</summary>
 
 Each metal assignment reuses the organic-core force-field score for its ligand. `metal_discordance_structural_count` includes the fractional negative-metal penalties. `metal_discordance_count` is the same total. Aromatic deficits and metal-valence list membership are recorded separately. Retain candidates with the lowest structural discordance first.
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>Reference groups for spin and two-electron centers</summary>
+<summary id="rule-reference-groups-for-spin-and-two-electron-centers">Reference groups for spin and two-electron centers</summary>
 
 Within the minimum-conflict set, find the lowest charge-localization penalty among graphs with the same ligand unpaired-electron target and number of singlet two-electron centers. These are resolved neutral C/N/Si/P centers with a valence deficit of two, one lone pair, and no unpaired electrons. Enumeration index breaks reference ties.
 
@@ -1084,14 +1211,14 @@ Also find the cheapest reference with the same ligand radical target, aromatic a
 </details>
 
 <details class="rule" markdown="1">
-<summary>Charge-localization tolerance</summary>
+<summary id="rule-charge-localization-tolerance">Charge-localization tolerance</summary>
 
 Subtract the reference penalty from the candidate’s penalty. With the default margin `metal_scoring.charge_localization_selection_margin=0.3`, a difference of 0.29 stays within tolerance and 0.30 exceeds it. If any metal valence differs from the reference by more than two, any positive difference exceeds tolerance.
 
 </details>
 
 <details class="rule" markdown="1">
-<summary>Topology, geometry, UFF, and ties</summary>
+<summary id="rule-topology-geometry-uff-and-ties">Topology, geometry, UFF, and ties</summary>
 
 Among candidates with minimum structural discordance, retain those with the lowest terminal coordination geometry penalty for recognized motifs. Compare the charge-margin flag, conjugated atom and bond deficits, aromatic atom and ring deficits, aromatic stability, radical localization, and hyperconjugation. A deficit measures the shortfall from the reference. Prefer fewer Zn centers above +2 before comparing organic-core UFF scores. Enumeration order resolves any remaining tie.
 
@@ -1112,7 +1239,7 @@ After selection, a ligand lone pair can donate along a preferred σ direction. A
 [Nitrile, imine, and amine donor-direction tests](../../tests/test_post_process_config.py)
 
 <details class="rule" markdown="1">
-<summary>σ-donor directions</summary>
+<summary id="rule-sigma-donor-directions">σ-donor directions</summary>
 
 - Sigma donation uses the ligand-only Lewis graph, hybridization and explicit
   hydrogen coordinates. A terminal sp donor such as nitrile N or the carbon
@@ -1125,7 +1252,7 @@ After selection, a ligand lone pair can donate along a preferred σ direction. A
 </details>
 
 <details class="rule" markdown="1">
-<summary>Lone-pair directions on bent donors and carbonyl oxygen</summary>
+<summary id="rule-lone-pair-directions-on-bent-donors-and-carbonyl-oxygen">Lone-pair directions on bent donors and carbonyl oxygen</summary>
 
 - For bent sp³ oxygen and its heavier congeners, including thioethers, the
   two idealized lone-pair directions lie on opposite sides of the ligand bond
@@ -1137,7 +1264,7 @@ After selection, a ligand lone pair can donate along a preferred σ direction. A
 </details>
 
 <details class="rule" markdown="1">
-<summary>Bridging anions and coordination distances</summary>
+<summary id="rule-bridging-anions-and-coordination-distances">Bridging anions and coordination distances</summary>
 
 - Anions can share a donor direction across metals. For a terminal alkoxide,
   thiolate or covalently bound halogen, a single bond leaves rotation about
@@ -1154,7 +1281,7 @@ A Cl⁻ midway between Fe²⁺ and Zn²⁺, 2.20 Å from each with both paths un
 </details>
 
 <details class="rule" markdown="1">
-<summary>Distance and angle checks for π coordination</summary>
+<summary id="rule-distance-and-angle-checks-for-pi-coordination">Distance and angle checks for π coordination</summary>
 
 Both ligand atoms must be at similar distances from the metal, within `pi_dative_distance_difference_tolerance_angstrom` (default 0.10 Å). For a donor–X=Y–donor chelate with both donors already bound to the same metal, skip the central π contact if the midpoint-to-metal vector lies within 30° of both donor–X–Y planes. This also covers aromatic linkers.
 
@@ -1163,7 +1290,7 @@ For S–C=C–S with both sulfurs bound to Fe, equal Fe···C distances alone d
 </details>
 
 <details class="rule" markdown="1">
-<summary>Radicals and unresolved two-electron centers</summary>
+<summary id="rule-radicals-and-unresolved-two-electron-centers">Radicals and unresolved two-electron centers</summary>
 
 Both backends use the same RDKit post-processing step. Radical atoms and
 unresolved two-electron centers are excluded from both atom donation and

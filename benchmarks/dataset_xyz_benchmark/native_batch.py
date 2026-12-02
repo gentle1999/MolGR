@@ -24,6 +24,7 @@ from benchmarks.dataset_xyz_benchmark.comparison import (
     native_reference,
 )
 from benchmarks.dataset_xyz_benchmark.prepare import ROOT, SCHEMA_VERSION, file_hash
+from benchmarks.environment import runtime_environment
 from benchmarks.smiles_xyz_benchmark.methods.base import MethodRunOutput
 from benchmarks.smiles_xyz_benchmark.methods.postprocess import remove_hs_without_sanitize
 from molgr import core
@@ -166,6 +167,7 @@ def run(cases, out, workers=8, checkers=4):
             (ROOT / "src/molgr").rglob("*.py")
         )
         provenance = {
+            "environment": runtime_environment(),
             "method": "molgr_cpp",
             "scheduler": "batch_xyz2omol",
             "source": meta,

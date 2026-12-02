@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 import time
 from importlib import import_module
@@ -11,6 +12,7 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from benchmarks._timeout import CaseTimeoutError, case_timeout
+from benchmarks.environment import runtime_environment
 from benchmarks.molfile_xyz_benchmark.io import (
     summarize_results,
     write_results_csv,
@@ -190,6 +192,9 @@ def run(
             )
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "environment.json").write_text(
+        json.dumps(runtime_environment(), indent=2) + "\n", encoding="utf-8"
+    )
     write_results_csv(out_dir / "results.csv", results)
     write_summary_csv(out_dir / "summary.csv", summarize_results(results))
     return results

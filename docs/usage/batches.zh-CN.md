@@ -14,17 +14,19 @@ from rdkit import Chem
 from molgr import ReconstructionBatchRequest, iter_xyz_to_rdmol_batch
 
 # 在仓库根目录运行；每个请求分别携带电荷和自旋信息。
+path = Path("tests/data/tmqmg/reconstruction/ABACAL.xyz")
 requests = [
     ReconstructionBatchRequest(
-        Path("tests/data/tmqmg/reconstruction/ABACAL.xyz").read_text(),
+        path.read_text(encoding="utf-8"),
         total_charge=0,
         spin_multiplicity=1,
+        request_id=str(path),
     )
 ]
 
 for request, molecule, status in iter_xyz_to_rdmol_batch(requests):
     if status is not None:
-        print(status.code.value, status.stage, status.message)
+        print(request.request_id, status.code.value, status.stage, status.message)
         continue
     print(Chem.MolToSmiles(molecule))
 ```
@@ -39,18 +41,22 @@ for request, molecule, status in iter_xyz_to_rdmol_batch(requests):
 处理大型有限输入时，可以逐块读取请求。下面的循环每批最多提交 256 条，并在失败时保留对应的请求。
 
 ```python
+import csv
 from itertools import islice
 
 source = iter(requests)
-while True:
-    chunk = list(islice(source, 256))
-    if not chunk:
-        break
-    for request, molecule, status in iter_xyz_to_rdmol_batch(chunk, ordered=True):
-        if status is None:
-            print(Chem.MolToSmiles(molecule))
-        else:
-            print(request.total_charge, status.code.value)
+with open("failed.csv", "w", encoding="utf-8", newline="") as failures:
+    writer = csv.writer(failures)
+    writer.writerow(["request_id", "stage", "code", "message"])
+    while True:
+        chunk = list(islice(source, 256))
+        if not chunk:
+            break
+        for request, molecule, status in iter_xyz_to_rdmol_batch(chunk):
+            if status is None:
+                print(Chem.MolToSmiles(molecule))
+            else:
+                writer.writerow([request.request_id, status.stage, status.code.value, status.message])
 ```
 
 ### 多进程并行

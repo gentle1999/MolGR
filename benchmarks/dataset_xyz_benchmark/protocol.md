@@ -12,7 +12,7 @@ Seven methods each reconstruct the same **560,384 structures**. For each structu
 | [tmQMg-Corrected](https://github.com/gentle1999/tmQMg-Corrected) | Singlet transition-metal complexes with Lewis references | 72,040 |
 | [BDE](https://doi.org/10.6084/m9.figshare.12158646.v1) | Carbon-containing doublet radical fragments | 246,323 |
 
-These counts are the scoring denominators. Only inputs with a `valid` reference enter the reconstruction queue. Errors and timeouts stay in the method’s denominator. Inputs with unresolved spin or excluded references are counted separately for coverage. [Check the denominators (CSV)](../../docs/benchmarks/results.csv)
+These counts are the scoring denominators. Only inputs with a `valid` reference enter the reconstruction queue. Errors and timeouts stay in the method’s denominator. Inputs with unresolved spin or excluded references are counted separately for coverage. [Check the denominators](../../docs/benchmarks/results.md)
 
 ## Reference graphs and conformer selection {#reference-policy}
 
@@ -66,7 +66,7 @@ Each method receives the same elements and coordinates. The table lists addition
 
 | Method | Additional input | Reconstruction and output |
 | --- | --- | --- |
-| [MolGR C++ / Python](https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4) | Total charge, multiplicity | Joint search over metal assignments and ligand graphs, returning an RDKit molecule. |
+| [MolGR C++ / Python](https://github.com/gentle1999/MolGR/commit/0714b6eac847eaacae8bff0fa66f97f73df87b70) | Total charge, multiplicity | Joint search over metal assignments and ligand graphs, returning an RDKit molecule. |
 | [RDKit DetermineBonds](https://www.rdkit.org/docs/source/rdkit.Chem.rdDetermineBonds.html) | Total charge, fragment assignment mode | Uses the xyz2mol-based C++ implementation for connectivity and bond orders. A partial graph retained after an exception also enters scoring. |
 | [Open Babel](https://openbabel.org/docs/FileFormats/XYZ_cartesian_coordinates_format.html) | Elements and coordinates only | The XYZ reader perceives bonds. The adapter converts the result to RDKit. |
 | [cell2mol v2](https://github.com/lcmd-epfl/cell2mol/tree/v2) | Total charge | The molecular XYZ entry point `get_molecule()` assigns charges, bonds, and ligand radicals. The adapter converts the result to RDKit. |
@@ -88,13 +88,13 @@ Standalone xyz2mol and xyzgraph’s xTB path have no separate benchmark rows. [U
 
 **What counts as a match?** Graph comparison allows resonance and ignores stereo labels and metal coordination edges by default. Native RDKit reference graphs are stored with SHA-256 hashes. Display SMILES serve only as labels. The generic importer checks elemental composition, source charge, electron parity, and formal radical counts for consistency. Rebuild older schema-1 databases before use.
 
-**What is timed?** Reconstruction includes adapter conversions and postprocessing. A reconstruction timeout contributes 10 seconds. Reference comparison is timed separately, with the following resonance search settings.
+**What is timed?** Reconstruction includes adapter conversions and postprocessing. A reconstruction timeout contributes 10 seconds. Reference comparison is timed separately, with the following resonance search settings. Regions, mappings and retries share the combined limit of `2 × max_resonance` generated states.
 
-| Dataset or use | Resonance budget (`max_resonance`) | Comparison deadline |
-| --- | ---: | ---: |
-| Both GEOM sets, BorylXAT-DB, BDE | 5,000 | 5 s |
-| tmQMg-Corrected, five-dataset comparison | 100,000 | 5 s |
-| tmQMg-Corrected, standalone release defaults | 100,000 | 60 s |
+| Dataset or use | `max_resonance` | Combined state limit | Comparison deadline |
+| --- | ---: | ---: | ---: |
+| Both GEOM sets, BorylXAT-DB, BDE | 5,000 | 10,000 | 5 s |
+| tmQMg-Corrected, five-dataset comparison | 100,000 | 200,000 | 5 s |
+| tmQMg-Corrected, standalone release defaults | 100,000 | 200,000 | 60 s |
 
 ## Aggregation
 
