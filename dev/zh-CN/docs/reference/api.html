@@ -1592,7 +1592,7 @@
 <h1 id="重建-api">重建 API</h1>
 <p>单个 XYZ 用 <code>xyz_to_rdmol</code>，一批 XYZ 用 <code>iter_xyz_to_rdmol_batch</code>。两者都接收坐标、总电荷和自旋多重度，成功时得到带原始三维坐标的 RDKit 分子。<a href="../tutorials/first-reconstruction.html">完整重建示例</a> · <a href="../../../docs/reference/api.html">English</a></p>
 <h2 id="单分子重建">单分子重建</h2>
-<p>从 <code>molgr.interface</code> 导入 <code>xyz_to_rdmol</code>。<code>*</code> 后的选项必须按名称传入。<a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/src/molgr/interface.py">接口实现</a></p>
+<p>从 <code>molgr.interface</code> 导入 <code>xyz_to_rdmol</code>。<code>*</code> 后的选项必须按名称传入。<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/interface.py">接口实现</a></p>
 <div class="highlight"><pre><span></span><code>xyz_to_rdmol(xyz_block, total_charge=0, spin_multiplicity=1, *,
              backend=&quot;cpp&quot;, make_dative_bonds=True,
              make_stereochemistry=True, kekulize=True, config=None) -&gt; Chem.Mol
@@ -1682,15 +1682,16 @@
 4
 </code></pre></div>
 <p>同一输入传入 <code>make_dative_bonds=False</code> 时返回五个原子、零条键。对已有 RDKit 分子，可用 <code>molgr.make_dative_bond(rdmol, extra_tolerance=None, *, config=None)</code> 单独执行配位处理。它需要含显式氢的分子图、电子分配和以 Å 为单位的构象。含金属时在副本上处理，无金属时返回原对象。</p>
-<p>给体的键方向影响可接近的位置。腈氮沿键轴向外给电子，膦可从三角锥敞开的一面给电子，醚氧有两个可选方向。竞争同一方向的金属先按方向吻合程度、再按距离排序。显式指定 <code>extra_tolerance</code>（Å）会覆盖配置中的距离容差。<a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/src/molgr/utils/post_process.py">配位后处理实现</a></p>
+<p>给体的键方向影响可接近的位置。腈氮沿键轴向外给电子，膦可从三角锥敞开的一面给电子，醚氧有两个可选方向。竞争同一方向的金属先按方向吻合程度、再按距离排序。显式指定 <code>extra_tolerance</code>（Å）会覆盖配置中的距离容差。<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/utils/post_process.py">配位后处理实现</a></p>
 <h2 id="批量重建">批量重建</h2>
 <p>从 <code>molgr</code> 导入以下两个入口。请求对象可以省略电荷和多重度；用普通序列表示请求时必须给出全部三个值。</p>
-<div class="highlight"><pre><span></span><code>ReconstructionBatchRequest(xyz_block, total_charge=0, spin_multiplicity=1)
+<div class="highlight"><pre><span></span><code>ReconstructionBatchRequest(xyz_block, total_charge=0, spin_multiplicity=1, request_id=None)
 iter_xyz_to_rdmol_batch(requests, *, backend=&quot;cpp&quot;, max_workers=None,
                        queue_size=16, ordered=False, make_dative_bonds=True,
                        make_stereochemistry=True, kekulize=True, config=None,
                        raise_on_error=False) -&gt; Iterator[ReconstructionBatchResult]
 </code></pre></div>
+<p>请求对象的可选字段 <code>request_id</code> 接受样本编号或文件路径字符串。通过 <code>item.request.request_id</code> 可定位成功或失败的输入。启用 <code>raise_on_error=True</code> 后，单项异常的 <code>exc.request</code> 保留完整请求。</p>
 <p>下面连续提交两个氯离子请求。第一个多重度与电子数不符，第二个仍可返回分子。</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">molgr</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReconstructionBatchRequest</span><span class="p">,</span> <span class="n">iter_xyz_to_rdmol_batch</span>
 
@@ -1770,7 +1771,7 @@ iter_xyz_to_rdmol_batch(requests, *, backend=&quot;cpp&quot;, max_workers=None,
 </tbody>
 </table>
 <p><code>item.as_dict()</code> 返回含 <code>input</code>、<code>result</code>、<code>status</code> 的字典，值仍是 Python 对象。<code>item.as_pair()</code> 只返回请求与分子；应先检查状态再取二元组。</p>
-<p>开始迭代时会检查整批的参数。不支持的后端、非正的线程数或队列容量、长度不为三的请求序列都可能引发 <code>ValueError</code>。单项重建失败才由 <code>raise_on_error</code> 控制。父进程已导入 MolGR 后再 <code>fork</code>，在子进程调用单分子接口或开始批量迭代会引发 <code>RuntimeError</code>。多进程调用使用 <code>spawn</code>。<a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/src/molgr/batch.py">批量接口实现</a></p>
+<p>开始迭代时会检查整批的参数。不支持的后端、非正的线程数或队列容量、长度不为三的请求序列都可能引发 <code>ValueError</code>。单项重建失败才由 <code>raise_on_error</code> 控制。父进程已导入 MolGR 后再 <code>fork</code>，在子进程调用单分子接口或开始批量迭代会引发 <code>RuntimeError</code>。多进程调用使用 <code>spawn</code>。<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/batch.py">批量接口实现</a></p>
 <h2 id="配置默认值">配置默认值</h2>
 <p>从 <code>molgr</code> 导入 <code>MolGRConfig</code>。例如，<code>config = MolGRConfig()</code> 后设置 <code>config.cpp_backend.max_threads = 1</code>，再把 <code>config=config</code> 传给重建函数，即可为此次调用限制线程数。</p>
 <details class="rule">
@@ -2168,10 +2169,11 @@ iter_xyz_to_rdmol_batch(requests, *, backend=&quot;cpp&quot;, max_workers=None,
 </tbody>
 </table>
 <p>诊断还提供 <code>backend</code>、<code>counts</code>、<code>details</code>、<code>cause_type</code> 和 <code>cause_message</code>。用 <code>.as_dict()</code> 或 <code>.as_json()</code> 可保存完整记录。</p>
+<p>若诊断涉及金属评分，按<a href="../architecture/search-rules.html#规则索引">规则索引</a>查找相应的几何和电子判据。例如，<a href="../architecture/search-rules.html#rule-cyclic-rpn2"><code>metal_pyramidal_pn_geometry_conflict_count</code></a> 对应环状 RPN₂ 的几何冲突。</p>
 <p>未识别的失败策略会在需要处理失败时引发 <code>ValueError</code>。选择 <code>"return_suspicious"</code> 时，可回退的失败会返回 Open Babel 初始感知图，带有 <code>_MolGRReconstructionStatus="suspicious_fallback"</code> 标记，供人工复核。单分子输入校验失败仍抛出异常。默认的 <code>interface.require_smiles_roundtrip=True</code> 会在返回前检查最终图的序列化。<a href="../smiles-roundtrip.html">SMILES 往返校验</a></p>
 <p>检测回退图可用 <code>mol.HasProp("_MolGRReconstructionDiagnostics")</code>。对应属性保存诊断 JSON，可用 <code>mol.GetProp("_MolGRReconstructionDiagnostics")</code> 读取，另可通过 <code>_MolGRReconstructionFailureCode</code> 与 <code>_MolGRReconstructionFailureStage</code> 单独读取错误代码和阶段。</p>
 <h2 id="安装与版本">安装与版本</h2>
-<p>安装命令为 <code>pip install molgr</code>。两个后端都使用原生扩展和 Open Babel。源码安装、平台依赖与配置字段可分别查阅<a href="../development/DEVELOPMENT.html">构建指南</a>、<a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/pyproject.toml">包依赖</a>和<a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/src/molgr/config.py">配置定义</a>。</p>
+<p>安装命令为 <code>pip install molgr</code>。两个后端都使用原生扩展和 Open Babel。源码安装、平台依赖与配置字段可分别查阅<a href="../development/DEVELOPMENT.html">构建指南</a>、<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/pyproject.toml">包依赖</a>和<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/config.py">配置定义</a>。</p>
 <p>要核对本机安装版本的接口，在 Python 中导入函数后运行 <code>help(xyz_to_rdmol)</code> 或 <code>help(iter_xyz_to_rdmol_batch)</code>。</p>
 
 
@@ -2232,6 +2234,8 @@ iter_xyz_to_rdmol_batch(requests, *, backend=&quot;cpp&quot;, max_workers=None,
     
     
       <script src="../../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../../docs/javascripts/rule-links.js"></script>
       
     
   </body>

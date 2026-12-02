@@ -900,38 +900,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#read-the-figure" class="md-nav__link">
+  <a href="#verify-a-result" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Read the figure
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Read the figure">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#check-one-row" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Check one row
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#check-or-reproduce-a-result" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Check or reproduce a result
+        Verify a result
       
     </span>
   </a>
@@ -1431,38 +1403,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#read-the-figure" class="md-nav__link">
+  <a href="#verify-a-result" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Read the figure
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="Read the figure">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#check-one-row" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Check one row
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#check-or-reproduce-a-result" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Check or reproduce a result
+        Verify a result
       
     </span>
   </a>
@@ -1490,47 +1434,15 @@
 
 
 <h1 id="reconstruction-results-across-five-datasets">Reconstruction results across five datasets</h1>
-<p>Seven methods each processed the same <strong>560,384 eligible structures</strong>. Select the figure to enlarge it. <a href="results.csv">Download the summary CSV</a> · <a href="../../zh-CN/docs/benchmarks/results.html">简体中文</a></p>
-<p><a href="../assets/benchmark.svg"><img alt="Reference-graph matches and per-structure reconstruction time for seven methods across five datasets." src="../assets/benchmark.svg" /></a></p>
-<p>The MolGR C++ and Python results correspond to source commit <a href="https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4"><code>b6b93d6</code></a>.</p>
-<h2 id="read-the-figure">Read the figure</h2>
-<p><strong>Reference matches are on the left.</strong> The eligible count beside each dataset name is its denominator. Stacked bars show matches, mismatches, inconclusive comparisons, missing graphs, and timeouts. GEOM-QM9 covers small organic molecules, GEOM-Drugs covers drug-like molecules, BorylXAT-DB covers boryl radical reaction components, tmQMg-Corrected covers singlet metal complexes, and BDE covers organic radical fragments.</p>
-<p><strong>Reconstruction times are on the right.</strong> The horizontal axis shows milliseconds on a logarithmic scale. The dot marks the median, the box spans the 25th to 75th percentiles, the whiskers span the 5th to 95th, and the diamond marks the 99th. Failed attempts are included. Reconstruction timeouts contribute 10 seconds. Subsequent reference comparison has a separate 5-second deadline.</p>
-<h3 id="check-one-row">Check one row</h3>
-<p>MolGR C++ matched <strong>71,658 of 72,040 eligible tmQMg-Corrected structures (99.47%)</strong>. The remaining results were 362 mismatches and 20 inconclusive comparisons. Find this row in the CSV to check the timings as well.</p>
-<table>
-<thead>
-<tr>
-<th>Figure metric</th>
-<th>CSV field or calculation</th>
-<th style="text-align: right;">Result</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>Match rate</td>
-<td><code>match / eligible × 100%</code></td>
-<td style="text-align: right;">99.47%</td>
-</tr>
-<tr>
-<td>Median reconstruction time</td>
-<td><code>all_p50_ms</code></td>
-<td style="text-align: right;">26.67 ms</td>
-</tr>
-<tr>
-<td>95th percentile</td>
-<td><code>all_p95_ms</code></td>
-<td style="text-align: right;">104.91 ms</td>
-</tr>
-</tbody>
-</table>
-<p>Matches allow resonance and ignore stereo labels and metal coordination edges by default. To verify a coordination environment, compare those edges separately. Both GEOM references were assigned by xyz2mol, which matters when interpreting results for related methods. <a href="../../benchmarks/dataset_xyz_benchmark/protocol.html">Scoring protocol</a></p>
-<h2 id="check-or-reproduce-a-result">Check or reproduce a result</h2>
-<p>The CSV has one row per dataset and method. A graph returned after an API error still enters comparison. The column <code>matches_with_api_error</code> counts such graphs that matched. For input manifests, commands, and report checks, see the <a href="../../benchmarks/dataset_xyz_benchmark/index.html">reproduction guide</a>.</p>
-<details class="rule">
-<summary>Frozen run environment and source verification</summary>
-<p>The MolGR runs used Linux x86-64, Python 3.10.18, RDKit 2026.03.1, and Open Babel 3.2.1, with one native thread per worker. The archived Python package matches the linked commit. Rebuilding its C++ extension with the recorded settings reproduced the binary used across all five datasets byte for byte.</p>
-</details>
+<p><a href="../../zh-CN/docs/benchmarks/results.html">简体中文</a></p>
+<p>The benchmark used MolGR commit <a href="https://github.com/gentle1999/MolGR/commit/0714b6eac847eaacae8bff0fa66f97f73df87b70"><code>0714b6e</code></a>. Each of the seven methods processed the same 560,384 eligible structures, for 3,922,688 reconstructions. Match rates use all eligible structures in each dataset as the denominator, including failures, timeouts and inconclusive comparisons.</p>
+<p><a href="../assets/benchmark.svg"><img alt="Reference-graph match rates, reconstruction outcomes and runtime distributions for seven methods across five datasets" src="../assets/benchmark.svg" /></a></p>
+<p>The stacked bars show the share of each outcome. Timeout refers to reconstruction. On the right, reconstruction time per structure is plotted in milliseconds on a logarithmic axis. The dot marks the median, the box spans the 25th to 75th percentiles, the whiskers mark the 5th and 95th percentiles, and the diamond marks the 99th. Select the figure to enlarge it.</p>
+<h2 id="verify-a-result">Verify a result</h2>
+<p>All datasets used the same Docker image and 64 single-threaded workers, each pinned to a physical core. The two Intel Xeon Gold 6530 processors provide 64 physical cores and 128 logical CPUs, with a maximum clock of 4.00 GHz. The runs used Linux x86-64, Python 3.10.18, RDKit 2026.03.1 and Open Babel 3.2.1.</p>
+<p>Reconstruction had a 10-second limit and reference comparison a separate 5-second limit. Input timeouts have no reconstruction time. Reconstruction timeouts contribute 10,000 ms to the percentiles. A comparison timeout counts as inconclusive and retains the measured reconstruction time. Scoring allows resonance equivalence and ignores stereo labels and metal coordination edges by default.</p>
+<p>Use the accompanying <code>.sha256</code> file to verify <code>molgr-benchmark-0714b6eac847eaacae8bff0fa66f97f73df87b70.zip</code>. The archive contains a 35-row <code>summary.csv</code>. Within each dataset, join the per-method records to <code>cases.csv</code> on <code>case_id</code>. The provenance JSON for each run identifies the image, installed packages, CPU bindings, input-store hash and extension hash.</p>
+<p><a href="https://github.com/gentle1999/MolGR/releases">GitHub Releases</a> · <a href="../../benchmarks/dataset_xyz_benchmark/protocol.html">Scoring protocol</a> · <a href="../../benchmarks/dataset_xyz_benchmark/index.html">Reproduction guide</a></p>
 
 
 
@@ -1590,6 +1502,8 @@
     
     
       <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../javascripts/rule-links.js"></script>
       
     
   </body>

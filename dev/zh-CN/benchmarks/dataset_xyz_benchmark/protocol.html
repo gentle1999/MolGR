@@ -1660,7 +1660,7 @@
 </tr>
 </tbody>
 </table>
-<p>表中数量就是各数据集的评分分母。只有参考图合格（<code>valid</code>）的输入才进入重建队列。某种方法重建失败或超时，该输入仍计入它的分母。自旋未确定或参考图被排除的输入另计入覆盖统计。<a href="../../../docs/benchmarks/results.csv">核对各数据集的分母（CSV）</a></p>
+<p>表中数量就是各数据集的评分分母。只有参考图合格（<code>valid</code>）的输入才进入重建队列。某种方法重建失败或超时，该输入仍计入它的分母。自旋未确定或参考图被排除的输入另计入覆盖统计。<a href="../../docs/benchmarks/results.html">核对各数据集的分母</a></p>
 <h2 id="参考答案与构象口径">参考答案与构象口径</h2>
 <h3 id="geom-qm9-和-geom-drugs">GEOM-QM9 和 GEOM-Drugs</h3>
 <p><strong>参考图取自所选构象。</strong> 部分构象发生了解离，连接关系可能已与母分子不同。评分使用该构象随附的 RDKit 分子图（<code>rd_mol</code>），按母分子 SMILES 分组汇总。这些参考图由 xyz2mol 赋值，解读同源算法的匹配率时应考虑这一点。<a href="https://github.com/learningmatter-mit/geom/blob/master/tutorials/02_loading_rdkit_mols.ipynb">GEOM 官方示例</a></p>
@@ -1714,7 +1714,7 @@
 <p><strong>从优化结构中筛选双重态碎片。</strong> 在 St. John 等人发布的 SDF 中，保留含碳、键表标有一个未配对电子、各原子自旋密度（<code>AtomSpins</code>）之和与 1 相差不超过 0.0001 的记录。闭壳层母分子和无碳碎片均在筛选时排除。</p>
 <p><strong>输入和参考取自同一条 SDF 记录。</strong> 适配器读取含全部显式氢的坐标、SDF 形式总电荷和双重态多重度，各算法按接口取用。评分使用该记录的键表。</p>
 <h2 id="重建方法">重建方法</h2>
-<p>各方法收到相同的元素和坐标。表中列出坐标以外的输入，以及最终交给评分器的分子图。MolGR 的两个后端分别计分，xyz2mol_tm 按元素为每个结构选择一个入口。<a href="https://github.com/gentle1999/MolGR/tree/c70929e5822ec25ebd543c62c3c622c44595f489/benchmarks/smiles_xyz_benchmark/methods">适配器源码</a></p>
+<p>各方法收到相同的元素和坐标。表中列出坐标以外的输入，以及最终交给评分器的分子图。MolGR 的两个后端分别计分，xyz2mol_tm 按元素为每个结构选择一个入口。<a href="https://github.com/gentle1999/MolGR/tree/eb3e7b02fcef1bf9957203589aaf058e2a474348/benchmarks/smiles_xyz_benchmark/methods">适配器源码</a></p>
 <table>
 <thead>
 <tr>
@@ -1725,7 +1725,7 @@
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4">MolGR C++ / Python</a></td>
+<td><a href="https://github.com/gentle1999/MolGR/commit/0714b6eac847eaacae8bff0fa66f97f73df87b70">MolGR C++ / Python</a></td>
 <td>总电荷、多重度</td>
 <td>联合搜索金属形式电荷与配体结构，返回 RDKit 分子。</td>
 </tr>
@@ -1767,12 +1767,13 @@
 </details>
 <h2 id="评分与计时">评分与计时</h2>
 <p><strong>怎样算匹配？</strong> 输出图与参考图比较时允许共振等价，默认忽略立体标记和金属配位键。参考图以原生 RDKit 图和 SHA-256 保存，展示用的 SMILES 不参与还原。通用导入器核对元素组成、源电荷、电子奇偶性和形式自由基数；这些是一致性检查。使用旧版 schema 1 输入库时需重新准备数据。</p>
-<p><strong>怎样计时？</strong> 重建耗时包括适配器执行的格式转换与后处理，超时按 10 秒计。随后单独计时比较参考图。下表中的状态数上限是比较器最多搜索的共振状态数。</p>
+<p><strong>怎样计时？</strong> 重建耗时包括适配器执行的格式转换与后处理，超时按 10 秒计。随后单独计时比较参考图。参数 <code>max_resonance</code> 的两倍是两侧合计可生成的状态上限，各区域、映射和重试共用这一预算。</p>
 <table>
 <thead>
 <tr>
 <th>数据与场景</th>
-<th style="text-align: right;">共振状态数上限</th>
+<th style="text-align: right;"><code>max_resonance</code></th>
+<th style="text-align: right;">两侧合计状态上限</th>
 <th style="text-align: right;">参考图比较限时</th>
 </tr>
 </thead>
@@ -1780,16 +1781,19 @@
 <tr>
 <td>GEOM 两套数据、BorylXAT-DB、BDE</td>
 <td style="text-align: right;">5,000</td>
+<td style="text-align: right;">10,000</td>
 <td style="text-align: right;">5 秒</td>
 </tr>
 <tr>
 <td>tmQMg-Corrected，五套数据对比</td>
 <td style="text-align: right;">100,000</td>
+<td style="text-align: right;">200,000</td>
 <td style="text-align: right;">5 秒</td>
 </tr>
 <tr>
 <td>tmQMg-Corrected，独立发布版默认值</td>
 <td style="text-align: right;">100,000</td>
+<td style="text-align: right;">200,000</td>
 <td style="text-align: right;">60 秒</td>
 </tr>
 </tbody>
@@ -1879,6 +1883,8 @@
     
     
       <script src="../../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../../docs/javascripts/rule-links.js"></script>
       
     
   </body>

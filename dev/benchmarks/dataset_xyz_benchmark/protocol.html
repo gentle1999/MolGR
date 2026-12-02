@@ -1660,7 +1660,7 @@
 </tr>
 </tbody>
 </table>
-<p>These counts are the scoring denominators. Only inputs with a <code>valid</code> reference enter the reconstruction queue. Errors and timeouts stay in the method’s denominator. Inputs with unresolved spin or excluded references are counted separately for coverage. <a href="../../docs/benchmarks/results.csv">Check the denominators (CSV)</a></p>
+<p>These counts are the scoring denominators. Only inputs with a <code>valid</code> reference enter the reconstruction queue. Errors and timeouts stay in the method’s denominator. Inputs with unresolved spin or excluded references are counted separately for coverage. <a href="../../docs/benchmarks/results.html">Check the denominators</a></p>
 <h2 id="reference-policy">Reference graphs and conformer selection</h2>
 <h3 id="geom-qm9-and-geom-drugs">GEOM-QM9 and GEOM-Drugs</h3>
 <p><strong>Use the selected conformer’s graph.</strong> A conformer may have dissociated and its connectivity can differ from the parent. Scoring uses the conformer’s supplied RDKit graph (<code>rd_mol</code>). Results are grouped by parent SMILES. GEOM used xyz2mol to assign these graphs, which matters when interpreting match rates for related methods. <a href="https://github.com/learningmatter-mit/geom/blob/master/tutorials/02_loading_rdkit_mols.ipynb">GEOM example</a></p>
@@ -1714,7 +1714,7 @@
 <p><strong>Select doublet fragments from optimized structures.</strong> In the SDF published by St. John et al., retain carbon-containing records with one radical electron in the bond table and summed atomic spin densities (<code>AtomSpins</code>) within 0.0001 of one. The filter excludes closed-shell parents and carbon-free fragments.</p>
 <p><strong>Take inputs and reference from the same SDF record.</strong> The adapter reads coordinates with all hydrogens explicit, the SDF total formal charge, and doublet multiplicity. Each method receives the inputs its interface accepts. Scoring uses the stored bond table.</p>
 <h2 id="reconstruction-methods">Reconstruction methods</h2>
-<p>Each method receives the same elements and coordinates. The table lists additional inputs and the graph submitted for scoring. The two MolGR backends are scored separately. The xyz2mol_tm adapter selects one entry point per input by element. <a href="https://github.com/gentle1999/MolGR/tree/c70929e5822ec25ebd543c62c3c622c44595f489/benchmarks/smiles_xyz_benchmark/methods">Adapters</a></p>
+<p>Each method receives the same elements and coordinates. The table lists additional inputs and the graph submitted for scoring. The two MolGR backends are scored separately. The xyz2mol_tm adapter selects one entry point per input by element. <a href="https://github.com/gentle1999/MolGR/tree/eb3e7b02fcef1bf9957203589aaf058e2a474348/benchmarks/smiles_xyz_benchmark/methods">Adapters</a></p>
 <table>
 <thead>
 <tr>
@@ -1725,7 +1725,7 @@
 </thead>
 <tbody>
 <tr>
-<td><a href="https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4">MolGR C++ / Python</a></td>
+<td><a href="https://github.com/gentle1999/MolGR/commit/0714b6eac847eaacae8bff0fa66f97f73df87b70">MolGR C++ / Python</a></td>
 <td>Total charge, multiplicity</td>
 <td>Joint search over metal assignments and ligand graphs, returning an RDKit molecule.</td>
 </tr>
@@ -1767,12 +1767,13 @@
 </details>
 <h2 id="scoring-and-timing">Scoring and timing</h2>
 <p><strong>What counts as a match?</strong> Graph comparison allows resonance and ignores stereo labels and metal coordination edges by default. Native RDKit reference graphs are stored with SHA-256 hashes. Display SMILES serve only as labels. The generic importer checks elemental composition, source charge, electron parity, and formal radical counts for consistency. Rebuild older schema-1 databases before use.</p>
-<p><strong>What is timed?</strong> Reconstruction includes adapter conversions and postprocessing. A reconstruction timeout contributes 10 seconds. Reference comparison is timed separately, with the following resonance search settings.</p>
+<p><strong>What is timed?</strong> Reconstruction includes adapter conversions and postprocessing. A reconstruction timeout contributes 10 seconds. Reference comparison is timed separately, with the following resonance search settings. Regions, mappings and retries share the combined limit of <code>2 × max_resonance</code> generated states.</p>
 <table>
 <thead>
 <tr>
 <th>Dataset or use</th>
-<th style="text-align: right;">Resonance budget (<code>max_resonance</code>)</th>
+<th style="text-align: right;"><code>max_resonance</code></th>
+<th style="text-align: right;">Combined state limit</th>
 <th style="text-align: right;">Comparison deadline</th>
 </tr>
 </thead>
@@ -1780,16 +1781,19 @@
 <tr>
 <td>Both GEOM sets, BorylXAT-DB, BDE</td>
 <td style="text-align: right;">5,000</td>
+<td style="text-align: right;">10,000</td>
 <td style="text-align: right;">5 s</td>
 </tr>
 <tr>
 <td>tmQMg-Corrected, five-dataset comparison</td>
 <td style="text-align: right;">100,000</td>
+<td style="text-align: right;">200,000</td>
 <td style="text-align: right;">5 s</td>
 </tr>
 <tr>
 <td>tmQMg-Corrected, standalone release defaults</td>
 <td style="text-align: right;">100,000</td>
+<td style="text-align: right;">200,000</td>
 <td style="text-align: right;">60 s</td>
 </tr>
 </tbody>
@@ -1879,6 +1883,8 @@
     
     
       <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../docs/javascripts/rule-links.js"></script>
       
     
   </body>

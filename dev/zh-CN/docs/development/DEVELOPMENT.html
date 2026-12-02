@@ -1501,7 +1501,7 @@
 
 <h1 id="构建与测试">构建与测试</h1>
 <h2 id="编译环境">编译环境</h2>
-<p>从源码运行 MolGR 需要 uv、CMake 3.15 或更高版本、C++17 编译器，以及与解释器匹配的 Python 开发头文件。构建过程从当前 Python 环境的 Open Babel 包中读取头文件和库。各平台使用的包见<a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/pyproject.toml">构建依赖</a>。</p>
+<p>从源码运行 MolGR 需要 uv、CMake 3.15 或更高版本、C++17 编译器，以及与解释器匹配的 Python 开发头文件。构建过程从当前 Python 环境的 Open Babel 包中读取头文件和库。各平台使用的包见<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/pyproject.toml">构建依赖</a>。</p>
 <p>在仓库根目录运行以下命令。第一步安装开发依赖，第二步用同一环境编译可编辑扩展，最后一行检查扩展是否能加载。</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>sync<span class="w"> </span>--dev<span class="w"> </span>--no-install-project
 uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.<span class="w"> </span>--no-build-isolation
@@ -1519,7 +1519,7 @@ uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> <
 <p>从仓库根目录运行以下命令即可预览中英文页面。uv 会在独立的 Python 3.11 环境中安装锁定的文档依赖，构建时直接读取已有插图。</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>--isolated<span class="w"> </span>--locked<span class="w"> </span>--only-group<span class="w"> </span>docs<span class="w"> </span>--python<span class="w"> </span><span class="m">3</span>.11<span class="w"> </span>mkdocs<span class="w"> </span>serve
 </code></pre></div>
-<p>打开终端显示的地址。新增页面时，将英文文件加入 <a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/mkdocs.yml">mkdocs.yml</a> 的 <code>nav</code>，中文文件放在同一目录，命名为 <code>原文件名.zh-CN.md</code>。提交前运行 <code>uv run --isolated --locked --only-group docs --python 3.11 mkdocs build --strict</code> 检查导航和链接。</p>
+<p>打开终端显示的地址。新增页面时，将英文文件加入 <a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/mkdocs.yml">mkdocs.yml</a> 的 <code>nav</code>，中文文件放在同一目录，命名为 <code>原文件名.zh-CN.md</code>。提交前运行 <code>uv run --isolated --locked --only-group docs --python 3.11 mkdocs build --strict</code> 检查导航和链接。</p>
 <h2 id="发布文档">发布文档</h2>
 <p>面向 <code>main</code> 或 <code>develop</code> 的 PR 会严格构建中英文站点。页首的版本选择器切换文档版本，语言菜单切换同一版本内的中英文页面。</p>
 <table>
@@ -1555,7 +1555,7 @@ uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> <
 </table>
 <p>在版本菜单中选择 <strong>Baseline</strong> 可查看最初的双语文档。菜单显示基线的短提交号，站点根目录的 <code>versions.json</code> 在 <code>properties.commit</code> 中记录完整 Git SHA。即使延后部署或重试，归档也从最初合入的提交构建。</p>
 <p>首个正式版快照发布前，首页进入 <code>dev/</code>，之后进入 <code>latest/</code>。引用基线 API 时可使用 <code>baseline/zh-CN/docs/reference/api.html</code>，引用正式版时将 <code>baseline</code> 换成完整标签。每个版本的源码链接都指向构建时的提交。基线之前的软件发布记录可查阅<a href="https://github.com/gentle1999/MolGR/tags">Git 标签</a>。</p>
-<p>首次部署需在 <strong>Settings → Pages → Build and deployment → Source</strong> 选择 <strong>GitHub Actions</strong>。如为 <code>github-pages</code> 环境设置了部署限制，请允许 <code>main</code> 和稳定版标签。要重试，在 <strong>Actions → Documentation → Run workflow</strong> 选择 <code>main</code>。留空 <code>release_tag</code> 会更新开发文档；填写已发布的稳定标签可恢复该版本的部署。重新运行会复用已归档的快照。<a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/.github/workflows/docs.yml">文档工作流</a></p>
+<p>首次部署需在 <strong>Settings → Pages → Build and deployment → Source</strong> 选择 <strong>GitHub Actions</strong>。如为 <code>github-pages</code> 环境设置了部署限制，请允许 <code>main</code> 和稳定版标签。要重试，在 <strong>Actions → Documentation → Run workflow</strong> 选择 <code>main</code>。留空 <code>release_tag</code> 会更新开发文档；填写已发布的稳定标签可恢复该版本的部署。重新运行会复用已归档的快照。<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/.github/workflows/docs.yml">文档工作流</a></p>
 
 
 
@@ -1615,6 +1615,8 @@ uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> <
     
     
       <script src="../../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../../docs/javascripts/rule-links.js"></script>
       
     
   </body>

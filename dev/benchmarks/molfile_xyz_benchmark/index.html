@@ -1478,7 +1478,7 @@
 
 
 <h1 id="benchmark-reconstruction-from-molfile-or-sdf">Benchmark reconstruction from Molfile or SDF</h1>
-<p>Reconstruct from the coordinates already in a molecular file, then compare the result with its stored graph. The example uses a metal complex from the <a href="https://github.com/gentle1999/MolGR/tree/c70929e5822ec25ebd543c62c3c622c44595f489/tests/data/sdf">fixture directory</a>. <a href="../../zh-CN/benchmarks/molfile_xyz_benchmark/index.html">简体中文</a></p>
+<p>Reconstruct from the coordinates already in a molecular file, then compare the result with its stored graph. The example uses a metal complex from the <a href="https://github.com/gentle1999/MolGR/tree/eb3e7b02fcef1bf9957203589aaf058e2a474348/tests/data/sdf">fixture directory</a>. <a href="../../zh-CN/benchmarks/molfile_xyz_benchmark/index.html">简体中文</a></p>
 <h2 id="run-one-structure">Run one structure</h2>
 <p>From the repository root, activate the <a href="../index.html#environment">benchmark environment</a> and run the molybdenum complex <code>MoNNMo.sdf</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span>.venv-benchmark/bin/activate
@@ -1498,7 +1498,7 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.molfile_xyz_b
 <ol>
 <li>RDKit reads the source molecule, preserves explicit hydrogens, and checks for conformer coordinates. The reader uses <code>sanitize=False</code>, <code>removeHs=False</code>, and <code>strictParsing=False</code>.</li>
 <li>The runner derives total formal charge and radical-electron count from the source and converts its coordinates to XYZ. Each method reconstructs from those coordinates. The RDKit graph from the same file is the reference.</li>
-<li>An unreadable file or missing conformer produces a <code>skipped</code> record for each method. Look up the case ID in the per-case results for the reason. <a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/scripts/molgr_cases_molfile.py">Input preparation</a></li>
+<li>An unreadable file or missing conformer produces a <code>skipped</code> record for each method. Look up the case ID in the per-case results for the reason. <a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/scripts/molgr_cases_molfile.py">Input preparation</a></li>
 </ol>
 
 
@@ -1559,6 +1559,8 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.molfile_xyz_b
     
     
       <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../docs/javascripts/rule-links.js"></script>
       
     
   </body>

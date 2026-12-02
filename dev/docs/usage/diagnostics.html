@@ -1376,11 +1376,14 @@
     <span class="c1"># One electron cannot have singlet multiplicity.</span>
     <span class="n">xyz_to_rdmol</span><span class="p">(</span><span class="s2">&quot;1</span><span class="se">\n</span><span class="s2">hydrogen</span><span class="se">\n</span><span class="s2">H 0 0 0</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">spin_multiplicity</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="k">except</span> <span class="n">ReconstructionError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">exc</span><span class="o">.</span><span class="n">diagnostics</span><span class="o">.</span><span class="n">code</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>  <span class="c1"># INVALID_ELECTRONIC_TARGET</span>
-    <span class="nb">print</span><span class="p">(</span><span class="n">exc</span><span class="o">.</span><span class="n">diagnostics</span><span class="o">.</span><span class="n">stage</span><span class="p">)</span>       <span class="c1"># input.electronic_state</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">exc</span><span class="o">.</span><span class="n">diagnostics</span><span class="o">.</span><span class="n">code</span><span class="o">.</span><span class="n">value</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">exc</span><span class="o">.</span><span class="n">diagnostics</span><span class="o">.</span><span class="n">stage</span><span class="p">)</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>INVALID_ELECTRONIC_TARGET
+input.electronic_state
 </code></pre></div>
 <p>For the hydrogen example above, the neutral atom has one electron. If the intended target is neutral atomic hydrogen, repeat the call with <code>spin_multiplicity=2</code>. For a failed batch item, inspect its <code>status</code> and retain the corresponding request when retrying.</p>
-<p>For exploratory inspection, <code>config.interface.reconstruction_failure_policy = "return_suspicious"</code> can return Open Babel's initial bond perception after a reconstruction failure. Such a molecule is <strong>untrusted</strong>, carries <code>_MolGRReconstructionStatus="suspicious_fallback"</code>, and must be reviewed; input validation can still raise. In batches, a suspicious molecule retains a non-<code>None</code> status. <a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/src/molgr/diagnostics.py">Diagnostic codes and fields</a></p>
+<p>For exploratory inspection, <code>config.interface.reconstruction_failure_policy = "return_suspicious"</code> can return Open Babel's initial bond perception after a reconstruction failure. Such a molecule is <strong>untrusted</strong>, carries <code>_MolGRReconstructionStatus="suspicious_fallback"</code>, and must be reviewed; input validation can still raise. In batches, a suspicious molecule retains a non-<code>None</code> status. <a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/diagnostics.py">Diagnostic codes and fields</a></p>
 <p><a href="../reference/api.html#diagnostics-and-failure-policy">Diagnostic codes and failure policy</a></p>
 
 
@@ -1441,6 +1444,8 @@
     
     
       <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../javascripts/rule-links.js"></script>
       
     
   </body>

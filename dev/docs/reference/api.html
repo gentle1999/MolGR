@@ -1615,7 +1615,7 @@
 <p><a href="../index.html#reference">Reference</a> · <a href="../../zh-CN/docs/reference/api.html">简体中文</a></p>
 <p>Use <code>xyz_to_rdmol</code> for one XYZ frame and <code>iter_xyz_to_rdmol_batch</code> for a finite collection. Both take coordinates, total charge and spin multiplicity. A successful reconstruction returns an RDKit molecule with a 3D conformer. <a href="../tutorials/first-reconstruction.html">338-S reconstruction tutorial</a></p>
 <h2 id="single-molecule-reconstruction">Single-molecule reconstruction</h2>
-<p>Import <code>xyz_to_rdmol</code> from <code>molgr.interface</code>. Options after <code>*</code> are keyword-only. <a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/src/molgr/interface.py">Implementation</a></p>
+<p>Import <code>xyz_to_rdmol</code> from <code>molgr.interface</code>. Options after <code>*</code> are keyword-only. <a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/interface.py">Implementation</a></p>
 <div class="highlight"><pre><span></span><code>xyz_to_rdmol(xyz_block, total_charge=0, spin_multiplicity=1, *,
              backend=&quot;cpp&quot;, make_dative_bonds=True,
              make_stereochemistry=True, kekulize=True, config=None) -&gt; Chem.Mol
@@ -1705,15 +1705,16 @@
 4
 </code></pre></div>
 <p>With <code>make_dative_bonds=False</code> the same input returns five atoms and zero bonds. To apply coordination separately, call <code>molgr.make_dative_bond(rdmol, extra_tolerance=None, *, config=None)</code> with a Lewis graph, explicit hydrogen atoms, electronic assignments and a conformer in ångströms. Metal-containing graphs are edited on a copy. A metal-free input returns the original object.</p>
-<p>A nitrile donates along its outward bond axis, a phosphine through the open face of its pyramid, and an ether can donate along either of two directions. Metals competing for the same direction are ranked by alignment, then distance. An explicit <code>extra_tolerance</code> (Å) overrides the configured distance tolerance. <a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/src/molgr/utils/post_process.py">Coordination implementation</a></p>
+<p>A nitrile donates along its outward bond axis, a phosphine through the open face of its pyramid, and an ether can donate along either of two directions. Metals competing for the same direction are ranked by alignment, then distance. An explicit <code>extra_tolerance</code> (Å) overrides the configured distance tolerance. <a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/utils/post_process.py">Coordination implementation</a></p>
 <h2 id="batch-reconstruction">Batch reconstruction</h2>
 <p>Import both names from <code>molgr</code>. The request constructor supplies charge and multiplicity defaults. When passing a plain sequence, supply all three values.</p>
-<div class="highlight"><pre><span></span><code>ReconstructionBatchRequest(xyz_block, total_charge=0, spin_multiplicity=1)
+<div class="highlight"><pre><span></span><code>ReconstructionBatchRequest(xyz_block, total_charge=0, spin_multiplicity=1, request_id=None)
 iter_xyz_to_rdmol_batch(requests, *, backend=&quot;cpp&quot;, max_workers=None,
                        queue_size=16, ordered=False, make_dative_bonds=True,
                        make_stereochemistry=True, kekulize=True, config=None,
                        raise_on_error=False) -&gt; Iterator[ReconstructionBatchResult]
 </code></pre></div>
+<p>The optional <code>request_id</code> string identifies a sample or file path. Read it from <code>item.request.request_id</code> for successes and failures. With <code>raise_on_error=True</code>, the item exception retains the original request in <code>exc.request</code>.</p>
 <p>These requests use the same chloride geometry. The first multiplicity is incompatible with its electron count. Iteration continues and the second request succeeds.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">molgr</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReconstructionBatchRequest</span><span class="p">,</span> <span class="n">iter_xyz_to_rdmol_batch</span>
 
@@ -1791,11 +1792,11 @@ iter_xyz_to_rdmol_batch(requests, *, backend=&quot;cpp&quot;, max_workers=None,
 </tbody>
 </table>
 <p><code>item.as_dict()</code> returns the three fields with their original Python objects. <code>item.as_pair()</code> returns only the request and molecule. Check the status before using this pair.</p>
-<p>Iteration checks batch-wide arguments first. An unsupported backend, nonpositive worker count or queue size, or a request sequence of the wrong length can raise <code>ValueError</code>. The <code>raise_on_error</code> option controls individual reconstruction failures. Python processes the requests in input order. Calling either entry point in a forked child after the parent imported MolGR raises <code>RuntimeError</code>; use the multiprocessing <code>spawn</code> start method. <a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/src/molgr/batch.py">Batch implementation</a></p>
+<p>Iteration checks batch-wide arguments first. An unsupported backend, nonpositive worker count or queue size, or a request sequence of the wrong length can raise <code>ValueError</code>. The <code>raise_on_error</code> option controls individual reconstruction failures. Python processes the requests in input order. Calling either entry point in a forked child after the parent imported MolGR raises <code>RuntimeError</code>; use the multiprocessing <code>spawn</code> start method. <a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/batch.py">Batch implementation</a></p>
 <h2 id="configuration-defaults">Configuration defaults</h2>
 <p>Import <code>MolGRConfig</code> from <code>molgr</code> or <code>molgr.config</code>. Pass a separate instance to
 keep settings local to a call. For example, set <code>config.cpp_backend.max_threads = 1</code> on a new instance and pass <code>config=config</code> to limit native threads for that call. Complete definitions are in
-<a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/src/molgr/config.py">config.py</a>; the groups below list every configuration field.</p>
+<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/config.py">config.py</a>; the groups below list every configuration field.</p>
 <details class="rule">
 <summary>Resonance search · <code>resonance</code></summary>
 <p><code>config.resonance</code> · <code>ResonanceConfig</code></p>
@@ -2165,8 +2166,9 @@ keep settings local to a call. For example, set <code>config.cpp_backend.max_thr
 </code></pre></div>
 <p><code>ReconstructionError</code> subclasses <code>ValueError</code> and exposes <code>.diagnostics</code>.
 <code>ReconstructionDiagnostics</code> contains <code>code</code>, <code>stage</code>, <code>backend</code>, <code>message</code>,
-<code>counts</code>, <code>details</code>, <code>cause_type</code>, and <code>cause_message</code>. Use <code>.as_dict()</code> or
-<code>.as_json()</code> to serialize it. Definitions are in <a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/src/molgr/diagnostics.py">diagnostics.py</a>.</p>
+<code>counts</code>, <code>details</code>, <code>cause_type</code>, and <code>cause_message</code>. Use <code>.as_dict()</code> or</p>
+<p>For metal scoring diagnostics, consult the <a href="../architecture/search-rules.html#rule-index">rule index</a>. For example, <a href="../architecture/search-rules.html#rule-cyclic-rpn2"><code>metal_pyramidal_pn_geometry_conflict_count</code></a> records a geometry conflict in cyclic RPN₂.
+<code>.as_json()</code> to serialize it. Definitions are in <a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/diagnostics.py">diagnostics.py</a>.</p>
 <table>
 <thead>
 <tr>
@@ -2235,7 +2237,7 @@ parameters. See the <a href="../evaluator-contract.html">evaluator reference</a>
 <p>Install with <code>pip install molgr</code>. The package requires Python ≥3.8; the CI matrix
 covers Python 3.8–3.14 on Linux, macOS, and Windows. Runtime dependencies include
 RDKit, NumPy, and Open Babel. Python 3.8–3.9 use <code>openbabel-wheel</code>; Python ≥3.10
-uses <code>openbabel&gt;=3.2.0</code>. Exact constraints are in <a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/pyproject.toml">pyproject.toml</a>.
+uses <code>openbabel&gt;=3.2.0</code>. Exact constraints are in <a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/pyproject.toml">pyproject.toml</a>.
 Both backends require the native MolGR extension and Open Babel. The Python
 backend is a reference implementation, not a compilation-free installation option.</p>
 <p>Compatible wheels avoid local compilation. Source installation requires the
@@ -2301,6 +2303,8 @@ The package provides a Python API and has no <code>molgr</code> console command.
     
     
       <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../javascripts/rule-links.js"></script>
       
     
   </body>

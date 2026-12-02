@@ -1537,7 +1537,7 @@
 
 
 <h1 id="molgr">MolGR</h1>
-<p>MolGR 根据 XYZ 坐标、总电荷和自旋多重度重建分子图，返回保留三维坐标的 RDKit 分子。</p>
+<p>MolGR（Molecular Graph Reconstructor）是一种化学感知工具，在指定的总电荷和自旋多重度约束下，从原子的三维坐标重建分子图。</p>
 <p><a href="https://github.com/gentle1999/MolGR/actions/workflows/ci.yaml"><img alt="CI" src="https://github.com/gentle1999/MolGR/actions/workflows/ci.yaml/badge.svg" /></a>
 <a href="https://pypi.org/project/molgr/"><img alt="PyPI" src="https://img.shields.io/pypi/v/molgr.svg" /></a>
 <a href="https://pypi.org/project/molgr/"><img alt="PyPI downloads" src="https://img.shields.io/pypi/dm/molgr.svg" /></a>
@@ -1549,12 +1549,13 @@
 <img alt="Typing" src="https://img.shields.io/badge/typing-PEP%20561%20typed-2F74C0" />
 <img alt="Languages" src="https://img.shields.io/badge/languages-Python%20%7C%20C%2B%2B-00599C" />
 <img alt="Ruff" src="https://img.shields.io/badge/lint%20%26%20format-Ruff-D7FF64?logo=ruff&amp;logoColor=261230" />
-<a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--2.0-blue.svg" /></a></p>
+<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--2.0-blue.svg" /></a></p>
 <p><a href="../index.html">English</a> · <a href="docs/index.html">文档</a> · <a href="#快速开始">快速开始</a> · <a href="docs/tutorials/first-reconstruction.html">示例</a> · <a href="#基准测试">基准测试</a> · <a href="#引用">引用</a></p>
 <h2 id="概述">概述</h2>
-<p>XYZ 文件记录了原子的位置，却没有给出键级、形式电荷或未配对电子的分布。MolGR（Molecular Graph Reconstructor）从 Open Babel 感知的初始成键关系出发，搜索符合总电荷和多重度约束的分子图。对于金属配合物，每种候选金属态都决定了配体需要承担的电荷和未配对电子数。输出保留输入坐标，默认推断配位键并标注立体化学。</p>
+<p>MolGR 根据原子间距离和元素的共价半径感知初始成键关系，并结合局部几何和官能团特征指派初始键级。在此基础上，MolGR 调整键级、形式电荷和未配对电子的分布，沿共轭体系搜索共振式，生成并筛选候选分子图。对于金属配合物，MolGR 将候选金属电子态与相应的配体结构配对评分。</p>
+<p>返回的 RDKit <code>Mol</code> 保留输入中的全部原子（包括所有显式氢）及其原始三维坐标，并记录重建得到的键级、形式电荷和未配对电子数。默认情况下，MolGR 还会推断配位键并标注立体化学。</p>
 <p><img alt="两种金属配合物的 RDKit 重建失败中间图（左）、输入坐标（中）与 MolGR 重建结果（右）。" src="../docs/assets/molgr-reconstruction.svg" /></p>
-<p>图中两例分别为双核钼配合物和 Fe–Pd–Fe 配合物。<a href="docs/assets/index.html">示例坐标、参考结构与绘图方法</a></p>
+<p>上行为双核钼配合物，下行为 Fe–Pd–Fe 配合物。对照中列的 XYZ 坐标与右列的 MolGR 结果，可以看到重建出的金属–配体配位键。左列展示 RDKit 在分配键级时报错后留下的中间结构。 <a href="docs/assets/index.html">示例坐标、参考结构与绘图方法</a></p>
 <h2 id="安装">安装</h2>
 <div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>molgr
 </code></pre></div>
@@ -1592,13 +1593,12 @@
 <div class="highlight"><pre><span></span><code>Ru formal charge: 2
 Se-C bonds: 2
 </code></pre></div>
-<p><img alt="JEGLOA 参考图与七种方法的输出。RDKit 展示报错时保留的中间图，cell2mol 未返回分子。" src="../docs/assets/jegloa-grid.svg" /></p>
-<p>竖线左侧为参考图。所有分子图都保留了输入坐标中的六个氢原子。xyz2mol_tm 一栏使用转为 SMILES 前的三维结构，已核对其成键和电荷与最终输出一致。在这个结构上，MolGR 的两个后端均匹配发布的参考图。五种对照方法中，xyz2mol_tm（Hückel）把一个甲基拆成了独立片段，Open Babel 和 xyzgraph 返回的图与参考图不等价，RDKit DetermineBonds 在分配键级时报错，cell2mol v2 未返回分子。<a href="benchmarks/dataset_xyz_benchmark/index.html">评测设置</a></p>
-<p>坐标取自 Kneiding 等人的 tmQMg 数据集，参考结构采用 tmQMg-Corrected v2026-11-23 发布的 JEGLOA Lewis 图。<a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md">JEGLOA 参考结构与成键证据</a> · <a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md">数据署名与许可</a></p>
+<p><img alt="左侧为 JEGLOA 参考结构，右侧为各方法的重建结果。" src="../docs/assets/jegloa-grid.svg" /></p>
+<p>左侧为 JEGLOA 参考结构，右侧为各方法的重建结果。</p>
+<p>坐标取自 Kneiding 等人的 tmQMg 数据集，参考结构采用 tmQMg-Corrected v2026-11-23 发布的 JEGLOA Lewis 图。<a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md">JEGLOA 参考结构与成键证据</a> · <a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md">数据署名与许可</a> · <a href="benchmarks/dataset_xyz_benchmark/index.html">评测设置</a></p>
 <h2 id="基准测试">基准测试</h2>
-<p><a href="../docs/assets/benchmark.svg"><img alt="七种方法在五套数据上的重建与评分结果、参考图匹配率和重建耗时分布。" src="../docs/assets/benchmark.svg" /></a></p>
-<p>图中 MolGR C++ 和 Python 两组结果对应同一源码提交 <a href="https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4"><code>b6b93d6</code></a>。</p>
-<p>每种方法均在同一组 560,384 个合格结构上评测。堆叠条展示重建与图比较的各类结果。重建耗时中位数包含失败样本，重建超时按 10 秒计。参考图比较另设 5 秒时限，允许共振等价，忽略立体标记和金属配位键。<a href="docs/benchmarks/results.html">解读评测结果并下载汇总数据</a></p>
+<p><a href="../docs/assets/benchmark.svg"><img alt="五套数据、七种方法的参考图匹配率、各类重建结果与耗时分布" src="../docs/assets/benchmark.svg" /></a></p>
+<p>本次评测使用 MolGR 提交 <code>0714b6e</code>，七种方法各自处理了 560,384 个结构。<a href="docs/benchmarks/results.html">查看七种方法的匹配率、耗时与冻结附件说明</a></p>
 <h2 id="文档">文档</h2>
 <ul>
 <li><a href="docs/tutorials/first-reconstruction.html">入门</a> — 用 rdkit-dof 直接查看 Fe–Pd–Fe 配合物的配位环境。</li>
@@ -1668,6 +1668,8 @@ Se-C bonds: 2
     
     
       <script src="../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../docs/javascripts/rule-links.js"></script>
       
     
   </body>

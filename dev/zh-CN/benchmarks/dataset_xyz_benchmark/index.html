@@ -1588,7 +1588,7 @@
 <div class="highlight"><pre><span></span><code>bash<span class="w"> </span>scripts/benchmark_env.sh<span class="w"> </span>create
 <span class="nb">source</span><span class="w"> </span>.venv-benchmark/bin/activate
 </code></pre></div>
-<p>冻结评测的 MolGR 源码对应提交 <a href="https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4"><code>b6b93d6</code></a>。从头复现时可使用仓库提交 <a href="https://github.com/gentle1999/MolGR/commit/6dccf7b8f869edd23da878e95c858cc9c16e8310"><code>6dccf7b</code></a>，其中的 MolGR 源码相同，评测命令还支持独立设置参考图比较限时。</p>
+<p>本轮冻结评测的 MolGR 和执行脚本均来自提交 <code>0714b6eac847eaacae8bff0fa66f97f73df87b70</code>。从该提交的干净检出构建并运行评测。</p>
 <h2 id="用离线样例跑通流程">用离线样例跑通流程</h2>
 <p>下面三个命令依次准备 BorylXAT 样例、用 MolGR C++ 重建、生成报告。临时目录用于保存本次运行，不需要下载数据。</p>
 <div class="highlight"><pre><span></span><code><span class="nv">workdir</span><span class="o">=</span><span class="k">$(</span>mktemp<span class="w"> </span>-d<span class="k">)</span>
@@ -1700,7 +1700,7 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.dataset_xyz_b
 <summary>核对发布版覆盖范围、文件和署名</summary>
 <p>发布版共有 74,547 个输入，72,040 个有原生 Lewis 参考图。其余 2,507 个只进入覆盖统计，包括 1,189 个硼簇、354 个硼氢桥、770 个缺氢输入和 194 个因电子态证据被排除的输入。发布版收录的单重态配体双自由基照常参与评分。</p>
 <ul>
-<li><strong>输入与参考图。</strong> 重建只接收 XYZ、源电荷和多重度。评分直接读取校正发布版的原生 Lewis 图。上游原始 SMILES 由 xyz2mol_tm 的 Hückel 方法生成，仓库自带的离线样例是校正发布版的回归子集。<a href="https://github.com/uiocompcat/tmQMg#data">原始数据说明</a> · <a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/tests/data/tmqmg/README.md">离线样例</a></li>
+<li><strong>输入与参考图。</strong> 重建只接收 XYZ、源电荷和多重度。评分直接读取校正发布版的原生 Lewis 图。上游原始 SMILES 由 xyz2mol_tm 的 Hückel 方法生成，仓库自带的离线样例是校正发布版的回归子集。<a href="https://github.com/uiocompcat/tmQMg#data">原始数据说明</a> · <a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/tests/data/tmqmg/README.md">离线样例</a></li>
 <li><strong>文件校验。</strong> Layout v4 需要完整的 <code>data/*.sdf</code> 和 <code>evidence/inputs/</code> 下的 XYZ、JSONL。清单路径相对于发布仓库根目录，清单 SHA-256 为 <code>ea04563079dfe4344601f6c896e36c24a847a69e4f320ec4f906a69203c3faf3</code>。导入器验证清单、所读分片、XYZ 身份和原生图哈希，完整导入还核对发布总数。</li>
 <li><strong>小规模试跑。</strong> 在准备命令中加 <code>--limit-molecules 10</code>，并使用新的输入库和结果目录。它按来源顺序取前 10 个母分子，其中可能包含排除项。</li>
 <li><strong>数据署名。</strong> 新增 Lewis 标注使用 CC BY 4.0。引用 tmQMg 和 tmQMg-Corrected，注明发布版及所作修改。<a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md">数据许可与署名要求</a></li>
@@ -1719,6 +1719,8 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.dataset_xyz_b
 </code></pre></div>
 <p><strong>五套数据统一使用 10 秒重建、5 秒参考图比较</strong>，包括 tmQMg-Corrected。每个工作进程绑定一个逻辑 CPU，使用一个原生线程。只核对匹配结果时也可以减少工作进程数，比较耗时则需同时核对硬件和并发配置。</p>
 <p><strong>中断后</strong>，用相同参数和输出目录重跑即可续接已写入的记录。输入哈希、代码、原生扩展、依赖版本、CPU 分配或限时变化时，改用新的结果目录。</p>
+<p>运行主机配有两颗 Intel Xeon Gold 6530，共 64 个物理核、128 个逻辑 CPU，最高频率为 4.00 GHz。64 个工作进程优先各占一个物理核。<code>&lt;方法&gt;-provenance.json</code> 记录主机名、CPU 拓扑、可用 CPU 和绑定列表、内存和容器限额、内核、Python、已安装包、线程设置、源码提交、输入及原生扩展的 SHA-256。在 Git 归档中运行时，将 <code>MOLGR_BENCHMARK_COMMIT</code> 设为归档的完整提交号。Docker 运行还可通过 <code>MOLGR_BENCHMARK_IMAGE_ID</code>、<code>MOLGR_BENCHMARK_NATIVE_BUILD</code> 和 <code>MOLGR_BENCHMARK_XYZ2MOL_REVISION</code> 记录镜像 ID、编译器与构建选项、xyz2mol_tm 提交号。</p>
+<p>worker 启动失败时会重试，发送样本编号失败时，样本重新排队。一个 CPU 槽位连续五次启动失败后停用，其余槽位继续工作。冻结汇总的 <code>input_timeout</code> 统计输入超时，重建耗时留空。<code>reconstruction_timeout</code> 统计重建超时，每例按配置的重建上限计入耗时分位数（本次为 10,000 ms）。参考图比较超时记为无法判定，保留已测得的重建耗时。</p>
 <details class="rule">
 <summary>切换重建方法</summary>
 <p>将上例的 <code>method</code> 换成所需方法，随后运行同一条测量命令和下方的汇总命令。</p>
@@ -1763,7 +1765,7 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.dataset_xyz_b
 </code></pre></div>
 <ol>
 <li>检查 <code>complete</code> 为 <code>true</code>、<code>pilot</code> 为 <code>false</code>，确认处理的是完整数据集。</li>
-<li>核对 <code>eligible_conformers</code> 与上表一致，再将 <code>matched_conformers</code> 与冻结汇总 CSV 中同一数据集、同一方法的 <code>match</code> 列比较。<a href="../../../docs/benchmarks/results.csv">下载汇总 CSV</a></li>
+<li>将 <code>eligible_conformers</code> 与上表比较，并核对 Release 附件 <code>summary.csv</code> 中同一数据集和方法的 <code>match</code> 是否与 <code>matched_conformers</code> 相符。<a href="../../docs/benchmarks/results.html">冻结结果</a></li>
 <li>结果有差异时，查看 <code>&lt;method&gt;.sqlite</code> 中的逐例判定及工作进程日志。崩溃、超时也会记录，接口报错后仍返回的图会进入比较。运行环境、来源策略和实际限时见 <code>&lt;method&gt;-provenance.json</code>。</li>
 </ol>
 <p>运行尚未完成时，可给汇总命令加 <code>--allow-partial</code> 查看进度。此时报告仍用完整的合格样本数作分母，并标记为未完成。</p>
@@ -1848,6 +1850,8 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.dataset_xyz_b
     
     
       <script src="../../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../../docs/javascripts/rule-links.js"></script>
       
     
   </body>

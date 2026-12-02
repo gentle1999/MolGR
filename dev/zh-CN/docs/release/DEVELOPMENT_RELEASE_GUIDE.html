@@ -1369,6 +1369,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#为下一次正式发布准备评测附件" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        为下一次正式发布准备评测附件
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1433,6 +1444,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#为下一次正式发布准备评测附件" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        为下一次正式发布准备评测附件
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1460,7 +1482,20 @@
 <p>在 GitHub Actions 手动运行 <strong>Build, Test, and Deploy</strong>，勾选 <code>build_release_wheels</code>，将 <code>release_tag</code> 留空。工作流构建并测试各平台的 wheel，完成后可在该次运行的 Artifacts 中下载检查。</p>
 <h2 id="恢复中断的正式发布">恢复中断的正式发布</h2>
 <p>如果正式 Release 已发布，但构建或上传中断，从 <code>main</code> 手动运行同一工作流，将 <code>release_tag</code> 设为该 Release 的实际标签。工作流会验证标签提交属于 <code>main</code> 的历史，且对应的 Release 已正式发布、目标为 <code>main</code>，随后从标签指向的提交重新构建并发布。</p>
-<p>各平台的构建矩阵和发布条件见<a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/.github/workflows/ci.yaml">GitHub 工作流</a>。</p>
+<p>各平台的构建矩阵和发布条件见<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/.github/workflows/ci.yaml">GitHub 工作流</a>。</p>
+<h2 id="为下一次正式发布准备评测附件">为下一次正式发布准备评测附件</h2>
+<p>五套数据、七种方法均运行完成后，运行以下命令。其中 <code>commit</code> 是评测所用的完整 Git SHA，<code>cases</code> 和 <code>results</code> 分别指向输入库和逐数据集结果目录。导出程序核对 35 组结果的逐例覆盖、输入哈希与提交号，再写入逐例 CSV、环境记录、汇总表和独立校验文件。</p>
+<div class="highlight"><pre><span></span><code><span class="nv">out</span><span class="o">=</span>.local/exports
+python<span class="w"> </span>-m<span class="w"> </span>benchmarks.dataset_xyz_benchmark.freeze<span class="w"> </span>--commit<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$commit</span><span class="s2">&quot;</span><span class="w"> </span>--out<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$out</span><span class="s2">&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--dataset<span class="w"> </span>geom-qm9<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$cases</span><span class="s2">/qm9.sqlite&quot;</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$results</span><span class="s2">/geom-qm9&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--dataset<span class="w"> </span>geom-drugs<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$cases</span><span class="s2">/drugs.sqlite&quot;</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$results</span><span class="s2">/geom-drugs&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--dataset<span class="w"> </span>borylxat<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$cases</span><span class="s2">/borylxat.sqlite&quot;</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$results</span><span class="s2">/borylxat&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--dataset<span class="w"> </span>tmqmg-corrected<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$cases</span><span class="s2">/tmqmg.sqlite&quot;</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$results</span><span class="s2">/tmqmg-corrected&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--dataset<span class="w"> </span>bde<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$cases</span><span class="s2">/bde.sqlite&quot;</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$results</span><span class="s2">/bde&quot;</span>
+gh<span class="w"> </span>release<span class="w"> </span>create<span class="w"> </span>benchmark-next<span class="w"> </span>--draft<span class="w"> </span>--title<span class="w"> </span><span class="s2">&quot;Frozen benchmark&quot;</span><span class="w"> </span>--notes<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$commit</span><span class="s2">&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">&quot;</span><span class="nv">$out</span><span class="s2">/molgr-benchmark-</span><span class="nv">$commit</span><span class="s2">.zip&quot;</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$out</span><span class="s2">/molgr-benchmark-</span><span class="nv">$commit</span><span class="s2">.zip.sha256&quot;</span>
+</code></pre></div>
+<p>发布流程在下一个正式 Release 校验并上传这两个文件，成功后重命名暂存草稿。草稿中的附件在正式发布前仅对具有仓库写权限的用户可见。</p>
 
 
 
@@ -1520,6 +1555,8 @@
     
     
       <script src="../../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../../docs/javascripts/rule-links.js"></script>
       
     
   </body>

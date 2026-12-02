@@ -900,38 +900,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#如何读图" class="md-nav__link">
+  <a href="#如何核对结果" class="md-nav__link">
     <span class="md-ellipsis">
       
-        如何读图
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="如何读图">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#核对一行结果" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        核对一行结果
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#核对和复现" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        核对和复现
+        如何核对结果
       
     </span>
   </a>
@@ -1431,38 +1403,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#如何读图" class="md-nav__link">
+  <a href="#如何核对结果" class="md-nav__link">
     <span class="md-ellipsis">
       
-        如何读图
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="如何读图">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#核对一行结果" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        核对一行结果
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#核对和复现" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        核对和复现
+        如何核对结果
       
     </span>
   </a>
@@ -1490,47 +1434,15 @@
 
 
 <h1 id="五套数据的重建结果">五套数据的重建结果</h1>
-<p>七种方法各自处理相同的 <strong>560,384 个合格结构</strong>。下图按数据集列出重建结果与耗时。点击可放大。<a href="../../../docs/benchmarks/results.csv">下载汇总 CSV</a> · <a href="../../../docs/benchmarks/results.html">English</a></p>
-<p><a href="../../../docs/assets/benchmark.svg"><img alt="五套数据上七种方法的参考图匹配结果及逐结构重建耗时分布。" src="../../../docs/assets/benchmark.svg" /></a></p>
-<p>图中 MolGR C++ 与 Python 的源码版本为 <a href="https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4"><code>b6b93d6</code></a>。</p>
-<h2 id="如何读图">如何读图</h2>
-<p><strong>左侧看参考图匹配。</strong> 每套数据的名称旁标有合格结构数，也是该组的分母。堆叠条展示匹配、失配、无法判定、无输出图和超时等结果。可按分子类型选择行：有机小分子看 GEOM-QM9，药物样分子看 GEOM-Drugs，硼自由基反应组分看 BorylXAT-DB，单重态金属配合物看 tmQMg-Corrected，有机自由基碎片看 BDE。</p>
-<p><strong>右侧看重建耗时。</strong> 横轴为对数刻度，单位是毫秒。圆点标出中位数，箱体覆盖第 25 至 75 百分位，须线覆盖第 5 至 95 百分位，菱形标出第 99 百分位。失败尝试也参与统计，重建超时按 10 秒计。后续参考图比较另有 5 秒时限，单独计时。</p>
-<h3 id="核对一行结果">核对一行结果</h3>
-<p>以 tmQMg-Corrected 上的 MolGR C++ 为例。72,040 个合格结构中有 <strong>71,658 个匹配（99.47%）</strong>，另有 362 个失配、20 个无法判定。在汇总 CSV 中找到这一行，还可以核对耗时：</p>
-<table>
-<thead>
-<tr>
-<th>图中指标</th>
-<th>CSV 字段</th>
-<th style="text-align: right;">该行结果</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>匹配率</td>
-<td><code>match / eligible × 100%</code></td>
-<td style="text-align: right;">99.47%</td>
-</tr>
-<tr>
-<td>重建耗时中位数</td>
-<td><code>all_p50_ms</code></td>
-<td style="text-align: right;">26.67 ms</td>
-</tr>
-<tr>
-<td>第 95 百分位耗时</td>
-<td><code>all_p95_ms</code></td>
-<td style="text-align: right;">104.91 ms</td>
-</tr>
-</tbody>
-</table>
-<p>这里的“匹配”允许共振等价，默认忽略立体标记和金属配位键。若关心配合物的配位环境，需要另外比较配位边。两套 GEOM 数据的参考图由 xyz2mol 赋值，解读同源方法的匹配率时也应考虑参考图的来源。<a href="../../benchmarks/dataset_xyz_benchmark/protocol.html">评分协议</a></p>
-<h2 id="核对和复现">核对和复现</h2>
-<p>汇总 CSV 每行对应一套数据和一种方法。接口报错后仍返回的图会进入比较，<code>matches_with_api_error</code> 记录其中的匹配数。输入索引、运行命令和报告核对步骤见<a href="../../benchmarks/dataset_xyz_benchmark/index.html">复现指南</a>。</p>
-<details class="rule">
-<summary>冻结评测的运行环境与源码核验</summary>
-<p>MolGR 在 Linux x86-64 上运行，使用 Python 3.10.18、RDKit 2026.03.1 和 Open Babel 3.2.1，每个工作进程使用一个原生线程。归档的 Python 包与图下所列提交一致，按原配置重新编译的 C++ 扩展与五套数据使用的扩展逐字节一致。</p>
-</details>
+<p><a href="../../../docs/benchmarks/results.html">English</a></p>
+<p>本次评测使用 MolGR 提交 <a href="https://github.com/gentle1999/MolGR/commit/0714b6eac847eaacae8bff0fa66f97f73df87b70"><code>0714b6e</code></a>。七种方法各自处理了同一批 560,384 个合格结构，共 3,922,688 次重建。匹配率以各数据集的全部合格结构为分母，包括重建失败、超时和比较无法判定的样本。</p>
+<p><a href="../../../docs/assets/benchmark.svg"><img alt="五套数据、七种方法的参考图匹配率、各类重建结果与耗时分布" src="../../../docs/assets/benchmark.svg" /></a></p>
+<p>左侧堆叠条给出各类结果的占比，Timeout 指重建超时。右侧为逐结构重建耗时（毫秒，对数轴）。圆点为中位数，箱体覆盖第 25 至 75 百分位，两端短线为第 5 和第 95 百分位，菱形为第 99 百分位。点击图可放大。</p>
+<h2 id="如何核对结果">如何核对结果</h2>
+<p>五套数据使用同一 Docker 镜像和 64 个单线程工作进程，每个进程绑定一个物理核。服务器配有两颗 Intel Xeon Gold 6530，合计 64 个物理核、128 个逻辑 CPU，最高频率 4.00 GHz。软件环境为 Linux x86-64、Python 3.10.18、RDKit 2026.03.1 和 Open Babel 3.2.1。</p>
+<p>重建限时 10 秒，参考图比较另计 5 秒。输入超时单独统计，耗时留空。重建超时按 10,000 ms 计入分位数。比较超时归入无法判定，保留已经测得的重建耗时。图比较允许共振等价，默认忽略立体标记和金属配位键。</p>
+<p>用配套的 <code>.sha256</code> 文件校验结果归档 <code>molgr-benchmark-0714b6eac847eaacae8bff0fa66f97f73df87b70.zip</code>。归档内的 <code>summary.csv</code> 有 35 行，各数据集的 <code>cases.csv</code> 可按 <code>case_id</code> 与各方法的逐例结果关联。每组的 provenance JSON 记录镜像、完整软件依赖、CPU 绑定、输入库及原生扩展哈希。</p>
+<p><a href="https://github.com/gentle1999/MolGR/releases">GitHub Releases</a> · <a href="../../benchmarks/dataset_xyz_benchmark/protocol.html">评分协议</a> · <a href="../../benchmarks/dataset_xyz_benchmark/index.html">复现指南</a></p>
 
 
 
@@ -1590,6 +1502,8 @@
     
     
       <script src="../../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../../docs/javascripts/rule-links.js"></script>
       
     
   </body>

@@ -1514,8 +1514,9 @@ not change the charge/spin targets or disable the default SMILES graph check.</p
     <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
 <span class="p">)</span>
 </code></pre></div>
-<p>Omitting <code>config</code> uses the mutable global <code>molgr.config.CONFIG</code>; an explicit instance keeps settings local to the call. See <a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/src/molgr/config.py">all configuration fields</a> and <a href="batches.html#process-based-parallelism">batch and multiprocessing settings</a>.</p>
+<p>Omitting <code>config</code> uses the mutable global <code>molgr.config.CONFIG</code>; an explicit instance keeps settings local to the call. See <a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/config.py">all configuration fields</a> and <a href="batches.html#process-based-parallelism">batch and multiprocessing settings</a>.</p>
 <h2 id="smiles-and-explicit-hydrogens">SMILES and explicit hydrogens</h2>
+<p>Reconstruction returns an RDKit molecule with the input 3D coordinates and all explicit hydrogen atoms. SMILES strings and SDF files are derived exports. Each format and its writer settings determine which properties survive conversion.</p>
 <p>Successful outputs undergo SMILES graph round-trip validation in the installed RDKit version by default. Use <code>molgr.mol_from_smiles()</code> to retain explicit hydrogen nodes and localized bond orders. For RDKit aromatic output, pass <code>kekulize=False</code> to both reconstruction and reading. Ordinary SMILES does not preserve 3D coordinates or all of MolGR's electronic-state information; retain the original Mol or export an appropriate structure file when geometry matters.</p>
 <p>See the <a href="../smiles-roundtrip.html">SMILES round-trip contract</a> for details, <code>SMILES_ROUNDTRIP_FAILED</code> diagnostics, and optional stereochemistry validation.</p>
 
@@ -1577,6 +1578,8 @@ not change the charge/spin targets or disable the default SMILES graph check.</p
     
     
       <script src="../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../javascripts/rule-links.js"></script>
       
     
   </body>

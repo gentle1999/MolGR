@@ -1537,7 +1537,7 @@
 
 
 <h1 id="molgr">MolGR</h1>
-<p>MolGR reconstructs molecular graphs from XYZ coordinates, total charge, and spin multiplicity, and returns a 3D RDKit molecule.</p>
+<p>MolGR (Molecular Graph Reconstructor) is a chemical perception tool that reconstructs molecular graphs from 3D atomic coordinates under specified total charge and spin multiplicity constraints.</p>
 <p><a href="https://github.com/gentle1999/MolGR/actions/workflows/ci.yaml"><img alt="CI" src="https://github.com/gentle1999/MolGR/actions/workflows/ci.yaml/badge.svg" /></a>
 <a href="https://pypi.org/project/molgr/"><img alt="PyPI" src="https://img.shields.io/pypi/v/molgr.svg" /></a>
 <a href="https://pypi.org/project/molgr/"><img alt="PyPI downloads" src="https://img.shields.io/pypi/dm/molgr.svg" /></a>
@@ -1549,12 +1549,13 @@
 <img alt="Typing" src="https://img.shields.io/badge/typing-PEP%20561%20typed-2F74C0" />
 <img alt="Languages" src="https://img.shields.io/badge/languages-Python%20%7C%20C%2B%2B-00599C" />
 <img alt="Ruff" src="https://img.shields.io/badge/lint%20%26%20format-Ruff-D7FF64?logo=ruff&amp;logoColor=261230" />
-<a href="https://github.com/gentle1999/MolGR/blob/c70929e5822ec25ebd543c62c3c622c44595f489/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--2.0-blue.svg" /></a></p>
+<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--2.0-blue.svg" /></a></p>
 <p><a href="zh-CN/index.html">简体中文</a> · <a href="docs/index.html">Documentation</a> · <a href="#quickstart">Quickstart</a> · <a href="docs/tutorials/first-reconstruction.html">Examples</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#citation">Citation</a></p>
 <h2 id="overview">Overview</h2>
-<p>An XYZ file records atomic positions but leaves bond orders, formal charges, and unpaired electrons unspecified. MolGR (Molecular Graph Reconstructor) starts with Open Babel bond perception and searches for assignments consistent with the supplied charge and multiplicity. For metal complexes, each candidate metal state determines the charge and unpaired electrons available to the ligands. The output retains the input coordinates and, by default, includes inferred coordination bonds and stereochemistry.</p>
+<p>MolGR infers initial connectivity from interatomic distances and covalent radii, then assigns initial bond orders using local geometry and functional group patterns. Starting from this graph, MolGR adjusts bond orders, formal charges, and unpaired electron assignments and explores resonance forms along conjugated systems to generate and screen candidate molecular graphs. For metal complexes, it scores each candidate metal electronic state together with its corresponding ligand structures.</p>
+<p>The returned RDKit <code>Mol</code> retains every input atom, including all explicit hydrogens, at its original 3D coordinates. It records the reconstructed bond orders, formal charges, and unpaired electron counts. By default, MolGR also infers coordination bonds and assigns stereochemistry.</p>
 <p><img alt="RDKit intermediate graphs after failure (left), input coordinates (middle), and MolGR reconstructions (right) for two metal complexes." src="docs/assets/molgr-reconstruction.svg" /></p>
-<p>The two examples are a dinuclear molybdenum complex and an Fe–Pd–Fe complex. <a href="docs/assets/index.html">Inputs, reference structures, and figure reproduction</a></p>
+<p>The top row shows a dinuclear molybdenum complex and the bottom row an Fe–Pd–Fe complex. Compare the XYZ coordinates in the middle with the MolGR result on the right to see the inferred metal–ligand bonds. The left column shows the intermediate graphs RDKit retained when bond-order assignment failed. <a href="docs/assets/index.html">Inputs, reference structures, and figure reproduction</a></p>
 <h2 id="installation">Installation</h2>
 <div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>molgr
 </code></pre></div>
@@ -1592,13 +1593,12 @@
 <div class="highlight"><pre><span></span><code>Ru formal charge: 2
 Se-C bonds: 2
 </code></pre></div>
-<p><img alt="JEGLOA reference graph and the seven benchmark outputs. RDKit shows its partial graph after failure. The cell2mol panel records that no molecule was returned." src="docs/assets/jegloa-grid.svg" /></p>
-<p>The reference graph is on the left. Every molecular panel shows all six hydrogens at their input coordinates. For xyz2mol_tm, the drawing uses the 3D graph before SMILES serialization, verified against the returned graph. On this structure, both MolGR backends matched the released reference graph. Of the five benchmark baselines, xyz2mol_tm (Hückel) split off a methyl group, Open Babel and xyzgraph returned inequivalent graphs, RDKit DetermineBonds raised an error during bond assignment, and cell2mol v2 returned no molecule. <a href="benchmarks/dataset_xyz_benchmark/index.html">Benchmark settings</a></p>
-<p>Coordinates are from tmQMg (Kneiding et al.). The reference is the JEGLOA Lewis graph in tmQMg-Corrected v2026-11-23. <a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md">JEGLOA reference and structural evidence</a> · <a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md">Data credits and licenses</a></p>
+<p><img alt="The JEGLOA reference structure is on the left and the reconstruction results for each method are on the right." src="docs/assets/jegloa-grid.svg" /></p>
+<p>The JEGLOA reference structure is on the left and the reconstruction results for each method are on the right.</p>
+<p>Coordinates are from tmQMg (Kneiding et al.). The reference is the JEGLOA Lewis graph in tmQMg-Corrected v2026-11-23. <a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md">JEGLOA reference and structural evidence</a> · <a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md">Data credits and licenses</a> · <a href="benchmarks/dataset_xyz_benchmark/index.html">Benchmark settings</a></p>
 <h2 id="benchmarks">Benchmarks</h2>
-<p><a href="docs/assets/benchmark.svg"><img alt="Reconstruction outcomes, reference-graph match rates, and runtime distributions for seven methods across five datasets." src="docs/assets/benchmark.svg" /></a></p>
-<p>The MolGR C++ and Python results correspond to commit <a href="https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4"><code>b6b93d6</code></a>.</p>
-<p>Each method was evaluated on the same 560,384 eligible structures. Bars show reconstruction and comparison outcomes. Median reconstruction times include failed attempts, with timeouts recorded at 10 s. Reference-graph comparison had a separate 5 s limit, allowed resonance, and ignored stereochemistry and metal coordination bonds. <a href="docs/benchmarks/results.html">Read the results and download the data</a></p>
+<p><a href="docs/assets/benchmark.svg"><img alt="Reference-graph match rates, reconstruction outcomes and runtime distributions for seven methods across five datasets" src="docs/assets/benchmark.svg" /></a></p>
+<p>The benchmark used MolGR commit <code>0714b6e</code>. All seven methods processed the same 560,384 structures. <a href="docs/benchmarks/results.html">Compare all seven methods and locate the frozen data</a></p>
 <h2 id="documentation">Documentation</h2>
 <ul>
 <li><a href="docs/tutorials/first-reconstruction.html">Start</a> — render the Fe–Pd–Fe complex with rdkit-dof and inspect its coordination bonds.</li>
@@ -1668,6 +1668,8 @@ Se-C bonds: 2
     
     
       <script src="assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="docs/javascripts/rule-links.js"></script>
       
     
   </body>
