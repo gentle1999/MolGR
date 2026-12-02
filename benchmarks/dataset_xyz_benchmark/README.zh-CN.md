@@ -16,7 +16,7 @@ bash scripts/benchmark_env.sh create
 source .venv-benchmark/bin/activate
 ```
 
-冻结评测的 MolGR 源码对应提交 [`b6b93d6`](https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4)。从头复现时可使用仓库提交 [`6dccf7b`](https://github.com/gentle1999/MolGR/commit/6dccf7b8f869edd23da878e95c858cc9c16e8310)，其中的 MolGR 源码相同，评测命令还支持独立设置参考图比较限时。
+本轮冻结评测的 MolGR 和执行脚本均来自提交 `0714b6eac847eaacae8bff0fa66f97f73df87b70`。从该提交的干净检出构建并运行评测。
 
 ## 用离线样例跑通流程
 
@@ -197,7 +197,7 @@ python -m benchmarks.dataset_xyz_benchmark.report \
 ```
 
 1. 检查 `complete` 为 `true`、`pilot` 为 `false`，确认处理的是完整数据集。
-2. 核对 `eligible_conformers` 与上表一致，再将 `matched_conformers` 与冻结汇总 CSV 中同一数据集、同一方法的 `match` 列比较。[下载汇总 CSV](../../docs/benchmarks/results.csv)
+2. 将 `eligible_conformers` 与上表比较，并核对 Release 附件 `summary.csv` 中同一数据集和方法的 `match` 是否与 `matched_conformers` 相符。[冻结结果](../../docs/benchmarks/results.zh-CN.md)
 3. 结果有差异时，查看 `<method>.sqlite` 中的逐例判定及工作进程日志。崩溃、超时也会记录，接口报错后仍返回的图会进入比较。运行环境、来源策略和实际限时见 `<method>-provenance.json`。
 
 运行尚未完成时，可给汇总命令加 `--allow-partial` 查看进度。此时报告仍用完整的合格样本数作分母，并标记为未完成。

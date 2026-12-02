@@ -12,7 +12,7 @@
 | [tmQMg-Corrected](https://github.com/gentle1999/tmQMg-Corrected) | 有 Lewis 参考图的单重态过渡金属配合物 | 72,040 |
 | [BDE](https://doi.org/10.6084/m9.figshare.12158646.v1) | 含碳双重态自由基碎片 | 246,323 |
 
-表中数量就是各数据集的评分分母。只有参考图合格（`valid`）的输入才进入重建队列。某种方法重建失败或超时，该输入仍计入它的分母。自旋未确定或参考图被排除的输入另计入覆盖统计。[核对各数据集的分母（CSV）](../../docs/benchmarks/results.csv)
+表中数量就是各数据集的评分分母。只有参考图合格（`valid`）的输入才进入重建队列。某种方法重建失败或超时，该输入仍计入它的分母。自旋未确定或参考图被排除的输入另计入覆盖统计。[核对各数据集的分母](../../docs/benchmarks/results.zh-CN.md)
 
 ## 参考答案与构象口径
 
@@ -66,7 +66,7 @@
 
 | 方法 | 额外输入 | 重建与输出 |
 | --- | --- | --- |
-| [MolGR C++ / Python](https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4) | 总电荷、多重度 | 联合搜索金属形式电荷与配体结构，返回 RDKit 分子。 |
+| [MolGR C++ / Python](https://github.com/gentle1999/MolGR/commit/0714b6eac847eaacae8bff0fa66f97f73df87b70) | 总电荷、多重度 | 联合搜索金属形式电荷与配体结构，返回 RDKit 分子。 |
 | [RDKit DetermineBonds](https://www.rdkit.org/docs/source/rdkit.Chem.rdDetermineBonds.html) | 总电荷、碎片赋值模式 | 用基于 xyz2mol 的 C++ 实现分配连接关系和键级。报错后若保留了中间图，该图也参与评分。 |
 | [Open Babel](https://openbabel.org/docs/FileFormats/XYZ_cartesian_coordinates_format.html) | 仅用坐标和元素 | XYZ 读取器感知成键，结果转为 RDKit 分子。 |
 | [cell2mol v2](https://github.com/lcmd-epfl/cell2mol/tree/v2) | 总电荷 | 分子 XYZ 入口 `get_molecule()` 分配原子电荷、键与配体自由基，结果转为 RDKit 分子。 |

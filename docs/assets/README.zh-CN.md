@@ -24,6 +24,6 @@ python -m scripts.render_jegloa_grid
 
 | 图件 | 来源或生成方式 |
 | --- | --- |
-| [基准测试结果图](benchmark.svg) | [结果汇总数据](../benchmarks/results.csv)和[指标说明](../benchmarks/results.zh-CN.md) |
+| [基准测试结果图](benchmark.svg) | [本次评测结果、指标说明与冻结数据](../benchmarks/results.zh-CN.md) |
 | [完整架构图](../architecture/ALGORITHM_ARCHITECTURE.zh-CN.md) | 在装有 Matplotlib 的环境中运行 `python scripts/render_algorithm_architecture.py` |
 | [搜索规则示例](../architecture/search-rules.zh-CN.md) | 在评测环境中运行 `python -m scripts.render_search_examples` |

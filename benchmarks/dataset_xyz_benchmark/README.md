@@ -16,7 +16,7 @@ bash scripts/benchmark_env.sh create
 source .venv-benchmark/bin/activate
 ```
 
-The frozen MolGR source corresponds to [`b6b93d6`](https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4). For a fresh reproduction, repository commit [`6dccf7b`](https://github.com/gentle1999/MolGR/commit/6dccf7b8f869edd23da878e95c858cc9c16e8310) contains the same MolGR source and lets the runner set a separate reference-comparison timeout.
+The frozen run used MolGR and benchmark scripts from commit `0714b6eac847eaacae8bff0fa66f97f73df87b70`. Build and run from a clean checkout of this commit.
 
 ## Check the workflow offline
 
@@ -197,7 +197,7 @@ python -m benchmarks.dataset_xyz_benchmark.report \
 ```
 
 1. Check for `complete: true` and `pilot: false` to confirm a full run.
-2. Check `eligible_conformers` against the table above. Compare `matched_conformers` with the frozen CSV’s `match` column for the same dataset and method. [Download the summary CSV](../../docs/benchmarks/results.csv)
+2. Compare `eligible_conformers` with the table above and `matched_conformers` with `match` in the corresponding row of the release archive’s `summary.csv`. [Frozen results](../../docs/benchmarks/results.md)
 3. If results differ, inspect per-case decisions in `<method>.sqlite` and the worker logs. Crashes and timeouts are recorded. A graph retained after an API error still enters comparison. See `<method>-provenance.json` for the environment, source policy, and effective timeouts.
 
 During a run, add `--allow-partial` to inspect progress. The report keeps all eligible inputs in the denominator and is marked incomplete.

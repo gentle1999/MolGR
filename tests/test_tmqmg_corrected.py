@@ -312,13 +312,30 @@ def test_unified_worker_uses_only_input_state_and_compares_native_error_graph(re
     )
     work = iter([2, None])
     conn = SimpleNamespace(recv=lambda: next(work), send=messages.append)
-    runner.worker(conn, 0, str(store), "molgr_cpp", root / "worker.log", manifest["benchmark"])
-    assert len(inputs) == 2  # Warmup and timed call, both reference-blind.
-    assert (
-        inputs[0]
-        == inputs[1]
-        == {"xyz_block": "1\n\nH 0 0 0\n", "total_charge": 0, "total_radical_electrons": 1}
+    # This unit invokes the worker in the pytest process; isolate its process-local settings.
+    monkeypatch.setattr(runner.tempfile, "tempdir", str(root))
+    monkeypatch.setattr(
+        runner,
+        "signal",
+        SimpleNamespace(
+            SIGALRM=14,
+            SIG_DFL=0,
+            ITIMER_REAL=0,
+            signal=lambda *args: None,
+            setitimer=lambda *args: None,
+        ),
     )
+    runner.worker(
+        conn, 0, str(store), "molgr_cpp", root / "worker.log", manifest["benchmark"], 10, str(root)
+    )
+    assert len(inputs) == 2  # Warmup and timed call, both reference-blind.
+    assert inputs[0]["xyz_block"].splitlines()[:2] == ["5", "CH4"]
+    assert set(inputs[0]) == set(inputs[1])
+    assert inputs[1] == {
+        "xyz_block": "1\n\nH 0 0 0\n",
+        "total_charge": 0,
+        "total_radical_electrons": 1,
+    }
     assert comparisons == [
         {k: v for k, v in manifest["benchmark"].items() if k != "comparison_timeout_seconds"}
     ]
@@ -378,7 +395,7 @@ def test_unified_run_report_resume_and_pinned_policy(release):
         run(store, out, method, 1)
 
 
-def _interrupted_worker(conn, cpu, source, method_id, log, policy):
+def _interrupted_worker(conn, cpu, source, method_id, log, policy, timeout, scratch):
     """Real spawned test worker; exercise parent watchdogs without chemical work."""
     import os
     import time
@@ -420,6 +437,7 @@ def test_unified_watchdogs_preserve_failure_denominator(
     root, _ = release
     store = root / "watchdog.sqlite"
     prepare(root, store, "tmqmg-corrected")
+    monkeypatch.setattr(runner.signal, "SIGALRM", 14, raising=False)
     monkeypatch.setattr(runner, "worker", _interrupted_worker)
     out = root / "results"
     runner.run(store, out, method, 1, timeout=2, comparison_timeout=0.05)

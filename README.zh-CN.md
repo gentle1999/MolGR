@@ -81,11 +81,9 @@ Se-C bonds: 2
 
 ## 基准测试
 
-[![七种方法在五套数据上的重建与评分结果、参考图匹配率和重建耗时分布。](docs/assets/benchmark.svg)](docs/assets/benchmark.svg)
+[![五套数据、七种方法的参考图匹配率、各类重建结果与耗时分布](docs/assets/benchmark.svg)](docs/assets/benchmark.svg)
 
-图中 MolGR C++ 和 Python 两组结果对应同一源码提交 [`b6b93d6`](https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4)。
-
-每种方法均在同一组 560,384 个合格结构上评测。堆叠条展示重建与图比较的各类结果。重建耗时中位数包含失败样本，重建超时按 10 秒计。参考图比较另设 5 秒时限，允许共振等价，忽略立体标记和金属配位键。[解读评测结果并下载汇总数据](docs/benchmarks/results.zh-CN.md)
+本次评测使用 MolGR 提交 `0714b6e`，七种方法各自处理了 560,384 个结构。[查看七种方法的匹配率、耗时与冻结附件说明](docs/benchmarks/results.zh-CN.md)
 
 ## 文档
 

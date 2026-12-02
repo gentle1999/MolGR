@@ -81,11 +81,9 @@ Coordinates are from tmQMg (Kneiding et al.). The reference is the JEGLOA Lewis 
 
 ## Benchmarks
 
-[![Reconstruction outcomes, reference-graph match rates, and runtime distributions for seven methods across five datasets.](docs/assets/benchmark.svg)](docs/assets/benchmark.svg)
+[![Reference-graph match rates, reconstruction outcomes and runtime distributions for seven methods across five datasets](docs/assets/benchmark.svg)](docs/assets/benchmark.svg)
 
-The MolGR C++ and Python results correspond to commit [`b6b93d6`](https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4).
-
-Each method was evaluated on the same 560,384 eligible structures. Bars show reconstruction and comparison outcomes. Median reconstruction times include failed attempts, with timeouts recorded at 10 s. Reference-graph comparison had a separate 5 s limit, allowed resonance, and ignored stereochemistry and metal coordination bonds. [Read the results and download the data](docs/benchmarks/results.md)
+The benchmark used MolGR commit `0714b6e`. All seven methods processed the same 560,384 structures. [Compare all seven methods and locate the frozen data](docs/benchmarks/results.md)
 
 ## Documentation
 
