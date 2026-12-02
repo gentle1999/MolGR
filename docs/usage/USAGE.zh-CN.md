@@ -48,6 +48,8 @@ mol = xyz_to_rdmol(
 
 ## SMILES 与显式氢
 
+重建的直接返回值是带输入三维坐标和全部显式氢的 RDKit 分子。SMILES、SDF 等文件或字符串是由该对象进一步导出的表示，各自能够保存的信息取决于格式与写出选项。
+
 默认成功输出会通过当前 RDKit 版本中的 SMILES 图结构往返校验。使用 `molgr.mol_from_smiles()` 读回局域键级和全部显式氢节点。需要 RDKit 芳香键表示时，在重建和读取两端均传入 `kekulize=False`。普通 SMILES 不保存三维坐标，也不完整保存 MolGR 的电子态信息；需要几何时请保留原始 Mol 或导出合适的结构文件。
 
 完整约定、`SMILES_ROUNDTRIP_FAILED` 诊断和可选立体化学校验见 [SMILES 往返说明](../smiles-roundtrip.zh-CN.md)。

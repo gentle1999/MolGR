@@ -13,8 +13,7 @@ ordinal, eligibility/exclusion reason, native RDKit payload and per-case hashes.
 `published/release-manifest.json` preserves the exact pinned upstream manifest.
 
 The subset covers the grouped CSV/XYZ fixtures here, the eight former reviewed
-fixtures in `../reviewed/tmqmg`, tmQMg entries in the mixed reconstruction
-fixtures, the 706-case regression selection in `published/regression_case_ids.json`, standalone XYZ
+fixtures in `../reviewed/tmqmg`, the 706-case regression selection in `published/regression_case_ids.json`, standalone XYZ
 regressions, the subprocess concurrency regression, the LIBZOM SMILES regression, direct candidate-search controls
 (`AROJEW`, `CEHHAB`), and historical candidate-search input ordinals. Duplicate XYZ paths
 are retained where existing local tests or stress manifests use them; their bytes
@@ -31,8 +30,8 @@ Reviewed SDFs are exact release records and retain that native payload.
 
 Whole-target comparisons follow the release policy: no chirality, ignore metal
 coordination bonds, require proven resonance equivalence, `max_resonance=100000`.
-The benchmark additionally enforces a 60-second subprocess comparison deadline;
-direct unit-test equivalence calls do not impose that subprocess deadline.
+The standalone release uses a 60-second comparison deadline. The five-dataset
+benchmark sets it to 5 seconds. Direct unit-test calls have no subprocess deadline.
 
 ## Eligible-only fixtures and local regressions
 

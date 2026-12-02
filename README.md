@@ -1,6 +1,6 @@
 # MolGR
 
-MolGR reconstructs molecular graphs from XYZ coordinates, total charge, and spin multiplicity, and returns a 3D RDKit molecule.
+MolGR (Molecular Graph Reconstructor) is a chemical perception tool that reconstructs molecular graphs from 3D atomic coordinates under specified total charge and spin multiplicity constraints.
 
 [![CI](https://github.com/gentle1999/MolGR/actions/workflows/ci.yaml/badge.svg)](https://github.com/gentle1999/MolGR/actions/workflows/ci.yaml)
 [![PyPI](https://img.shields.io/pypi/v/molgr.svg)](https://pypi.org/project/molgr/)
@@ -19,11 +19,13 @@ MolGR reconstructs molecular graphs from XYZ coordinates, total charge, and spin
 
 ## Overview
 
-An XYZ file records atomic positions but leaves bond orders, formal charges, and unpaired electrons unspecified. MolGR (Molecular Graph Reconstructor) starts with Open Babel bond perception and searches for assignments consistent with the supplied charge and multiplicity. For metal complexes, each candidate metal state determines the charge and unpaired electrons available to the ligands. The output retains the input coordinates and, by default, includes inferred coordination bonds and stereochemistry.
+MolGR infers initial connectivity from interatomic distances and covalent radii, then assigns initial bond orders using local geometry and functional group patterns. Starting from this graph, MolGR adjusts bond orders, formal charges, and unpaired electron assignments and explores resonance forms along conjugated systems to generate and screen candidate molecular graphs. For metal complexes, it scores each candidate metal electronic state together with its corresponding ligand structures.
+
+The returned RDKit `Mol` retains every input atom, including all explicit hydrogens, at its original 3D coordinates. It records the reconstructed bond orders, formal charges, and unpaired electron counts. By default, MolGR also infers coordination bonds and assigns stereochemistry.
 
 ![RDKit intermediate graphs after failure (left), input coordinates (middle), and MolGR reconstructions (right) for two metal complexes.](docs/assets/molgr-reconstruction.svg)
 
-The two examples are a dinuclear molybdenum complex and an Fe–Pd–Fe complex. [Inputs, reference structures, and figure reproduction](docs/assets/README.md)
+The top row shows a dinuclear molybdenum complex and the bottom row an Fe–Pd–Fe complex. Compare the XYZ coordinates in the middle with the MolGR result on the right to see the inferred metal–ligand bonds. The left column shows the intermediate graphs RDKit retained when bond-order assignment failed. [Inputs, reference structures, and figure reproduction](docs/assets/README.md)
 
 ## Installation
 
@@ -71,11 +73,11 @@ Ru formal charge: 2
 Se-C bonds: 2
 ```
 
-![JEGLOA reference graph and the seven benchmark outputs. RDKit shows its partial graph after failure. The cell2mol panel records that no molecule was returned.](docs/assets/jegloa-grid.svg)
+![The JEGLOA reference structure is on the left and the reconstruction results for each method are on the right.](docs/assets/jegloa-grid.svg)
 
-The reference graph is on the left. Every molecular panel shows all six hydrogens at their input coordinates. For xyz2mol_tm, the drawing uses the 3D graph before SMILES serialization, verified against the returned graph. On this structure, both MolGR backends matched the released reference graph. Of the five benchmark baselines, xyz2mol_tm (Hückel) split off a methyl group, Open Babel and xyzgraph returned inequivalent graphs, RDKit DetermineBonds raised an error during bond assignment, and cell2mol v2 returned no molecule. [Benchmark settings](benchmarks/dataset_xyz_benchmark/README.md)
+The JEGLOA reference structure is on the left and the reconstruction results for each method are on the right.
 
-Coordinates are from tmQMg (Kneiding et al.). The reference is the JEGLOA Lewis graph in tmQMg-Corrected v2026-11-23. [JEGLOA reference and structural evidence](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md) · [Data credits and licenses](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md)
+Coordinates are from tmQMg (Kneiding et al.). The reference is the JEGLOA Lewis graph in tmQMg-Corrected v2026-11-23. [JEGLOA reference and structural evidence](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md) · [Data credits and licenses](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md) · [Benchmark settings](benchmarks/dataset_xyz_benchmark/README.md)
 
 ## Benchmarks
 

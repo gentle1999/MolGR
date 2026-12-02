@@ -198,9 +198,6 @@ def freeze_fixtures(*, dataset: Path, data_dir: Path = DATA):
     for group in spec:
         with (root / group / "manifest.csv").open(encoding="utf-8", newline="") as stream:
             ids.update(row["case_id"] for row in csv.DictReader(stream))
-    mixed_path = data_dir / "reviewed/reconstruction/manifest.json"
-    mixed = json.loads(mixed_path.read_text(encoding="utf-8"))
-    ids.update(r["case_id"] for r in mixed["fixtures"] if r.get("source") == "tmQMg-Corrected")
     local_manifests = {
         path: json.loads(path.read_text(encoding="utf-8")) for path in root.rglob("manifest.json")
     }
@@ -331,32 +328,6 @@ def freeze_fixtures(*, dataset: Path, data_dir: Path = DATA):
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(sdfs[record["case_id"]])
     _write_json(review_path, review)
-    # Mixed reviewed fixtures retain non-tmQMg examples unchanged.
-    mixed["fixtures"] = [r for r in mixed["fixtures"] if r["case_id"] not in excluded]
-    for record in mixed["fixtures"]:
-        if record["case_id"] not in records:
-            continue
-        case = records[record["case_id"]]
-        record.update(
-            kind="published_reference",
-            source="tmQMg-Corrected",
-            source_dataset=source,
-            xyz_sha256=case["xyz_sha256"],
-            total_charge=case["charge"],
-            spin_multiplicity=case["multiplicity"],
-            total_radical_electrons=case["multiplicity"] - 1,
-            graph_sha256=case["graph_sha256"],
-        )
-        record.pop("review_status", None)
-        record.pop("smiles_stereo_roundtrip", None)
-        previous = mixed_path.parent / record["structure_file"]
-        record["structure_file"] = f"reference_graph/{case['id']}.sdf"
-        target = mixed_path.parent / record["structure_file"]
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(sdfs[case["id"]])
-        if previous != target and previous.suffix == ".sdf":
-            previous.unlink(missing_ok=True)
-    _write_json(mixed_path, mixed)
     _write_json(selection_path, sorted(case_id for case_id in regression_ids if case_id in records))
     # The stress runner only needs inputs; its reference links must not point to retired graphs.
     stress_path = data_dir / "xyz_stress_manifest.csv"

@@ -12,8 +12,13 @@ try:
     # 单电子体系不可能具有单重态多重度。
     xyz_to_rdmol("1\nhydrogen\nH 0 0 0\n", spin_multiplicity=1)
 except ReconstructionError as exc:
-    print(exc.diagnostics.code.value)  # INVALID_ELECTRONIC_TARGET
-    print(exc.diagnostics.stage)       # input.electronic_state
+    print(exc.diagnostics.code.value)
+    print(exc.diagnostics.stage)
+```
+
+```text
+INVALID_ELECTRONIC_TARGET
+input.electronic_state
 ```
 
 上例的中性氢原子只有一个电子。如果输入确实是中性氢原子，使用 `spin_multiplicity=2` 重新调用。处理批量失败项时，先检查该项的 `status`，重试时使用对应请求。

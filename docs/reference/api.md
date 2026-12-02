@@ -67,12 +67,14 @@ A nitrile donates along its outward bond axis, a phosphine through the open face
 Import both names from `molgr`. The request constructor supplies charge and multiplicity defaults. When passing a plain sequence, supply all three values.
 
 ```text
-ReconstructionBatchRequest(xyz_block, total_charge=0, spin_multiplicity=1)
+ReconstructionBatchRequest(xyz_block, total_charge=0, spin_multiplicity=1, request_id=None)
 iter_xyz_to_rdmol_batch(requests, *, backend="cpp", max_workers=None,
                        queue_size=16, ordered=False, make_dative_bonds=True,
                        make_stereochemistry=True, kekulize=True, config=None,
                        raise_on_error=False) -> Iterator[ReconstructionBatchResult]
 ```
+
+The optional `request_id` string identifies a sample or file path. Read it from `item.request.request_id` for successes and failures. With `raise_on_error=True`, the item exception retains the original request in `exc.request`.
 
 These requests use the same chloride geometry. The first multiplicity is incompatible with its electron count. Iteration continues and the second request succeeds.
 
@@ -248,6 +250,8 @@ INVALID_ELECTRONIC_TARGET input.electronic_state
 `ReconstructionError` subclasses `ValueError` and exposes `.diagnostics`.
 `ReconstructionDiagnostics` contains `code`, `stage`, `backend`, `message`,
 `counts`, `details`, `cause_type`, and `cause_message`. Use `.as_dict()` or
+
+For metal scoring diagnostics, consult the [rule index](../architecture/search-rules.md#rule-index). For example, [`metal_pyramidal_pn_geometry_conflict_count`](../architecture/search-rules.md#rule-cyclic-rpn2) records a geometry conflict in cyclic RPN₂.
 `.as_json()` to serialize it. Definitions are in [diagnostics.py](../../src/molgr/diagnostics.py).
 
 | Failure code | Meaning |

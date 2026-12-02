@@ -6,6 +6,8 @@
 
 图中 MolGR C++ 与 Python 的源码版本为 [`b6b93d6`](https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4)。
 
+正式版的逐例冻结结果和 SHA-256 校验文件随对应的 [GitHub Release](https://github.com/gentle1999/MolGR/releases) 发布。附件名包含实际评测的完整提交号。
+
 ## 如何读图
 
 **左侧看参考图匹配。** 每套数据的名称旁标有合格结构数，也是该组的分母。堆叠条展示匹配、失配、无法判定、无输出图和超时等结果。可按分子类型选择行：有机小分子看 GEOM-QM9，药物样分子看 GEOM-Drugs，硼自由基反应组分看 BorylXAT-DB，单重态金属配合物看 tmQMg-Corrected，有机自由基碎片看 BDE。

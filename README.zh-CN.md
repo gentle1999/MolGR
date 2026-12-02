@@ -1,6 +1,6 @@
 # MolGR
 
-MolGR 根据 XYZ 坐标、总电荷和自旋多重度重建分子图，返回保留三维坐标的 RDKit 分子。
+MolGR（Molecular Graph Reconstructor）是一种化学感知工具，在指定的总电荷和自旋多重度约束下，从原子的三维坐标重建分子图。
 
 [![CI](https://github.com/gentle1999/MolGR/actions/workflows/ci.yaml/badge.svg)](https://github.com/gentle1999/MolGR/actions/workflows/ci.yaml)
 [![PyPI](https://img.shields.io/pypi/v/molgr.svg)](https://pypi.org/project/molgr/)
@@ -19,11 +19,13 @@ MolGR 根据 XYZ 坐标、总电荷和自旋多重度重建分子图，返回保
 
 ## 概述
 
-XYZ 文件记录了原子的位置，却没有给出键级、形式电荷或未配对电子的分布。MolGR（Molecular Graph Reconstructor）从 Open Babel 感知的初始成键关系出发，搜索符合总电荷和多重度约束的分子图。对于金属配合物，每种候选金属态都决定了配体需要承担的电荷和未配对电子数。输出保留输入坐标，默认推断配位键并标注立体化学。
+MolGR 根据原子间距离和元素的共价半径感知初始成键关系，并结合局部几何和官能团特征指派初始键级。在此基础上，MolGR 调整键级、形式电荷和未配对电子的分布，沿共轭体系搜索共振式，生成并筛选候选分子图。对于金属配合物，MolGR 将候选金属电子态与相应的配体结构配对评分。
+
+返回的 RDKit `Mol` 保留输入中的全部原子（包括所有显式氢）及其原始三维坐标，并记录重建得到的键级、形式电荷和未配对电子数。默认情况下，MolGR 还会推断配位键并标注立体化学。
 
 ![两种金属配合物的 RDKit 重建失败中间图（左）、输入坐标（中）与 MolGR 重建结果（右）。](docs/assets/molgr-reconstruction.svg)
 
-图中两例分别为双核钼配合物和 Fe–Pd–Fe 配合物。[示例坐标、参考结构与绘图方法](docs/assets/README.zh-CN.md)
+上行为双核钼配合物，下行为 Fe–Pd–Fe 配合物。对照中列的 XYZ 坐标与右列的 MolGR 结果，可以看到重建出的金属–配体配位键。左列展示 RDKit 在分配键级时报错后留下的中间结构。 [示例坐标、参考结构与绘图方法](docs/assets/README.zh-CN.md)
 
 ## 安装
 
@@ -71,11 +73,11 @@ Ru formal charge: 2
 Se-C bonds: 2
 ```
 
-![JEGLOA 参考图与七种方法的输出。RDKit 展示报错时保留的中间图，cell2mol 未返回分子。](docs/assets/jegloa-grid.svg)
+![左侧为 JEGLOA 参考结构，右侧为各方法的重建结果。](docs/assets/jegloa-grid.svg)
 
-竖线左侧为参考图。所有分子图都保留了输入坐标中的六个氢原子。xyz2mol_tm 一栏使用转为 SMILES 前的三维结构，已核对其成键和电荷与最终输出一致。在这个结构上，MolGR 的两个后端均匹配发布的参考图。五种对照方法中，xyz2mol_tm（Hückel）把一个甲基拆成了独立片段，Open Babel 和 xyzgraph 返回的图与参考图不等价，RDKit DetermineBonds 在分配键级时报错，cell2mol v2 未返回分子。[评测设置](benchmarks/dataset_xyz_benchmark/README.zh-CN.md)
+左侧为 JEGLOA 参考结构，右侧为各方法的重建结果。
 
-坐标取自 Kneiding 等人的 tmQMg 数据集，参考结构采用 tmQMg-Corrected v2026-11-23 发布的 JEGLOA Lewis 图。[JEGLOA 参考结构与成键证据](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md) · [数据署名与许可](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md)
+坐标取自 Kneiding 等人的 tmQMg 数据集，参考结构采用 tmQMg-Corrected v2026-11-23 发布的 JEGLOA Lewis 图。[JEGLOA 参考结构与成键证据](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md) · [数据署名与许可](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md) · [评测设置](benchmarks/dataset_xyz_benchmark/README.zh-CN.md)
 
 ## 基准测试
 

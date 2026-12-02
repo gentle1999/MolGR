@@ -49,6 +49,8 @@ Omitting `config` uses the mutable global `molgr.config.CONFIG`; an explicit ins
 
 ## SMILES and explicit hydrogens
 
+Reconstruction returns an RDKit molecule with the input 3D coordinates and all explicit hydrogen atoms. SMILES strings and SDF files are derived exports. Each format and its writer settings determine which properties survive conversion.
+
 Successful outputs undergo SMILES graph round-trip validation in the installed RDKit version by default. Use `molgr.mol_from_smiles()` to retain explicit hydrogen nodes and localized bond orders. For RDKit aromatic output, pass `kekulize=False` to both reconstruction and reading. Ordinary SMILES does not preserve 3D coordinates or all of MolGR's electronic-state information; retain the original Mol or export an appropriate structure file when geometry matters.
 
 See the [SMILES round-trip contract](../smiles-roundtrip.md) for details, `SMILES_ROUNDTRIP_FAILED` diagnostics, and optional stereochemistry validation.

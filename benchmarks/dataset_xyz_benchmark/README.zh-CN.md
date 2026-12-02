@@ -157,6 +157,10 @@ python -m benchmarks.dataset_xyz_benchmark.run \
 
 **中断后**，用相同参数和输出目录重跑即可续接已写入的记录。输入哈希、代码、原生扩展、依赖版本、CPU 分配或限时变化时，改用新的结果目录。
 
+运行主机配有两颗 Intel Xeon Gold 6530，共 64 个物理核、128 个逻辑 CPU，最高频率为 4.00 GHz。64 个工作进程优先各占一个物理核。`<方法>-provenance.json` 记录主机名、CPU 拓扑、可用 CPU 和绑定列表、内存和容器限额、内核、Python、已安装包、线程设置、源码提交、输入及原生扩展的 SHA-256。在 Git 归档中运行时，将 `MOLGR_BENCHMARK_COMMIT` 设为归档的完整提交号。Docker 运行还可通过 `MOLGR_BENCHMARK_IMAGE_ID`、`MOLGR_BENCHMARK_NATIVE_BUILD` 和 `MOLGR_BENCHMARK_XYZ2MOL_REVISION` 记录镜像 ID、编译器与构建选项、xyz2mol_tm 提交号。
+
+worker 启动失败时会重试，发送样本编号失败时，样本重新排队。一个 CPU 槽位连续五次启动失败后停用，其余槽位继续工作。冻结汇总的 `input_timeout` 统计输入超时，重建耗时留空。`reconstruction_timeout` 统计重建超时，每例按配置的重建上限计入耗时分位数（本次为 10,000 ms）。参考图比较超时记为无法判定，保留已测得的重建耗时。
+
 <details class="rule" markdown="1">
 <summary>切换重建方法</summary>
 

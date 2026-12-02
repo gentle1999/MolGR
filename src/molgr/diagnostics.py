@@ -5,7 +5,11 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Mapping, MutableMapping
+from typing import TYPE_CHECKING, Any, Mapping, MutableMapping
+
+
+if TYPE_CHECKING:
+    from molgr.batch import ReconstructionBatchRequest
 
 
 class ReconstructionFailureCode(str, Enum):
@@ -124,9 +128,18 @@ class ReconstructionDiagnostics:
 class ReconstructionError(ValueError):
     """ValueError subclass carrying a machine-readable reconstruction failure."""
 
-    def __init__(self, diagnostics: ReconstructionDiagnostics) -> None:
+    def __init__(
+        self,
+        diagnostics: ReconstructionDiagnostics,
+        *,
+        request: ReconstructionBatchRequest | None = None,
+    ) -> None:
         self.diagnostics = diagnostics
-        super().__init__(self._format_message(diagnostics))
+        self.request = request
+        message = self._format_message(diagnostics)
+        if request is not None and request.request_id is not None:
+            message = f"{request.request_id}: {message}"
+        super().__init__(message)
 
     @staticmethod
     def _format_message(diagnostics: ReconstructionDiagnostics) -> str:

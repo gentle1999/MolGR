@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+import zlib
+from collections import Counter
 from pathlib import Path
 
 from benchmarks.dataset_xyz_benchmark.prepare import file_hash
@@ -44,7 +46,18 @@ def summarize(cases, results, *, allow_partial=False):
             if groups
             else None
         )
+        timeout_counts = {}
+        if "timeout_seconds" in provenance:
+            phases = Counter({"input": 0, "method": 0})
+            for (detail,) in db.execute("""
+                SELECT r.detail FROM results r JOIN inputs.cases c ON c.id=r.case_id
+                WHERE c.reference_status='valid' AND r.status='timeout'
+            """):
+                record = json.loads(zlib.decompress(detail))
+                phases[record.get("interrupted_phase") or "unspecified"] += 1
+            timeout_counts = {"timeout_counts_by_phase": dict(phases)}
         return {
+            **timeout_counts,
             "schema": 2,
             "provenance": provenance,
             "dataset": source["dataset"],

@@ -39,11 +39,14 @@ class ReconstructionBatchRequest:
         Net charge of the entire frame in units of the elementary charge.
     spin_multiplicity : int, default 1
         Total spin multiplicity (2S + 1), as in ``xyz_to_rdmol``.
+    request_id : str, optional
+        Caller-supplied sample ID or input path, retained with results and errors.
     """
 
     xyz_block: str
     total_charge: int = 0
     spin_multiplicity: int = 1
+    request_id: str | None = None
 
 
 class ReconstructionBatchResult(NamedTuple):
@@ -159,7 +162,7 @@ def _batch_result_from_native(
             message="The C++ reconstruction backend returned no molecule.",
         )
         if raise_on_error:
-            raise ReconstructionError(diagnostics)
+            raise ReconstructionError(diagnostics, request=request)
         if _should_return_suspicious_on_reconstruction_failure(config):
             molecule = _suspicious_rdmol_from_input_xyz(request.xyz_block, diagnostics)
             return ReconstructionBatchResult(request, molecule, diagnostics)
@@ -178,7 +181,7 @@ def _batch_result_from_native(
         )
     except ReconstructionError as exc:
         if raise_on_error:
-            raise
+            raise ReconstructionError(exc.diagnostics, request=request) from exc
         diagnostics = exc.diagnostics
         if _should_return_suspicious_on_reconstruction_failure(config):
             molecule = _suspicious_rdmol_from_input_xyz(request.xyz_block, diagnostics)
@@ -194,7 +197,7 @@ def _batch_result_from_native(
             cause_message=str(exc),
         )
         if raise_on_error:
-            raise ReconstructionError(diagnostics) from exc
+            raise ReconstructionError(diagnostics, request=request) from exc
         if _should_return_suspicious_on_reconstruction_failure(config):
             molecule = _suspicious_rdmol_from_input_xyz(request.xyz_block, diagnostics)
             return ReconstructionBatchResult(request, molecule, diagnostics)
@@ -202,7 +205,7 @@ def _batch_result_from_native(
     if molecule.HasProp("_MolGRReconstructionDiagnostics"):
         diagnostics = _diagnostics_from_suspicious_mol(molecule, backend="cpp")
         if raise_on_error:
-            raise ReconstructionError(diagnostics)
+            raise ReconstructionError(diagnostics, request=request)
     return ReconstructionBatchResult(request, molecule, diagnostics)
 
 
@@ -269,7 +272,7 @@ def _iter_python_batch(
             )
         except ReconstructionError as exc:
             if raise_on_error:
-                raise
+                raise ReconstructionError(exc.diagnostics, request=request) from exc
             diagnostics = exc.diagnostics
             if _should_return_suspicious_on_reconstruction_failure(config):
                 molecule = _suspicious_rdmol_from_input_xyz(request.xyz_block, diagnostics)
@@ -280,7 +283,7 @@ def _iter_python_batch(
         if molecule.HasProp("_MolGRReconstructionDiagnostics"):
             diagnostics = _diagnostics_from_suspicious_mol(molecule, backend="python")
             if raise_on_error:
-                raise ReconstructionError(diagnostics)
+                raise ReconstructionError(diagnostics, request=request)
         yield ReconstructionBatchResult(request, molecule, diagnostics)
 
 

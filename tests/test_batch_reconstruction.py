@@ -222,3 +222,16 @@ def test_cpp_batches_share_workers_without_blocking_each_other() -> None:
     assert all(result["molecule_data"] is not None for result in first_results)
     assert all(result["molecule_data"] is not None for result in second_results)
     assert [result["index"] for result in second_results] == list(range(len(requests)))
+
+
+@pytest.mark.parametrize("backend", ["cpp", "python"])
+def test_duplicate_inputs_keep_their_ids_on_batch_failure(backend):
+    requests = [
+        ReconstructionBatchRequest(_WATER_XYZ, spin_multiplicity=2, request_id=name)
+        for name in ("first.xyz", "second.xyz")
+    ]
+    items = list(iter_xyz_to_rdmol_batch(requests, backend=backend, ordered=False))
+    assert {item.request.request_id for item in items if item.status} == {"first.xyz", "second.xyz"}
+    with pytest.raises(ReconstructionError, match="second.xyz") as raised:
+        list(iter_xyz_to_rdmol_batch(requests[1:], backend=backend, raise_on_error=True))
+    assert raised.value.request is requests[1]

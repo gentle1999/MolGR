@@ -6,6 +6,8 @@ Seven methods each processed the same **560,384 eligible structures**. Select th
 
 The MolGR C++ and Python results correspond to source commit [`b6b93d6`](https://github.com/gentle1999/MolGR/commit/b6b93d6087d57333d6f0843da453b7f9143cede4).
 
+For per-case results, download the frozen archive and SHA-256 checksum attached to the corresponding [GitHub Release](https://github.com/gentle1999/MolGR/releases). The archive name identifies the measured commit.
+
 ## Read the figure
 
 **Reference matches are on the left.** The eligible count beside each dataset name is its denominator. Stacked bars show matches, mismatches, inconclusive comparisons, missing graphs, and timeouts. GEOM-QM9 covers small organic molecules, GEOM-Drugs covers drug-like molecules, BorylXAT-DB covers boryl radical reaction components, tmQMg-Corrected covers singlet metal complexes, and BDE covers organic radical fragments.

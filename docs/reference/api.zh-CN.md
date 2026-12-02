@@ -65,12 +65,14 @@ print(sum(b.GetBondType() == Chem.BondType.DATIVE for b in mol.GetBonds()))
 从 `molgr` 导入以下两个入口。请求对象可以省略电荷和多重度；用普通序列表示请求时必须给出全部三个值。
 
 ```text
-ReconstructionBatchRequest(xyz_block, total_charge=0, spin_multiplicity=1)
+ReconstructionBatchRequest(xyz_block, total_charge=0, spin_multiplicity=1, request_id=None)
 iter_xyz_to_rdmol_batch(requests, *, backend="cpp", max_workers=None,
                        queue_size=16, ordered=False, make_dative_bonds=True,
                        make_stereochemistry=True, kekulize=True, config=None,
                        raise_on_error=False) -> Iterator[ReconstructionBatchResult]
 ```
+
+请求对象的可选字段 `request_id` 接受样本编号或文件路径字符串。通过 `item.request.request_id` 可定位成功或失败的输入。启用 `raise_on_error=True` 后，单项异常的 `exc.request` 保留完整请求。
 
 下面连续提交两个氯离子请求。第一个多重度与电子数不符，第二个仍可返回分子。
 
@@ -250,6 +252,8 @@ INVALID_ELECTRONIC_TARGET input.electronic_state
 | RDKit 后处理或 SMILES 读回检查 | `RDKIT_POSTPROCESS_FAILED`、`SMILES_ROUNDTRIP_FAILED` |
 
 诊断还提供 `backend`、`counts`、`details`、`cause_type` 和 `cause_message`。用 `.as_dict()` 或 `.as_json()` 可保存完整记录。
+
+若诊断涉及金属评分，按[规则索引](../architecture/search-rules.zh-CN.md#规则索引)查找相应的几何和电子判据。例如，[`metal_pyramidal_pn_geometry_conflict_count`](../architecture/search-rules.zh-CN.md#rule-cyclic-rpn2) 对应环状 RPN₂ 的几何冲突。
 
 未识别的失败策略会在需要处理失败时引发 `ValueError`。选择 `"return_suspicious"` 时，可回退的失败会返回 Open Babel 初始感知图，带有 `_MolGRReconstructionStatus="suspicious_fallback"` 标记，供人工复核。单分子输入校验失败仍抛出异常。默认的 `interface.require_smiles_roundtrip=True` 会在返回前检查最终图的序列化。[SMILES 往返校验](../smiles-roundtrip.zh-CN.md)
 

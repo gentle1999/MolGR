@@ -88,13 +88,13 @@ Standalone xyz2mol and xyzgraph’s xTB path have no separate benchmark rows. [U
 
 **What counts as a match?** Graph comparison allows resonance and ignores stereo labels and metal coordination edges by default. Native RDKit reference graphs are stored with SHA-256 hashes. Display SMILES serve only as labels. The generic importer checks elemental composition, source charge, electron parity, and formal radical counts for consistency. Rebuild older schema-1 databases before use.
 
-**What is timed?** Reconstruction includes adapter conversions and postprocessing. A reconstruction timeout contributes 10 seconds. Reference comparison is timed separately, with the following resonance search settings.
+**What is timed?** Reconstruction includes adapter conversions and postprocessing. A reconstruction timeout contributes 10 seconds. Reference comparison is timed separately, with the following resonance search settings. Regions, mappings and retries share the combined limit of `2 × max_resonance` generated states.
 
-| Dataset or use | Resonance budget (`max_resonance`) | Comparison deadline |
-| --- | ---: | ---: |
-| Both GEOM sets, BorylXAT-DB, BDE | 5,000 | 5 s |
-| tmQMg-Corrected, five-dataset comparison | 100,000 | 5 s |
-| tmQMg-Corrected, standalone release defaults | 100,000 | 60 s |
+| Dataset or use | `max_resonance` | Combined state limit | Comparison deadline |
+| --- | ---: | ---: | ---: |
+| Both GEOM sets, BorylXAT-DB, BDE | 5,000 | 10,000 | 5 s |
+| tmQMg-Corrected, five-dataset comparison | 100,000 | 200,000 | 5 s |
+| tmQMg-Corrected, standalone release defaults | 100,000 | 200,000 | 60 s |
 
 ## Aggregation
 

@@ -157,6 +157,10 @@ python -m benchmarks.dataset_xyz_benchmark.run \
 
 **To resume**, repeat the command with the same arguments and output directory. Use a fresh directory if the input hash, code, native extension, dependency versions, CPU allocation, or timeouts change.
 
+The measurement host has two Intel Xeon Gold 6530 processors, 64 physical cores and 128 logical CPUs, with a maximum clock of 4.00 GHz. The 64 workers each bind to a separate physical core when available. Each method’s provenance JSON records the hostname, CPU topology, available and selected CPUs, RAM and container limits, kernel, Python, installed packages, thread settings, source commit, and input and extension hashes. For a Git archive, set `MOLGR_BENCHMARK_COMMIT` to the archived SHA. For Docker runs, supply the image ID, native compiler and build options, and upstream xyz2mol_tm revision via `MOLGR_BENCHMARK_IMAGE_ID`, `MOLGR_BENCHMARK_NATIVE_BUILD`, and `MOLGR_BENCHMARK_XYZ2MOL_REVISION`.
+
+If a worker cannot start or receive its case ID, the runner retries that slot and queues any undelivered case for another worker. Five consecutive startup failures disable the slot. Other slots continue. In the frozen summary, `input_timeout` counts input timeouts with no reconstruction time. Each `reconstruction_timeout` contributes the configured reconstruction limit (10,000 ms in this run) to the time percentiles. A comparison timeout retains the measured reconstruction time and counts as an inconclusive comparison.
+
 <details class="rule" markdown="1">
 <summary>Switch reconstruction methods</summary>
 

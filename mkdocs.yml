@@ -55,6 +55,8 @@ plugins:
 extra:
   version:
     provider: mike
+extra_javascript:
+  - docs/javascripts/rule-links.js
 extra_css:
   - docs/stylesheets/search-rules.css
 markdown_extensions:
