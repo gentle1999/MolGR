@@ -116,7 +116,7 @@ For a metal-free molecule, the input charge and multiplicity minus one are alrea
 - [Cyclic cumulene angles and metal coordination](#rule-cyclic-cumulene-angles-and-metal-coordination)
 - [Compact planar six-membered nitrogen rings](#rule-compact-planar-six-membered-nitrogen-rings)
 - [What enters structural discordance?](#rule-what-enters-structural-discordance)
-- [Reference groups for spin and two-electron centers](#rule-reference-groups-for-spin-and-two-electron-centers)
+- [First-round charge-localization reference groups](#rule-reference-groups-for-spin-and-two-electron-centers)
 - [Charge-localization tolerance](#rule-charge-localization-tolerance)
 - [Topology, geometry, UFF, and ties](#rule-topology-geometry-uff-and-ties)
 
@@ -1202,11 +1202,11 @@ Each metal assignment reuses the organic-core force-field score for its ligand. 
 </details>
 
 <details class="rule" markdown="1">
-<summary id="rule-reference-groups-for-spin-and-two-electron-centers">Reference groups for spin and two-electron centers</summary>
+<summary id="rule-reference-groups-for-spin-and-two-electron-centers">First-round charge-localization reference groups</summary>
 
-Within the minimum-conflict set, find the lowest charge-localization penalty among graphs with the same ligand unpaired-electron target and number of singlet two-electron centers. These are resolved neutral C/N/Si/P centers with a valence deficit of two, one lone pair, and no unpaired electrons. Enumeration index breaks reference ties.
+Each first-round ligand representative enters two groups. Both require the same ligand unpaired-electron target. The occupation group also requires the same number of singlet two-electron centers. The aromaticity group subtracts metal-visible singlet carbenes from that count and also matches aromatic atom and ring counts.
 
-Also find the cheapest reference with the same ligand radical target, aromatic atom and ring counts, and number of other singlet centers. This last count excludes metal-visible carbon carbenes. Use the cheaper reference so that coordinated carbenes and aromatic anions can both remain competitive.
+Among first-round representatives matching either group, prefer lower structural discordance, then lower charge-localization penalty, then earlier combination index. Freeze the source's penalty and metal formal charges. A later ligand graph uses these first-round groups even after the source leaves the pool. If both of its groups are new, it inherits the reference used by the first representative of its own metal combination.
 
 </details>
 
@@ -1220,9 +1220,13 @@ Subtract the reference penalty from the candidate’s penalty. With the default 
 <details class="rule" markdown="1">
 <summary id="rule-topology-geometry-uff-and-ties">Topology, geometry, UFF, and ties</summary>
 
-Among candidates with minimum structural discordance, retain those with the lowest terminal coordination geometry penalty for recognized motifs. Compare the charge-margin flag, conjugated atom and bond deficits, aromatic atom and ring deficits, aromatic stability, radical localization, and hyperconjugation. A deficit measures the shortfall from the reference. Prefer fewer Zn centers above +2 before comparing organic-core UFF scores. Enumeration order resolves any remaining tie.
+Within one metal assignment, the terminal nitrosyl (NO) geometry penalty is the first term used to choose a ligand representative. Across metal assignments, compare structural discordance first and the NO penalty second. A valid candidate with a higher penalty can appear at a later rank.
 
-In the diagnostic `selection_key`, the terminal geometry term appears after hyperconjugation and before UFF. The final field is `combination_index`. [Scoring conditions and full key](../../src/molgr/fallback/utils/metals/scoring.py)
+A site contributes when a hydrogen-free NO ligand binds through N to a single metal, with 1.00 Å < *d*(N–O) < 1.25 Å and ∠M–N–O > 160°. For the sum *q* of the N and O formal charges, the contribution is *w* × ((*q* − 1)/2)², where the distance and angle determine *w*. On the same qualifying site, NO⁺, neutral NO and NO⁻ therefore contribute 0, *w*/4 and *w*, respectively.
+
+When structural discordance and the NO penalty tie, compare the charge-margin flag, conjugated atom and bond deficits, aromatic atom and ring deficits, aromatic stability, radical localization, and hyperconjugation. A deficit measures the shortfall from the reference. Prefer fewer Zn centers above +2 before comparing organic-core UFF scores. Enumeration order resolves any remaining tie.
+
+In the diagnostic `selection_key`, the nitrosyl geometry term is at index 1 and the charge-margin flag at index 2. The final field is `combination_index`. [Scoring conditions and full key](../../src/molgr/fallback/utils/metals/scoring.py)
 
 </details>
 

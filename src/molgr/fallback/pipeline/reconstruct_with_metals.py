@@ -14,7 +14,8 @@ The production path is:
 from __future__ import annotations
 
 from collections.abc import MutableMapping
-from typing import List, Optional
+from dataclasses import replace
+from typing import Callable, List, Optional
 
 from openbabel import pybel
 
@@ -27,6 +28,7 @@ from molgr.fallback.state import (
 )
 from molgr.fallback.utils.metals import preparation, scoring, search
 from molgr.fallback.utils.no_metals import preparation as no_metal_preparation
+from molgr.fallback.utils.no_metals import selection
 from molgr.process_guard import ensure_current_process
 
 from . import reconstruct_without_metals
@@ -55,6 +57,9 @@ def xyz2omol_state(
     *,
     config: MolGRConfig | None = None,
     _diagnostics: ReconstructionDiagnosticCollector | None = None,
+    _alternatives: list[MetalCandidateState] | None = None,
+    _representatives: list[MetalCandidateState] | None = None,
+    _ranking: scoring.MetalRankingContext | None = None,
 ) -> Optional[MetalCandidateState]:
     """Return the best scored metal candidate state for the input XYZ block."""
 
@@ -146,7 +151,9 @@ def xyz2omol_state(
                     prototype.no_metal_radical_target,
                     config=config,
                     candidate_pool=(
-                        organic_candidates if base_state.available_valence_radical_states else None
+                        organic_candidates
+                        if base_state.available_valence_radical_states or _alternatives is not None
+                        else None
                     ),
                     metal_sites=base_state.metal_sites,
                 )
@@ -163,7 +170,13 @@ def xyz2omol_state(
 
             # Keep ligand alternatives until metal geometry and electronic state can
             # participate in selection; the isolated-ligand winner is insufficient.
-            for organic_state in organic_candidates or [no_metal_state]:
+            has_metal_assignments = bool(base_state.available_valence_radical_states)
+            ligand_pool = (
+                organic_candidates
+                if has_metal_assignments
+                else [no_metal_state, *organic_candidates]
+            )
+            for organic_state in ligand_pool or [no_metal_state]:
                 for candidate in candidates:
                     try:
                         scored_candidate = scoring._prepare_candidate_with_no_metal_state(
@@ -181,7 +194,21 @@ def xyz2omol_state(
                         continue
                     if diagnostics is not None:
                         diagnostics.count("metal_candidates_scored")
-                    current_layer_scored_candidates.append(scored_candidate)
+                    # The selected organic state is a copy of a member of organic_candidates.
+                    if _alternatives is not None and (
+                        has_metal_assignments
+                        or organic_state is not no_metal_state
+                        or not organic_candidates
+                    ):
+                        _alternatives.append(
+                            replace(
+                                scored_candidate,
+                                metadata=scored_candidate.metadata.copy(),
+                                key_cache=scored_candidate.key_cache.copy(),
+                            )
+                        )
+                    if has_metal_assignments or organic_state is no_metal_state:
+                        current_layer_scored_candidates.append(scored_candidate)
         if not current_layer_scored_candidates:
             continue
         scored_candidates = scoring.select_ligand_alternatives(
@@ -215,7 +242,14 @@ def xyz2omol_state(
     for scored_candidate in scored_candidates:
         scored_candidate.metadata["search_layer_index"] = winning_layer_index
 
-    best_candidate = scoring.select_best_candidate(scored_candidates, config=config)
+    if _representatives is not None:
+        _representatives.extend(
+            replace(state, metadata=state.metadata.copy(), key_cache=state.key_cache.copy())
+            for state in scored_candidates
+        )
+    best_candidate = scoring.select_best_candidate(
+        scored_candidates, config=config, ranking=_ranking
+    )
     if best_candidate is None:
         if diagnostics is not None:
             diagnostics.fail(
@@ -253,6 +287,130 @@ def xyz2omol_state(
     winner_machine = MetalCandidateStateMachine.from_candidate_state(best_candidate)
     winner_machine.annotate("select_best_candidate")
     return winner_machine.freeze()
+
+
+def xyz2omol_candidates(
+    xyz_block: str,
+    total_charge: int,
+    total_radical_electrons: int,
+    *,
+    config: MolGRConfig,
+    score_details: list[dict] | None = None,
+    visit: Callable[[pybel.Molecule], bool] | None = None,
+) -> list[pybel.Molecule]:
+    """Return the raw ranks, or visit each rank until the visitor returns False."""
+    states: list[MetalCandidateState] = []
+    initial_representatives: list[MetalCandidateState] = []
+    ranking = scoring.MetalRankingContext()
+    winner = xyz2omol_state(
+        xyz_block,
+        total_charge,
+        total_radical_electrons,
+        config=config,
+        _alternatives=states,
+        _representatives=initial_representatives,
+        _ranking=ranking,
+    )
+    if winner is None or winner.combined_omol is None:
+        return []
+
+    def organic_key(candidate: MetalCandidateState) -> tuple:
+        ligand = candidate.no_metal_state
+        assert ligand is not None
+        return (
+            selection._no_metal_candidate_selection_key(ligand, config=config),
+            selection._no_metal_candidate_graph_tie_break_key(ligand),
+        )
+
+    def record_scores(chosen: MetalCandidateState, representative: MetalCandidateState | None):
+        ligand = chosen.no_metal_state
+        assert score_details is not None and ligand is not None
+        key, graph_key = organic_key(chosen)
+        row = {
+            "ligand_charge_target": ligand.total_charge,
+            "ligand_unpaired_electron_target": ligand.total_radical_electrons,
+            "ligand_phase_history": tuple(ligand.phase_history),
+            "organic_selection_key": key,
+            "graph_tie_break_key": graph_key,
+            "ligand_metrics": {
+                k: v for k, v in ligand.metadata.items() if isinstance(v, (int, float))
+            },
+        }
+        if representative is not None:
+            row["metal_phase_history"] = tuple(chosen.phase_history)
+            row["metal_states"] = [
+                (state.idx - 1, state.symbol, state.valence, state.radical_num)
+                for state in chosen.metal_states
+            ]
+            row["selection_key"] = chosen.metadata["selection_key"]
+            row["metal_metrics"] = {
+                k: v for k, v in chosen.metadata.items() if isinstance(v, (int, float))
+            }
+            row["ligand_comparison"] = {
+                key: representative.metadata.get(key, 0)
+                for key in (
+                    "nitrosyl_geometry_penalty",
+                    "metal_discordance_sulfur_bond_geometry_count",
+                    "metal_discordance_unsaturated_organic_cation_count",
+                    "metal_discordance_structural_count",
+                )
+            }
+        score_details.append(row)
+
+    result: list[pybel.Molecule] = []
+
+    def emit(graph):
+        if visit is not None:
+            return visit(graph)
+        result.append(graph)
+        return True
+
+    if winner.metal_states:
+        # Ligand selection is local to one metal assignment. The metal selector
+        # annotates its inputs relative to their rivals, so each vote needs fresh metadata.
+        groups: dict[int, list[MetalCandidateState]] = {}
+        for state in states:
+            groups.setdefault(int(state.metadata["combination_index"]), []).append(state)
+        positions = {id(state): i for i, state in enumerate(states)}
+        representatives = {
+            int(state.metadata["combination_index"]): state for state in initial_representatives
+        }
+        chosen = winner
+        while groups:
+            index = int(chosen.metadata["combination_index"])
+            if score_details is not None:
+                record_scores(chosen, representatives[index])
+            if not emit(chosen.materialize_combined_omol(preparation.combine_metal_with_omol)):
+                break
+            group = groups[index]
+            pos = next(
+                i for i, state in enumerate(group) if state.no_metal_state is chosen.no_metal_state
+            )
+            group.pop(pos)
+            if group:
+                representatives[index] = scoring.select_ligand_alternatives(group, config=config)[0]
+            else:
+                del groups[index], representatives[index]
+            if not groups:
+                break
+            remaining_order = sorted(groups, key=lambda key: positions[id(groups[key][0])])
+            voters = [
+                replace(state, metadata=state.metadata.copy(), key_cache=state.key_cache.copy())
+                for state in (representatives[key] for key in remaining_order)
+            ]
+            next_state = scoring.select_best_candidate(voters, config=config, ranking=ranking)
+            if next_state is None:
+                raise RuntimeError("Could not rank the remaining scored metal assignments")
+            chosen = next_state
+        return result
+
+    states.sort(key=organic_key)
+    for state in states:
+        if score_details is not None:
+            record_scores(state, None)
+        if not emit(state.materialize_combined_omol(preparation.combine_metal_with_omol)):
+            break
+    return result
 
 
 def xyz2omol(
@@ -324,4 +482,5 @@ def xyz2omol(
 __all__ = [
     "xyz2omol",
     "xyz2omol_state",
+    "xyz2omol_candidates",
 ]

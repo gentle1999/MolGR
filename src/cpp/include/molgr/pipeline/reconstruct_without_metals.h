@@ -51,6 +51,7 @@ namespace molgr
             /// @param preheat_score_bundle Whether to calculate reusable ligand scoring terms before
             ///     returning.
             /// @param metal_sites Metal sites used to evaluate ligand coordination.
+            /// @param ranked_candidates Optional list of all generated ligand states in selection order.
             /// @return Selected ligand state, or an empty optional if no acceptable state was found.
             std::optional<molgr::state::ReconstructionState> XyzToOmolNoMetalState(
                 const std::string &xyz_block,
@@ -59,7 +60,8 @@ namespace molgr
                 const molgr::config::MolGRConfig &config = molgr::config::GetDefaultConfig(),
                 perf::RunTimingReducer *timing_reducer = nullptr,
                 bool preheat_score_bundle = true,
-                const std::vector<molgr::MetalSite> &metal_sites = {});
+                const std::vector<molgr::MetalSite> &metal_sites = {},
+                std::vector<molgr::state::ReconstructionState> *ranked_candidates = nullptr);
 
             /// Return the best no-metal state from a shared parsed seed molecule.
             /// @param seed_omol Starting Open Babel connectivity and coordinates.

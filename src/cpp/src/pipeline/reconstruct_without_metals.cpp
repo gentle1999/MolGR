@@ -308,7 +308,8 @@ namespace molgr
                 const molgr::config::MolGRConfig &config,
                 perf::RunTimingReducer *timing_reducer,
                 bool preheat_score_bundle,
-                const std::vector<molgr::MetalSite> &metal_sites)
+                const std::vector<molgr::MetalSite> &metal_sites,
+                std::vector<molgr::state::ReconstructionState> *ranked_candidates)
             {
                 const auto no_metal_started = std::chrono::steady_clock::now();
                 auto state = molgr::no_metals::preparation::SeedState(
@@ -317,12 +318,30 @@ namespace molgr
                     total_radical_electrons);
                 if (state.omol && !metal_sites.empty())
                     molgr::coordination::DetachCarbonylHydrideContacts(state.MutableMol(), metal_sites);
-                return RunNoMetalPipelineFromSeedState(
+                auto winner = RunNoMetalPipelineFromSeedState(
                     std::move(state),
                     config,
                     timing_reducer,
                     preheat_score_bundle,
-                    no_metal_started, nullptr, metal_sites);
+                    no_metal_started, ranked_candidates, metal_sites);
+                if (ranked_candidates != nullptr)
+                {
+                    using namespace molgr::no_metals::selection;
+                    // Cache the production keys before sorting the retained ligand states.
+                    auto &states = *ranked_candidates;
+                    using Key = decltype(NoMetalCandidateSelectionKey(*winner, config));
+                    std::vector<std::tuple<Key, NoMetalGraphTieBreakKey, std::size_t>> order;
+                    for (std::size_t i = 0; i < states.size(); ++i)
+                        order.emplace_back(NoMetalCandidateSelectionKey(states[i], config),
+                                           NoMetalCandidateGraphTieBreakKey(states[i]), i);
+                    std::sort(order.begin(), order.end());
+                    std::vector<molgr::state::ReconstructionState> sorted;
+                    sorted.reserve(order.size());
+                    for (const auto &entry : order)
+                        sorted.push_back(std::move(states[std::get<2>(entry)]));
+                    states = std::move(sorted);
+                }
+                return winner;
             }
 
             std::optional<molgr::state::ReconstructionState> SeedOmolToOmolNoMetalState(

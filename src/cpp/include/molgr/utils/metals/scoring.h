@@ -3,6 +3,7 @@
 #include "molgr/config.h"
 #include "molgr/state.h"
 
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -54,21 +55,41 @@ namespace molgr
                 std::vector<molgr::state::MetalCandidateState> candidates,
                 const molgr::config::MolGRConfig &config);
 
+            struct ChargeReference
+            {
+                int combination_index;
+                double penalty;
+                std::map<int, int> valences;
+            };
+
+            struct ChargeReferenceGroups
+            {
+                // Sorted first-round snapshots; smaller indices are preferred.
+                std::vector<ChargeReference> references;
+                std::map<std::pair<int, int>, std::size_t> by_occupation;
+                std::map<std::tuple<int, int, int, int>, std::size_t> by_aromaticity;
+                std::map<int, std::size_t> by_combination;
+            };
+
             /// Rank metal–ligand assignments and return an empty optional when none can be selected.
             /// @param candidates Candidate assignments under comparison.
             /// @param config Settings for the current reconstruction or scoring operation.
+            /// @param reference First-round snapshot shared across calls for one XYZ frame.
             /// @return Best scored metal-ligand candidate, or an empty optional when none is available.
             std::optional<molgr::state::MetalCandidateState> SelectBestCandidate(
                 const std::vector<molgr::state::MetalCandidateState> &candidates,
-                const molgr::config::MolGRConfig &config);
+                const molgr::config::MolGRConfig &config,
+                ChargeReferenceGroups *reference = nullptr);
 
             /// Update pool-dependent metal and ligand scores before selecting the best admissible assignment.
             /// @param candidates Candidate assignments under comparison.
             /// @param config Settings for the current reconstruction or scoring operation.
+            /// @param reference First-round snapshot shared across calls for one XYZ frame.
             /// @return Best scored metal-ligand candidate, or an empty optional when none is available.
             std::optional<molgr::state::MetalCandidateState> SelectBestCandidateInPlace(
                 std::vector<molgr::state::MetalCandidateState> *candidates,
-                const molgr::config::MolGRConfig &config);
+                const molgr::config::MolGRConfig &config,
+                ChargeReferenceGroups *reference = nullptr);
 
             /// Attach the shared no-metal reconstruction and count discordance features.
             /// @param candidate Candidate electronic assignment being evaluated.

@@ -60,6 +60,41 @@ print(sum(b.GetBondType() == Chem.BondType.DATIVE for b in mol.GetBonds()))
 
 给体的键方向影响可接近的位置。腈氮沿键轴向外给电子，膦可从三角锥敞开的一面给电子，醚氧有两个可选方向。竞争同一方向的金属先按方向吻合程度、再按距离排序。显式指定 `extra_tolerance`（Å）会覆盖配置中的距离容差。[配位后处理实现](../../src/molgr/utils/post_process.py)
 
+## 有序候选图
+
+从 `molgr` 或 `molgr.interface` 导入 `xyz_to_rdmol_candidates`。坐标、电荷、多重度和后处理选项与单图接口相同。默认返回 `list[Chem.Mol]`。传入 `return_score_details=True` 时，每项都是可解包为 `(mol, details)` 的 `RankedCandidate` 命名元组。两个后端均用冻结的 `CandidateScoreDetails` dataclass 返回诊断。可以按属性读取，也可以用 `dataclasses.asdict(details)` 递归导出。评分记录兼容按键只读访问。
+
+```python
+from molgr import xyz_to_rdmol_candidates
+
+graphs = xyz_to_rdmol_candidates(xyz, total_charge=-2, top_k=3)
+rows = xyz_to_rdmol_candidates(xyz, total_charge=-2, top_k=3, return_score_details=True)
+for row in rows:
+    print(row.details.rank, row.details.selection_round, row.mol.GetNumAtoms())
+    for metal in row.details.trace.metal_states:
+        print(metal.atom_index, metal.symbol, metal.formal_charge, metal.unpaired_electrons)
+```
+
+`top_k=None` 返回默认搜索范围内的全部有效图。正整数 `top_k=k` 返回同一次完整排序的前至多 k 幅有效图。无金属体系先把有机候选一次排好。含金属体系的搜索与排序分四步：
+
+1. 在第一个有解的搜索层，生成并评分金属–配体组合。每个金属原子的形式价态及未成对电子数共同确定一组，同一组可以有多幅键级或电子位置不同的配体图。
+2. 每组选配体代表图时，先比较端位亚硝酰（NO）的几何罚分。各组代表之间按排序键逐项比较，前三项依次为结构冲突、NO 几何罚分和电荷局域化超容差标志。力场分参与较后的比较。首轮按配体自旋、单重态中心和芳香性建立分组参照，记录各参照图的电荷罚分和金属形式电荷。后续轮次按当前配体图的分组查用首轮参照。移去胜者仍可能改变结构冲突和共轭缺口。
+3. 对本轮胜者应用正常的输出后处理，按固定 XYZ 原子序号上的键、键级、形式电荷和电子标签去重。每个原始胜者占一轮，只有首次出现且通过检查的图占一个输出名次。因此两个可区分的共振表示可各占一名。
+4. 若还需更多图，移去这个原始胜者，只为其所在组选下一幅代表图，再进行组间比较。已生成的候选池和其他组的代表图复用。收满 k 幅或池耗尽即停止。空列表表示没有可返回的候选；非法输入与后端执行错误会抛出异常。
+
+例如，仓库的 ABAGAM 钯配合物在默认设置下有 9 幅不同输出图。前三幅对应原始第 1、2、5 轮。调用 `top_k=3` 会完成 5 轮选择，后续各轮无需执行。该例第 1 名和第 9 名的有机力场分均约为 766.14，可见单独按这一列无法恢复名次。[ABAGAM 坐标](../../tests/data/tmqmg/reconstruction/ABAGAM.xyz)
+
+| 字段 | 含义 |
+| --- | --- |
+| `rank`、`selection_round` | 均从 1 开始。前者是有效输出中的名次，后者是后处理和去重前的排序轮次。若较早的图被淘汰或与已有图重复，轮次可以跳号。 |
+| `score`、`selection_key` | 有机骨架力场评分，以及本轮用于逐项比较的数值元组。力场评分仅是其中一项。金属候选的部分比较值取决于当轮剩余的代表图。 |
+| `organic_selection_key`、`graph_tie_break_key` | 配体自身的排序元组及用于打破平局的带原子编号的图键。无金属时，`organic_selection_key` 就是 `selection_key`。 |
+| `ligand_metrics` | 配体各评分项的具名数值，包括形式电荷绝对值和、芳香性和共轭指标。含金属时也记录同一金属态组合内选择代表配体所用的局部罚分。 |
+| `metal_metrics` | 含金属时返回 dataclass，无金属时为 `None`。记录当轮的组合编号 `combination_index`、结构冲突分 `metal_discordance_count`、固定电荷参照的组合编号和罚分，以及当轮各项缺口。 |
+| `trace` | 记录后端、配体目标电荷和目标未成对电子数、配体和金属的处理阶段，以及各金属在该候选中的电子分配。每个金属记录包含从 0 开始的 XYZ 原子索引、元素、形式电荷和未成对电子数。 |
+
+未记录的评分项为 `None`，取值为零的评分项保留数值零。各项比较的优先级见[搜索与排序规则](../architecture/search-rules.zh-CN.md)。
+
 ## 批量重建
 
 从 `molgr` 导入以下两个入口。请求对象可以省略电荷和多重度；用普通序列表示请求时必须给出全部三个值。

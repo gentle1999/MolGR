@@ -1,13 +1,14 @@
-"""Reconstruct one explicit-hydrogen RDKit molecule from Cartesian coordinates.
+"""Reconstruct explicit-hydrogen RDKit molecules from Cartesian coordinates.
 
-Import ``xyz_to_rdmol`` from this module for single XYZ frames. For a finite
+Use ``xyz_to_rdmol`` for one assignment or ``xyz_to_rdmol_candidates`` for
+the ranked assignments of a single XYZ frame. For a finite
 collection, ``molgr.iter_xyz_to_rdmol_batch`` yields a molecule and a diagnostic
 status alongside each request.
 """
 
 from __future__ import annotations  # noqa: I001
 
-from typing import Literal
+from typing import Literal, overload
 
 # Keep RDKit ahead of Open Babel: importing pybel first segfaults on cp313 manylinux.
 # isort: off
@@ -15,6 +16,7 @@ from rdkit import Chem
 from openbabel import pybel
 # isort: on
 
+from molgr.candidates import CandidateScoreDetails, RankedCandidate
 from molgr.config import CONFIG, MolGRConfig
 from molgr.diagnostics import (
     ReconstructionDiagnostics,
@@ -22,8 +24,16 @@ from molgr.diagnostics import (
     ReconstructionFailureCode,
 )
 from molgr.fallback import xyz2omol
+from molgr.fallback.pipeline.reconstruct_with_metals import xyz2omol_candidates
 from molgr.process_guard import ensure_current_process
-from molgr.utils.converter import mol_data_to_rdkit, pybel_to_rdmol, refresh_rdkit_aromaticity
+from molgr.utils.converter import (
+    get_atom_lone_pair_count,
+    get_atom_unpaired_electrons,
+    has_atom_unresolved_two_electron_center,
+    mol_data_to_rdkit,
+    pybel_to_rdmol,
+    refresh_rdkit_aromaticity,
+)
 from molgr.utils.post_process import make_dative_bond
 from molgr.utils.post_process import make_stereochemistry as restore_stereochemistry
 from molgr.utils.smiles import (
@@ -39,14 +49,14 @@ def _suspicious_rdmol_from_input_xyz(
     xyz_block: str,
     diagnostics: ReconstructionDiagnostics | None = None,
 ) -> Chem.Mol:
-    """Return Open Babel's initial bond perception for inspection after a failure.
+    r"""Return Open Babel's initial bond perception for inspection after a failure.
 
     Parameters
     ----------
     xyz_block : str
         Original XYZ frame, including hydrogens, with coordinates in angstroms.
     diagnostics : ReconstructionDiagnostics, optional
-        If supplied, attach the failure code, stage and JSON diagnostic record.
+        If supplied, attach its code, stage and JSON record as molecule properties.
 
     Returns
     -------
@@ -54,6 +64,19 @@ def _suspicious_rdmol_from_input_xyz(
         Graph converted without sanitization or Kekulization, marked with
         ``_MolGRReconstructionStatus="suspicious_fallback"``. Its bond orders and
         electron assignments have not passed MolGR's charge and spin checks.
+
+    Raises
+    ------
+    OSError
+        Open Babel could not parse the original XYZ frame.
+
+    Examples
+    --------
+    >>> from molgr.interface import _suspicious_rdmol_from_input_xyz
+    >>> water = "3\nwater\nO 0 0 0\nH 0.96 0 0\nH -0.24 0.93 0\n"
+    >>> mol = _suspicious_rdmol_from_input_xyz(water)
+    >>> mol.GetNumAtoms(), mol.GetProp("_MolGRReconstructionStatus")
+    (3, 'suspicious_fallback')
     """
 
     omol = pybel.readstring("xyz", xyz_block)
@@ -71,8 +94,29 @@ def _suspicious_rdmol_from_input_xyz(
 def _should_return_suspicious_on_reconstruction_failure(config: MolGRConfig) -> bool:
     """Read the single-molecule failure policy from ``config.interface``.
 
-    Return True for ``"return_suspicious"`` and False for ``"raise"``. An
-    unrecognized policy raises ValueError when a failure needs to be handled.
+    Parameters
+    ----------
+    config : MolGRConfig
+        Configuration used for the current reconstruction.
+
+    Returns
+    -------
+    bool
+        True for ``"return_suspicious"`` and False for ``"raise"``.
+
+    Raises
+    ------
+    ValueError
+        The configured policy has an unrecognized value.
+
+    Examples
+    --------
+    >>> from molgr import MolGRConfig
+    >>> from molgr.interface import _should_return_suspicious_on_reconstruction_failure
+    >>> config = MolGRConfig()
+    >>> config.interface.reconstruction_failure_policy = "return_suspicious"
+    >>> _should_return_suspicious_on_reconstruction_failure(config)
+    True
     """
     policy = config.interface.reconstruction_failure_policy
     if policy == "return_suspicious":
@@ -88,7 +132,7 @@ def _handle_reconstruction_failure(
     config: MolGRConfig,
     diagnostics: ReconstructionDiagnostics | None = None,
 ) -> Chem.Mol:
-    """Apply the configured policy when a backend produces no candidate.
+    r"""Apply the configured policy when a backend produces no candidate.
 
     Parameters
     ----------
@@ -109,6 +153,20 @@ def _handle_reconstruction_failure(
     ------
     ReconstructionError
         Under the default ``"raise"`` policy. Its ``diagnostics`` carries the reason.
+    ValueError
+        The configured failure policy has an unrecognized value.
+    OSError
+        Open Babel could not parse the XYZ frame while building the fallback.
+
+    Examples
+    --------
+    >>> from molgr import MolGRConfig
+    >>> from molgr.interface import _handle_reconstruction_failure
+    >>> config = MolGRConfig()
+    >>> config.interface.reconstruction_failure_policy = "return_suspicious"
+    >>> mol = _handle_reconstruction_failure("1\nhelium\nHe 0 0 0\n", config=config)
+    >>> mol.GetProp("_MolGRReconstructionFailureCode")
+    'NO_VALID_RECONSTRUCTION'
     """
     resolved_diagnostics = diagnostics or ReconstructionDiagnostics(
         code=ReconstructionFailureCode.NO_VALID_RECONSTRUCTION,
@@ -124,9 +182,27 @@ def _handle_reconstruction_failure(
 def _diagnostics_from_exception(exc: BaseException, *, backend: str) -> ReconstructionDiagnostics:
     """Recover a backend failure record for use by the public interface.
 
-    Preserve ``exc.diagnostics`` when ``exc`` is a ReconstructionError. For any
-    other exception, return a BACKEND_EXCEPTION record with the supplied backend
-    name and the original exception's type and message.
+    Parameters
+    ----------
+    exc : BaseException
+        Exception caught while calling the reconstruction backend.
+    backend : str
+        Backend name to record when wrapping an exception, usually ``"cpp"``
+        or ``"python"``.
+
+    Returns
+    -------
+    ReconstructionDiagnostics
+        The original ``exc.diagnostics`` for a ``ReconstructionError``. Other
+        exceptions produce a ``BACKEND_EXCEPTION`` record with the original
+        exception type and message.
+
+    Examples
+    --------
+    >>> from molgr.interface import _diagnostics_from_exception
+    >>> diag = _diagnostics_from_exception(RuntimeError("search failed"), backend="cpp")
+    >>> diag.code.value, diag.cause_type, diag.cause_message
+    ('BACKEND_EXCEPTION', 'RuntimeError', 'search failed')
     """
     if isinstance(exc, ReconstructionError):
         return exc.diagnostics
@@ -141,10 +217,26 @@ def _diagnostics_from_exception(exc: BaseException, *, backend: str) -> Reconstr
 
 
 def _cpp_reconstruction_diagnostics() -> ReconstructionDiagnostics | None:
-    """Read the native diagnostic record immediately after an unsuccessful C++ call.
+    r"""Read the diagnostic record from the last native reconstruction on this thread.
 
-    Return a ReconstructionDiagnostics tagged with the C++ backend, or None
-    when the extension has no getter, the getter fails, or no record is present.
+    Read it before starting another native reconstruction on the same thread,
+    because the next call resets the record.
+
+    Returns
+    -------
+    ReconstructionDiagnostics or None
+        Failure reported by the C++ backend. Returns None when the native
+        getter is unavailable, raises an exception, or has no record.
+
+    Examples
+    --------
+    A successful reconstruction clears any preceding failure on this thread.
+
+    >>> from molgr.interface import _cpp_reconstruction_diagnostics, xyz_to_rdmol
+    >>> water = "3\nwater\nO 0 0 0\nH 0.96 0 0\nH -0.24 0.93 0\n"
+    >>> mol = xyz_to_rdmol(water, backend="cpp")
+    >>> _cpp_reconstruction_diagnostics() is None
+    True
     """
     getter = getattr(core.pipeline, "get_last_reconstruction_diagnostics", None)
     if getter is None:
@@ -163,7 +255,7 @@ def _validate_spin_multiplicity(
     total_charge: int,
     spin_multiplicity: int,
 ) -> None:
-    """Check whether the requested spin can occur at the specified net charge.
+    r"""Check electron-count bounds and spin parity for one XYZ frame.
 
     Parameters
     ----------
@@ -176,6 +268,11 @@ def _validate_spin_multiplicity(
         Target ``2S + 1``. Subtracting one gives the search's unpaired-electron
         count, which must have the same parity as the total electron count.
 
+    Returns
+    -------
+    None
+        The requested charge and spin pass these checks.
+
     Raises
     ------
     ValueError
@@ -183,6 +280,13 @@ def _validate_spin_multiplicity(
         ``1 .. electron_count + 1``, or the two counts have incompatible parity.
     OSError
         Open Babel could not read the XYZ frame.
+
+    Examples
+    --------
+    A neutral hydrogen atom has one electron and accepts a doublet target.
+
+    >>> from molgr.interface import _validate_spin_multiplicity
+    >>> _validate_spin_multiplicity("1\nhydrogen\nH 0 0 0\n", 0, 2)
     """
 
     if spin_multiplicity < 1:
@@ -208,6 +312,65 @@ def _validate_spin_multiplicity(
         )
 
 
+def _validate_request(
+    xyz_block: str, total_charge: int, spin_multiplicity: int, backend: str
+) -> None:
+    r"""Validate a single-frame request and label input errors for the caller.
+
+    Parameters
+    ----------
+    xyz_block : str
+        One XYZ frame with all atoms, including hydrogens, in angstroms.
+    total_charge : int
+        Net charge used to calculate the total electron count.
+    spin_multiplicity : int
+        Requested ``2S + 1`` for the entire frame.
+    backend : str
+        Name attached to any diagnostic raised during validation.
+
+    Returns
+    -------
+    None
+        The input passed parsing and electronic-target checks.
+
+    Raises
+    ------
+    ReconstructionError
+        Inspect ``exc.diagnostics.code`` for ``INVALID_XYZ`` on a parse failure
+        or ``INVALID_ELECTRONIC_TARGET`` for an incompatible charge or spin.
+
+    Examples
+    --------
+    >>> from molgr import ReconstructionError
+    >>> from molgr.interface import _validate_request
+    >>> try:
+    ...     _validate_request("1\nhydrogen\nH 0 0 0\n", 0, 1, "python")
+    ... except ReconstructionError as exc:
+    ...     print(exc.diagnostics.code.value, exc.diagnostics.backend)
+    INVALID_ELECTRONIC_TARGET python
+    """
+    try:
+        _validate_spin_multiplicity(xyz_block, total_charge, spin_multiplicity)
+    except OSError as exc:
+        diagnostics = ReconstructionDiagnostics(
+            code=ReconstructionFailureCode.INVALID_XYZ,
+            stage="input.parse",
+            backend=backend,
+            message="The XYZ block could not be parsed by Open Babel.",
+            cause_type=type(exc).__name__,
+            cause_message=str(exc),
+        )
+        raise ReconstructionError(diagnostics) from exc
+    except ValueError as exc:
+        diagnostics = ReconstructionDiagnostics(
+            code=ReconstructionFailureCode.INVALID_ELECTRONIC_TARGET,
+            stage="input.electronic_state",
+            backend=backend,
+            message=str(exc),
+        )
+        raise ReconstructionError(diagnostics) from exc
+
+
 def _finalize_rdmol(
     rdmol: Chem.Mol,
     xyz_block: str,
@@ -218,7 +381,7 @@ def _finalize_rdmol(
     config: MolGRConfig,
     kekulize: bool = True,
 ) -> Chem.Mol:
-    """Prepare a reconstructed graph for return to a single or batch caller.
+    r"""Apply coordination, stereo and output validation to a reconstructed graph.
 
     Parameters
     ----------
@@ -248,6 +411,31 @@ def _finalize_rdmol(
     ReconstructionError
         RDKit post-processing or the requested SMILES graph check failed and
         the failure policy is ``"raise"``.
+    ValueError
+        A failure occurred and the configured failure policy is unrecognized.
+    OSError
+        Open Babel could not read the XYZ frame while building a fallback.
+
+    Examples
+    --------
+    Finalize a graph from the Python backend with its explicit hydrogens.
+
+    >>> from molgr import MolGRConfig
+    >>> from molgr.fallback import xyz2omol
+    >>> from molgr.interface import _finalize_rdmol
+    >>> from molgr.utils.converter import pybel_to_rdmol
+    >>> water = "3\nwater\nO 0 0 0\nH 0.96 0 0\nH -0.24 0.93 0\n"
+    >>> graph = pybel_to_rdmol(xyz2omol(water, 0, 0))
+    >>> mol = _finalize_rdmol(
+    ...     graph,
+    ...     water,
+    ...     backend="python",
+    ...     config=MolGRConfig(),
+    ...     make_dative_bonds=False,
+    ...     make_stereochemistry=True,
+    ... )
+    >>> mol.GetNumAtoms(), mol.GetNumBonds(), mol.GetConformer().Is3D()
+    (3, 2, True)
     """
     try:
         if make_dative_bonds:
@@ -389,26 +577,7 @@ def xyz_to_rdmol(
     """
     ensure_current_process("molgr.xyz_to_rdmol")
     resolved_config = CONFIG if config is None else config
-    try:
-        _validate_spin_multiplicity(xyz_block, total_charge, spin_multiplicity)
-    except OSError as exc:
-        diagnostics = ReconstructionDiagnostics(
-            code=ReconstructionFailureCode.INVALID_XYZ,
-            stage="input.parse",
-            backend=backend,
-            message="The XYZ block could not be parsed by Open Babel.",
-            cause_type=type(exc).__name__,
-            cause_message=str(exc),
-        )
-        raise ReconstructionError(diagnostics) from exc
-    except ValueError as exc:
-        diagnostics = ReconstructionDiagnostics(
-            code=ReconstructionFailureCode.INVALID_ELECTRONIC_TARGET,
-            stage="input.electronic_state",
-            backend=backend,
-            message=str(exc),
-        )
-        raise ReconstructionError(diagnostics) from exc
+    _validate_request(xyz_block, total_charge, spin_multiplicity, backend)
     total_radical_electrons = spin_multiplicity - 1
     if backend == "cpp":
         try:
@@ -501,3 +670,284 @@ def xyz_to_rdmol(
         kekulize=kekulize,
         config=resolved_config,
     )
+
+
+def _candidate_graph_key(mol: Chem.Mol) -> tuple:
+    """Build a hashable key for deduplicating finalized candidates of one XYZ frame.
+
+    Parameters
+    ----------
+    mol : Chem.Mol
+        Finalized candidate with atoms in input XYZ order. Compare candidates
+        produced with the same coordination and Kekulization settings.
+
+    Returns
+    -------
+    tuple
+        A pair of tuples. The first records atomic number, formal charge,
+        unpaired electrons, lone pairs and the unresolved two-electron flag in
+        atom order. The second records sorted bonds by endpoint indices and
+        RDKit bond type, preserving donor-to-acceptor direction for dative bonds.
+        Coordinates and stereo labels are excluded. Moving a charge or double
+        bond to a different input atom can distinguish resonance contributors.
+
+    Examples
+    --------
+    >>> from rdkit import Chem
+    >>> from molgr.interface import _candidate_graph_key
+    >>> a = Chem.MolFromSmiles("[O-][N+](=O)[O-]")
+    >>> b = Chem.MolFromSmiles("O=[N+]([O-])[O-]")
+    >>> _candidate_graph_key(a) == _candidate_graph_key(b)
+    False
+    """
+    atoms = []
+    for index in range(mol.GetNumAtoms()):
+        atom = mol.GetAtomWithIdx(index)
+        atoms.append(
+            (
+                atom.GetAtomicNum(),
+                atom.GetFormalCharge(),
+                get_atom_unpaired_electrons(atom),
+                get_atom_lone_pair_count(atom),
+                has_atom_unresolved_two_electron_center(atom),
+            )
+        )
+    bonds = []
+    for index in range(mol.GetNumBonds()):
+        bond = mol.GetBondWithIdx(index)
+        a, b = bond.GetBeginAtomIdx(), bond.GetEndAtomIdx()
+        kind = bond.GetBondType()
+        if kind != Chem.BondType.DATIVE and a > b:
+            a, b = b, a
+        bonds.append((a, b, int(kind)))
+    return tuple(atoms), tuple(sorted(bonds))
+
+
+@overload
+def xyz_to_rdmol_candidates(
+    xyz_block: str,
+    total_charge: int = 0,
+    spin_multiplicity: int = 1,
+    *,
+    return_score_details: Literal[False] = False,
+    top_k: int | None = None,
+    backend: Literal["cpp", "python"] = "cpp",
+    make_dative_bonds: bool = True,
+    make_stereochemistry: bool = True,
+    kekulize: bool = True,
+    config: MolGRConfig | None = None,
+) -> list[Chem.Mol]:
+    """Return finalized RDKit molecules when score details are omitted or False."""
+    ...
+
+
+@overload
+def xyz_to_rdmol_candidates(
+    xyz_block: str,
+    total_charge: int = 0,
+    spin_multiplicity: int = 1,
+    *,
+    return_score_details: Literal[True],
+    top_k: int | None = None,
+    backend: Literal["cpp", "python"] = "cpp",
+    make_dative_bonds: bool = True,
+    make_stereochemistry: bool = True,
+    kekulize: bool = True,
+    config: MolGRConfig | None = None,
+) -> list[RankedCandidate]:
+    """Return a molecule and its selection diagnostics for each rank when True."""
+    ...
+
+
+@overload
+def xyz_to_rdmol_candidates(
+    xyz_block: str,
+    total_charge: int = 0,
+    spin_multiplicity: int = 1,
+    *,
+    return_score_details: bool,
+    top_k: int | None = None,
+    backend: Literal["cpp", "python"] = "cpp",
+    make_dative_bonds: bool = True,
+    make_stereochemistry: bool = True,
+    kekulize: bool = True,
+    config: MolGRConfig | None = None,
+) -> list[Chem.Mol] | list[RankedCandidate]:
+    """Use the runtime value of ``return_score_details`` to select the result type."""
+    ...
+
+
+def xyz_to_rdmol_candidates(
+    xyz_block: str,
+    total_charge: int = 0,
+    spin_multiplicity: int = 1,
+    *,
+    return_score_details: bool = False,
+    top_k: int | None = None,
+    backend: Literal["cpp", "python"] = "cpp",
+    make_dative_bonds: bool = True,
+    make_stereochemistry: bool = True,
+    kekulize: bool = True,
+    config: MolGRConfig | None = None,
+) -> list[Chem.Mol] | list[RankedCandidate]:
+    r"""Return ranked, distinct molecular graphs reconstructed from one XYZ frame.
+
+    Parameters
+    ----------
+    xyz_block : str
+        One XYZ frame with an atom count, a comment line and one ``element x y z``
+        row per atom in angstroms. Include explicit hydrogens. Supply the charge
+        and multiplicity as arguments even if they appear in the comment.
+    total_charge : int, default 0
+        Net charge of the entire frame, including metals and disconnected fragments.
+    spin_multiplicity : int, default 1
+        Total spin multiplicity ``2S + 1``. Each candidate must account for
+        ``spin_multiplicity - 1`` unpaired electrons across all atoms.
+    return_score_details : bool, default False
+        Set True to pair each molecule with the diagnostics from the round that
+        selected it. Read ``details.selection_key`` for the ordered comparison
+        terms, ``details.score`` for the ligand force-field score, and
+        ``details.trace.metal_states`` for the per-metal electronic assignments.
+    top_k : int or None, default None
+        Maximum number of distinct, valid graphs to return. Supply a positive
+        integer to stop after that many graphs, or None for every valid graph
+        generated within the configured search. The result can be shorter than k.
+    backend : {"cpp", "python"}, default "cpp"
+        Use the compiled pipeline or the Python reference implementation.
+    make_dative_bonds : bool, default True
+        Infer metal–ligand coordination contacts before comparing output graphs.
+    make_stereochemistry : bool, default True
+        Assign stereo from the input coordinates after coordination processing.
+    kekulize : bool, default True
+        Localize aromatic bond orders. Set False to retain RDKit aromatic bonds.
+    config : MolGRConfig, optional
+        None uses ``molgr.CONFIG``. Pass a ``MolGRConfig()`` to set per-call search
+        limits and output checks, including ``interface.require_smiles_roundtrip``.
+
+    Returns
+    -------
+    list of Chem.Mol or list of RankedCandidate
+        In rank order, finalized graphs with explicit H atoms, input atom order
+        and a conformer. With ``return_score_details=True``, each named tuple
+        unpacks as ``(mol, details)``. In the ``CandidateScoreDetails`` dataclass,
+        ``rank`` counts distinct accepted graphs from 1. ``selection_round`` also counts
+        earlier duplicates and rejected graphs. Suspicious fallbacks are skipped
+        under either failure policy. An empty list means no graph was accepted.
+
+    Raises
+    ------
+    ValueError
+        The backend is unknown or ``top_k`` is neither None nor a positive
+        built-in integer (booleans are rejected).
+    ReconstructionError
+        The XYZ frame cannot be parsed, the electronic target is impossible,
+        or the backend raises during the search. Inspect ``exc.diagnostics``.
+    RuntimeError
+        The call runs in a forked child after MolGR was imported in the parent.
+        Use the multiprocessing ``spawn`` start method in that case.
+
+    Notes
+    -----
+    For metals, the search keeps ligand alternatives in the first successful
+    search layer. In each round, MolGR selects a ligand graph for each remaining
+    metal assignment and compares the representatives using its metal selection
+    rules. The terminal nitrosyl geometry penalty comes first within a metal
+    assignment. Across representatives it follows structural discordance and
+    precedes the charge-margin flag. All rounds use the first-round charge
+    references grouped by ligand occupation and aromaticity. Structural conflicts
+    and topology deficits can still depend on the remaining competitors.
+    Metal-free graphs use the organic selection keys.
+    Assignments that place a charge or a bond order on different indexed XYZ
+    atoms can occupy separate ranks, including resonance contributors.
+
+    Examples
+    --------
+    Inspect the first two electronic assignments for neutral, doublet CuCl2.
+    Each record identifies the Cu atom by its zero-based index in the XYZ frame.
+
+    >>> from molgr.interface import xyz_to_rdmol_candidates
+    >>> xyz = "3\nCuCl2\nCl -2 0 0\nCu 0 0 0\nCl 2 0 0\n"
+    >>> rows = xyz_to_rdmol_candidates(xyz, spin_multiplicity=2, top_k=2, return_score_details=True)
+    >>> for mol, details in rows:
+    ...     (cu,) = details.trace.metal_states
+    ...     print(details.rank, cu.atom_index, cu.formal_charge, cu.unpaired_electrons)
+    1 1 2 1
+    2 1 1 0
+
+    Request only the first graph when the electronic assignments on the RDKit
+    atoms are sufficient.
+
+    >>> graphs = xyz_to_rdmol_candidates(xyz, spin_multiplicity=2, top_k=1)
+    >>> graphs[0].GetAtomWithIdx(1).GetFormalCharge()
+    2
+    """
+    ensure_current_process("molgr.xyz_to_rdmol_candidates")
+    if top_k is not None and (type(top_k) is not int or top_k < 1):
+        raise ValueError("top_k must be a positive integer or None")
+    if backend not in ("cpp", "python"):
+        raise ValueError(f"Unknown backend: {backend}")
+    _validate_request(xyz_block, total_charge, spin_multiplicity, backend)
+    cfg = CONFIG if config is None else config
+    radicals = spin_multiplicity - 1
+    snapshots: list[dict] | None = [] if return_score_details else None
+    results: list[Chem.Mol] = []
+    scored: list[RankedCandidate] = []
+    seen = set()
+    selection_round = 0
+    convert = mol_data_to_rdkit if backend == "cpp" else pybel_to_rdmol
+
+    def accept(record) -> bool:
+        """Finalize one raw selection and append its first accepted graph.
+
+        Parameters
+        ----------
+        record : core.utils.MoleculeData or pybel.Molecule
+            Native or Python graph for the current selection round. When
+            scoring is enabled, the backend has just appended the corresponding
+            snapshot. Consume it even if this graph is rejected or duplicated.
+
+        Returns
+        -------
+        bool
+            True to visit the next raw selection. False once the accepted
+            graph count reaches the requested ``top_k``.
+        """
+        nonlocal selection_round
+        selection_round += 1
+        snapshot = snapshots.pop() if snapshots is not None else None
+        try:
+            mol = _finalize_rdmol(
+                convert(record),
+                xyz_block,
+                backend=backend,
+                config=cfg,
+                make_dative_bonds=make_dative_bonds,
+                make_stereochemistry=make_stereochemistry,
+                kekulize=kekulize,
+            )
+        except (ReconstructionError, ValueError, RuntimeError):
+            return True
+        if mol.HasProp("_MolGRReconstructionStatus"):
+            return True
+        key = _candidate_graph_key(mol)
+        if key not in seen:
+            seen.add(key)
+            if snapshot is None:
+                results.append(mol)
+            else:
+                details = CandidateScoreDetails._from_snapshot(
+                    snapshot, len(seen), selection_round, backend
+                )
+                scored.append(RankedCandidate(mol, details))
+        return len(seen) != top_k
+
+    search = (
+        core.pipeline.reconstruct_with_metals.xyz2omol_candidates
+        if backend == "cpp"
+        else xyz2omol_candidates
+    )
+    try:
+        search(xyz_block, total_charge, radicals, config=cfg, score_details=snapshots, visit=accept)
+    except Exception as exc:
+        raise ReconstructionError(_diagnostics_from_exception(exc, backend=backend)) from exc
+    return results if snapshots is None else scored

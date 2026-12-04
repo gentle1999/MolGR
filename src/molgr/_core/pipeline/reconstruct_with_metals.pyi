@@ -10,7 +10,12 @@ import molgr._core.utils
 import molgr.config
 from molgr._native_types import NativeBatchResult as _NativeBatchResult
 
-__all__: list[str] = ["ReconstructionBatchIterator", "batch_xyz2omol", "xyz2omol"]
+__all__: list[str] = [
+    "ReconstructionBatchIterator",
+    "batch_xyz2omol",
+    "xyz2omol",
+    "xyz2omol_candidates",
+]
 
 class ReconstructionBatchIterator(typing.Iterator[_NativeBatchResult]):
     """Stream indexed reconstruction results from the native workers. Close the iterator to stop outstanding work."""
@@ -43,3 +48,14 @@ def batch_xyz2omol(
     """
     Reconstruct a finite XYZ batch with a bounded native result queue.
     """
+
+def xyz2omol_candidates(
+    xyz_block: str,
+    total_charge: int = 0,
+    total_radical_electrons: int = 0,
+    *,
+    config: molgr.config.MolGRConfig | None = None,
+    score_details: list[dict] | None = None,
+    visit: typing.Callable[[molgr._core.utils.MoleculeData], bool] | None = None,
+) -> list[molgr._core.utils.MoleculeData]:
+    """Return raw ranks, or pass each to visit until it returns False and return an empty list."""

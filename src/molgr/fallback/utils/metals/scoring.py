@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict, deque
 from collections.abc import Sequence
-from dataclasses import astuple, dataclass
+from dataclasses import astuple, dataclass, field
 from itertools import combinations
 from typing import AbstractSet, DefaultDict, List, Optional, Set, Tuple, cast
 
@@ -2902,10 +2902,82 @@ def select_ligand_alternatives(
     return retained
 
 
+@dataclass(frozen=True)
+class _ChargeReference:
+    combination_index: int
+    penalty: float
+    valences: dict[int, int]
+
+
+def _charge_reference_groups(
+    candidate: MetalCandidateState,
+) -> tuple[tuple[int, int], tuple[int, int, int, int]]:
+    metrics = candidate.metadata
+    spin = candidate.no_metal_radical_target
+    centers = int(metrics.get("organic_singlet_two_electron_center_count", 0))
+    aromatic_group = (
+        spin,
+        centers - int(metrics.get("organic_visible_singlet_carbene_count", 0)),
+        int(metrics.get("organic_aromatic_atom_count", 0)),
+        int(metrics.get("organic_aromatic_ring_count", 0)),
+    )
+    return (spin, centers), aromatic_group
+
+
+@dataclass
+class MetalRankingContext:
+    """First-round charge references, indexed in ascending order of preference."""
+
+    references: list[_ChargeReference] = field(default_factory=list)
+    by_occupation: dict[tuple[int, int], int] = field(default_factory=dict)
+    by_aromaticity: dict[tuple[int, int, int, int], int] = field(default_factory=dict)
+    by_combination: dict[int, int] = field(default_factory=dict)
+
+    def freeze(self, representatives: Sequence[MetalCandidateState]) -> None:
+        if self.references:
+            return
+        ordered = sorted(
+            representatives,
+            key=lambda c: (
+                float(c.metadata.get("metal_discordance_count", 0.0)),
+                float(c.metadata.get("organic_charge_localization_penalty", 0.0)),
+                int(c.metadata.get("combination_index", 0)),
+            ),
+        )
+        for index, candidate in enumerate(ordered):
+            occupation, aromaticity = _charge_reference_groups(candidate)
+            combination = int(candidate.metadata.get("combination_index", 0))
+            self.references.append(
+                _ChargeReference(
+                    combination,
+                    float(candidate.metadata.get("organic_charge_localization_penalty", 0.0)),
+                    {int(m.idx): int(m.valence) for m in candidate.metal_states},
+                )
+            )
+            self.by_occupation.setdefault(occupation, index)
+            self.by_aromaticity.setdefault(aromaticity, index)
+            self.by_combination[combination] = min(
+                self.by_occupation[occupation], self.by_aromaticity[aromaticity]
+            )
+
+    def reference_for(self, candidate: MetalCandidateState) -> _ChargeReference:
+        occupation, aromaticity = _charge_reference_groups(candidate)
+        missing = len(self.references)
+        index = min(
+            self.by_occupation.get(occupation, missing),
+            self.by_aromaticity.get(aromaticity, missing),
+        )
+        if index == missing:
+            # A later ligand contributor can introduce two previously unseen group keys.
+            index = self.by_combination[int(candidate.metadata.get("combination_index", 0))]
+        return self.references[index]
+
+
 def select_best_candidate(
     scored_candidates: Sequence[MetalCandidateState],
     *,
     config: MolGRConfig | None = None,
+    ranking: MetalRankingContext | None = None,
 ) -> Optional[MetalCandidateState]:
     if not scored_candidates:
         return None
@@ -2915,57 +2987,12 @@ def select_best_candidate(
         float(candidate.metadata.get("metal_discordance_count", 0))
         for candidate in scored_candidates
     )
-    discordance_filtered_candidates: list[MetalCandidateState] = []
-    for scored_candidate in scored_candidates:
-        discordance_count = float(scored_candidate.metadata.get("metal_discordance_count", 0))
-        passes_discordance_filter = discordance_count == min_discordance_count
-        scored_candidate.metadata["passes_metal_discordance_filter"] = passes_discordance_filter
-        if passes_discordance_filter:
-            discordance_filtered_candidates.append(scored_candidate)
+    for candidate in scored_candidates:
+        _annotate_selected_candidate_metrics(candidate, config=config)
 
-    for scored_candidate in discordance_filtered_candidates:
-        _annotate_selected_candidate_metrics(scored_candidate, config=config)
-
-    # Keep distinct ligand radical budgets separate. Compare singlet-center
-    # occupations of metal-visible carbon centers when aromatic counts are unchanged, so a
-    # neutral carbene can veto unnecessary ligand charge separation. Otherwise,
-    # retain occupation-specific references so aromatic anions remain competitive.
-    def charge_reference_key(candidate: MetalCandidateState) -> tuple[float, int]:
-        return (
-            float(candidate.metadata.get("organic_charge_localization_penalty", 0.0)),
-            int(candidate.metadata.get("combination_index", 0)),
-        )
-
-    def aromatic_reference_key(candidate: MetalCandidateState) -> tuple[int, int, int, int]:
-        return (
-            candidate.no_metal_radical_target,
-            int(candidate.metadata.get("organic_singlet_two_electron_center_count", 0))
-            - int(candidate.metadata.get("organic_visible_singlet_carbene_count", 0)),
-            int(candidate.metadata.get("organic_aromatic_atom_count", 0)),
-            int(candidate.metadata.get("organic_aromatic_ring_count", 0)),
-        )
-
-    charge_reference_by_occupation: dict[tuple[int, int], MetalCandidateState] = {}
-    charge_reference_by_aromaticity: dict[tuple[int, int, int, int], MetalCandidateState] = {}
-    for candidate in discordance_filtered_candidates:
-        target = (
-            candidate.no_metal_radical_target,
-            int(candidate.metadata.get("organic_singlet_two_electron_center_count", 0)),
-        )
-        reference = charge_reference_by_occupation.get(target)
-        key = (
-            float(candidate.metadata.get("organic_charge_localization_penalty", 0.0)),
-            int(candidate.metadata.get("combination_index", 0)),
-        )
-        if reference is None or key < (
-            float(reference.metadata.get("organic_charge_localization_penalty", 0.0)),
-            int(reference.metadata.get("combination_index", 0)),
-        ):
-            charge_reference_by_occupation[target] = candidate
-        aromatic_target = aromatic_reference_key(candidate)
-        aromatic_reference = charge_reference_by_aromaticity.get(aromatic_target)
-        if aromatic_reference is None or key < charge_reference_key(aromatic_reference):
-            charge_reference_by_aromaticity[aromatic_target] = candidate
+    if ranking is None:
+        ranking = MetalRankingContext()
+    ranking.freeze(scored_candidates)
 
     resolved_config = CONFIG if config is None else config
     charge_localization_margin = max(
@@ -2974,38 +3001,14 @@ def select_best_candidate(
     )
     best_candidate: Optional[MetalCandidateState] = None
     best_selection_key: Optional[
-        Tuple[float, int, int, int, int, int, float, float, int, float, int, float, int]
+        Tuple[float, float, int, int, int, int, int, float, float, int, int, float, int]
     ] = None
-    minimum_nitrosyl_penalty = min(
-        float(c.metadata.get("nitrosyl_geometry_penalty", 0.0))
-        for c in discordance_filtered_candidates
-    )
-    for scored_candidate in discordance_filtered_candidates:
-        if (
-            float(scored_candidate.metadata.get("nitrosyl_geometry_penalty", 0.0))
-            > minimum_nitrosyl_penalty
-        ):
-            continue
-        charge_localization_reference_candidate = charge_reference_by_occupation[
-            (
-                scored_candidate.no_metal_radical_target,
-                int(scored_candidate.metadata.get("organic_singlet_two_electron_center_count", 0)),
-            )
-        ]
-        charge_localization_reference_candidate = min(
-            charge_localization_reference_candidate,
-            charge_reference_by_aromaticity[aromatic_reference_key(scored_candidate)],
-            key=charge_reference_key,
+    for scored_candidate in scored_candidates:
+        reference = ranking.reference_for(scored_candidate)
+        discordance = float(scored_candidate.metadata.get("metal_discordance_count", 0.0))
+        scored_candidate.metadata["passes_metal_discordance_filter"] = (
+            discordance == min_discordance_count
         )
-        minimum_charge_localization_penalty = float(
-            charge_localization_reference_candidate.metadata.get(
-                "organic_charge_localization_penalty", 0.0
-            )
-        )
-        reference_valences = {
-            int(state.idx): int(state.valence)
-            for state in charge_localization_reference_candidate.metal_states
-        }
         score_value = (
             scored_candidate.score
             if scored_candidate.score is not None
@@ -3016,12 +3019,12 @@ def select_best_candidate(
         )
         charge_localization_difference = max(
             0.0,
-            charge_localization_penalty - minimum_charge_localization_penalty,
+            charge_localization_penalty - reference.penalty,
         )
         reference_valence_deltas = [
-            abs(int(state.valence) - reference_valences[int(state.idx)])
+            abs(int(state.valence) - reference.valences[int(state.idx)])
             for state in scored_candidate.metal_states
-            if int(state.idx) in reference_valences
+            if int(state.idx) in reference.valences
         ]
         reference_valence_max_delta = max(reference_valence_deltas, default=0)
         oxidation_state_jump_exceeded = (
@@ -3041,8 +3044,11 @@ def select_best_candidate(
                 )
             )
         )
+        scored_candidate.metadata["organic_charge_localization_reference_combination_index"] = (
+            reference.combination_index
+        )
         scored_candidate.metadata["organic_charge_localization_reference_penalty"] = (
-            minimum_charge_localization_penalty
+            reference.penalty
         )
         scored_candidate.metadata["organic_charge_localization_selection_margin"] = (
             charge_localization_margin
@@ -3060,7 +3066,8 @@ def select_best_candidate(
             oxidation_state_jump_exceeded
         )
         selection_key = (
-            float(min_discordance_count),
+            discordance,
+            float(scored_candidate.metadata.get("nitrosyl_geometry_penalty", 0.0)),
             int(charge_localization_margin_exceeded),
             int(
                 scored_candidate.metadata.get("metal_discordance_conjugated_atom_deficit_count", 0)
@@ -3075,7 +3082,6 @@ def select_best_candidate(
             ),
             float(scored_candidate.metadata.get("organic_radical_localization_penalty", 0.0)),
             int(scored_candidate.metadata.get("organic_hyperconjugation_deficit", 0)),
-            float(scored_candidate.metadata.get("nitrosyl_geometry_penalty", 0.0)),
             # Prefer ordinary Zn states when all preceding electronic criteria tie.
             int(scored_candidate.metadata.get("metal_discordance_high_zinc_valence_count", 0)),
             float(score_value),

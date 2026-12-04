@@ -116,7 +116,7 @@
 - [环内累积双键的角度与金属配位](#rule-cyclic-cumulene-angles-and-metal-coordination)
 - [紧凑平面含氮六元环](#rule-compact-planar-six-membered-nitrogen-rings)
 - [结构失谐分包含哪些项](#rule-what-enters-structural-discordance)
-- [自旋预算和双电子中心的分组基准](#rule-reference-groups-for-spin-and-two-electron-centers)
+- [按首轮配体电子分配固定电荷局域化参照](#rule-reference-groups-for-spin-and-two-electron-centers)
 - [电荷局域化容差](#rule-charge-localization-tolerance)
 - [拓扑、几何、UFF 与平局处理](#rule-topology-geometry-uff-and-ties)
 
@@ -1096,14 +1096,11 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 
 <details class="rule" markdown="1">
-<summary id="rule-reference-groups-for-spin-and-two-electron-centers">自旋预算和双电子中心的分组基准</summary>
+<summary id="rule-reference-groups-for-spin-and-two-electron-centers">按首轮配体电子分配固定电荷局域化参照</summary>
 
-在结构冲突最少的候选中，MolGR 为每种电子分配找一个参照：在可比的图里，电荷分布罚分最低是多少？把配体上的中性自由基改画成闭壳层阴离子时，未配对电子的位置也变了，直接比较两图的电荷罚分会偏向其中一种分配。
+每幅首轮配体代表图进入两类组。两类组都要求配体的目标未成对电子数相同。第一类还要求单重态双电子中心数相同。第二类先从该中心数扣除金属可见的单重态卡宾，再要求余数、芳香原子数和芳香环数分别相同。
 
-- **按电子占据分组。** 配体目标未配对电子数和单重态双电子中心数都相同的图放在一起。这里的中心指已确定电子排布的中性 C、N、Si 或 P，距填满通常价态还差两价，有一对孤对电子、没有未配对电子。组内取最低罚分，并列时按金属组合的枚举编号选参照。
-- **按芳香性分组。** 配体目标未配对电子数、芳香原子数、芳香环数和其他单重态中心数都相同的图，也可以互作参照。“其他中心数”从上述中心总数中扣除金属内圈可见的碳卡宾。这让可参与配位的卡宾和保持芳香性的阴离子都有机会进入后续比较。
-
-两个参照中取罚分更低的一个，随后比较电荷局域化容差。
+在匹配任一组的首轮代表中，依次取结构冲突较少、电荷局域化罚分较低、组合编号较小者。保存其罚分和各金属的形式电荷。后续配体图按自身所属组查用这份首轮记录，参照图离开候选池后继续有效。若后续图的两种分组在首轮都未出现，则沿用同一金属组合的首轮代表所用的参照。
 
 </details>
 
@@ -1119,11 +1116,13 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 <details class="rule" markdown="1">
 <summary id="rule-topology-geometry-uff-and-ties">拓扑、几何、UFF 与平局处理</summary>
 
-先在结构冲突最少的候选中，保留末端配位几何罚分最低的图。这一步只针对能识别的配位模式。
+端位亚硝酰（NO）的几何罚分用于两次比较。同一金属电子分配下，先比较配体候选的 NO 罚分，较小者优先。跨金属电子分配比较时，先比结构冲突，再比 NO 罚分。两项都相同才比电荷局域化超容差标志。罚分较高的有效候选仍可出现在后续名次。
+
+只有无氢、经 N 端与单个金属配位、且满足 1.00 Å < *d*(N–O) < 1.25 Å 和 ∠M–N–O > 160° 的 NO 位点才贡献罚分。以 N 和 O 的形式电荷之和为 *q*，每个位点贡献 *w* × ((*q* − 1)/2)²，*w* 由键长和键角决定。因此在同一合格位点，NO⁺、中性 NO 和 NO⁻ 的贡献分别为 0、*w*/4 和 *w*。
 
 后续按固定顺序逐项比较。先看电荷罚分是否超出容差，再看共轭原子和键、芳香原子和环、芳香稳定性，接着看自由基局域化罚分和超共轭。这里的“缺口”表示某项指标距离参照值还差多少。若此前指标相同，先比较形式价态高于 +2 的锌中心数，优先取较少者，再用有机骨架的通用力场（UFF）评分区分仍然并列的图。若仍相同，则按金属组合的枚举编号选定结果。
 
-诊断信息里的 `selection_key` 依次记录这些比较值，末端配位几何项列在超共轭之后、UFF 之前，枚举编号 `combination_index` 排在最后。[评分条件与完整排序键](../../src/molgr/fallback/utils/metals/scoring.py)
+诊断信息里的 `selection_key` 依次记录这些比较值，亚硝酰几何罚分和电荷超容差标志的索引分别为 1 和 2，枚举编号 `combination_index` 排在最后。[评分条件与完整排序键](../../src/molgr/fallback/utils/metals/scoring.py)
 
 </details>
 

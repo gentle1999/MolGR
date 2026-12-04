@@ -62,6 +62,41 @@ With `make_dative_bonds=False` the same input returns five atoms and zero bonds.
 
 A nitrile donates along its outward bond axis, a phosphine through the open face of its pyramid, and an ether can donate along either of two directions. Metals competing for the same direction are ranked by alignment, then distance. An explicit `extra_tolerance` (Å) overrides the configured distance tolerance. [Coordination implementation](../../src/molgr/utils/post_process.py)
 
+## Ranked candidates
+
+Import `xyz_to_rdmol_candidates` from `molgr` or `molgr.interface`. It accepts the single-molecule inputs and post-processing options. The default result is a list of RDKit molecules. With `return_score_details=True` each item is a `RankedCandidate` named tuple that unpacks as `(mol, details)`. Both backends return the same frozen `CandidateScoreDetails` dataclass. Read its fields by attribute or export its nested records with `dataclasses.asdict(details)`. Scoring records also support read-only access by key.
+
+```python
+from molgr import xyz_to_rdmol_candidates
+
+graphs = xyz_to_rdmol_candidates(xyz, total_charge=-2, top_k=3)
+rows = xyz_to_rdmol_candidates(xyz, total_charge=-2, top_k=3, return_score_details=True)
+for row in rows:
+    print(row.details.rank, row.details.selection_round, row.mol.GetNumAtoms())
+    for metal in row.details.trace.metal_states:
+        print(metal.atom_index, metal.symbol, metal.formal_charge, metal.unpaired_electrons)
+```
+
+Omitting `top_k` returns every valid, distinct graph within the configured search. A positive `top_k=k` returns at most the first k such graphs. Metal-free candidates are sorted once by the organic selection keys. For metals:
+
+1. Generate and score the combinations in the first successful search layer. Group ligand alternatives by the formal valence and unpaired-electron assignment at every metal.
+2. Select one ligand representative per group, comparing the terminal nitrosyl (NO) geometry penalty first. Across representatives, the first three terms are structural discordance, the NO geometry penalty and the charge-margin flag, in that order. Structural conflicts and conjugation deficits can depend on the remaining competitors. The first round fixes charge references by ligand spin, singlet-center occupation and aromaticity. Each later ligand representative looks up its groups in that first-round table. The force-field score is a later term. Each selection key describes the round in which it was computed.
+3. Apply normal output post-processing to the raw winner. Deduplicate bonds, bond orders, charges and electron labels on the indexed XYZ atoms. Only a distinct, accepted graph consumes one output rank. Distinguishable resonance contributors can occupy different ranks.
+4. If more outputs are needed, remove the raw winner and update its group's representative. Reuse the candidate pool and the other representatives, then run the cross-group comparison again. Stop when k graphs have been accepted or the pool is exhausted. An empty list means no valid output. Invalid inputs and backend execution errors raise exceptions.
+
+For the ABAGAM palladium fixture, the default search yields nine distinct graphs. The first three come from raw rounds 1, 2 and 5, so `top_k=3` finishes at round 5. The organic force-field scores of ranks 1 and 9 both round to 766.14. Recovering their order requires the other selection terms. [ABAGAM coordinates](../../tests/data/tmqmg/reconstruction/ABAGAM.xyz)
+
+| Field | Meaning |
+| --- | --- |
+| `rank`, `selection_round` | Both start at 1. The rank counts accepted, distinct outputs. The round counts selections before post-processing, so rejecting or deduplicating a graph can leave a gap. |
+| `score`, `selection_key` | Organic force-field score and the numeric tuple used for lexicographic comparison in that round. The force-field score is one component. Some metal terms depend on the remaining representatives. |
+| `organic_selection_key`, `graph_tie_break_key` | The ligand's organic ranking tuple and the indexed graph key used to resolve ties. For metal-free inputs the organic key equals `selection_key`. |
+| `ligand_metrics` | Named ligand terms including absolute formal-charge sum, aromaticity and conjugation metrics. Metal complexes also include the local penalties used to choose the ligand within its assignment. |
+| `metal_metrics` | A dataclass for metal assignments and `None` for metal-free inputs. Includes `combination_index`, `metal_discordance_count`, the fixed charge-reference combination index and penalty and deficits in the current pool. |
+| `trace` | Backend, ligand charge and unpaired-electron targets, ligand and metal phase histories, and one record per metal with its zero-based XYZ index, element, formal charge and unpaired-electron count. |
+
+An unreported scoring term has the value `None`. A reported zero is retained. See the [search and ranking rules](../architecture/search-rules.md) for the priority of the individual terms.
+
 ## Batch reconstruction
 
 Import both names from `molgr`. The request constructor supplies charge and multiplicity defaults. When passing a plain sequence, supply all three values.

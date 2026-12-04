@@ -19,7 +19,9 @@
 
 #include <algorithm>
 #include <chrono>
+#include <map>
 #include <memory>
+#include <stdexcept>
 #include <optional>
 #include <string_view>
 #include <vector>
@@ -184,6 +186,68 @@ namespace molgr
                     }
                     return true;
                 }
+                using Candidate = molgr::state::MetalCandidateState;
+
+                // Continue the ordinary first-place selection on its already scored pool.
+                void VisitMetalRanks(
+                    Candidate winner,
+                    const std::vector<Candidate> &all_scored,
+                    std::vector<Candidate> representatives,
+                    molgr::metal::scoring::ChargeReferenceGroups &reference,
+                    const molgr::config::MolGRConfig &run_config,
+                    const molgr::state::CombinedOmolBuilder &combine,
+                    const VisitRank &visit_rank)
+                {
+                    using namespace molgr::metal::scoring;
+                    // Within-assignment comparisons are local. Only the winning group's
+                    // representative changes; the cross-assignment comparison is set-dependent.
+                    std::map<int, std::vector<std::size_t>> groups;
+                    for (std::size_t i = 0; i < all_scored.size(); ++i)
+                        groups[CandidateCombinationIndex(all_scored[i])].push_back(i);
+                    while (true)
+                    {
+                        const int index = CandidateCombinationIndex(winner);
+                        auto &group = groups.at(index);
+                        const auto chosen = std::find_if(group.begin(), group.end(), [&](std::size_t i) {
+                            return all_scored[i].no_metal_state == winner.no_metal_state;
+                        });
+                        if (chosen == group.end())
+                            throw std::logic_error("Selected ligand is missing from its metal assignment");
+                        auto representative = std::find_if(representatives.begin(), representatives.end(),
+                            [&](const Candidate &c) { return CandidateCombinationIndex(c) == index; });
+                        if (representative == representatives.end())
+                            throw std::logic_error("Missing representative for selected metal assignment");
+                        if (!visit_rank(*winner.MaterializeCombinedOmol(combine), *winner.no_metal_state,
+                                        &winner, &*representative))
+                            break;
+                        group.erase(chosen);
+                        if (group.empty())
+                            representatives.erase(representative);
+                        else
+                        {
+                            std::vector<Candidate> ligands;
+                            ligands.reserve(group.size());
+                            for (auto i : group)
+                                ligands.push_back(all_scored[i]);
+                            *representative = SelectLigandAlternatives(std::move(ligands), run_config).front();
+                        }
+                        if (representatives.empty())
+                            break;
+
+                        // Reproduce the first-occurrence group order of the unselected raw pool.
+                        const auto first_position = [&](const Candidate &c) {
+                            return groups.at(CandidateCombinationIndex(c)).front();
+                        };
+                        std::sort(representatives.begin(), representatives.end(),
+                            [&](const Candidate &a, const Candidate &b) {
+                                return first_position(a) < first_position(b);
+                            });
+                        auto next = SelectBestCandidate(representatives, run_config, &reference);
+                        if (!next)
+                            throw std::logic_error("Could not rank the remaining scored metal assignments");
+                        winner = std::move(*next);
+                    }
+                }
             }
 
             std::unique_ptr<molgr::utils::MoleculeData> Xyz2OmolMolData(
@@ -192,7 +256,8 @@ namespace molgr
                 int total_radical_electrons,
                 const molgr::config::MolGRConfig &config,
                 molgr::diagnostics::ReconstructionDiagnostics *diagnostics,
-                std::vector<molgr::state::MetalCandidateState> *candidate_pool)
+                std::vector<molgr::state::MetalCandidateState> *candidate_pool,
+                const VisitRank &visit_rank)
             {
                 molgr::EnsureCurrentProcess("molgr.pipeline.reconstruct_with_metals.xyz2omol");
                 if (diagnostics != nullptr)
@@ -235,14 +300,15 @@ namespace molgr
 
                 if (XyzBlockIsDefinitelyMetalFree(run_context.xyz_block))
                 {
+                    std::vector<molgr::state::ReconstructionState> organic_candidates;
                     auto no_metal_state =
                         molgr::pipeline::reconstruct_without_metals::XyzToOmolNoMetalState(
                             run_context.xyz_block,
                             run_context.total_charge,
                             run_context.total_radical_electrons,
                             run_config,
-                            &timing_reducer,
-                            false);
+                            &timing_reducer, false, {},
+                            visit_rank ? &organic_candidates : nullptr);
                     if (!no_metal_state.has_value())
                     {
                         fail(
@@ -250,6 +316,16 @@ namespace molgr
                             "no_metal.reconstruction",
                             "No valid organic graph was produced for the requested target.");
                         return nullptr;
+                    }
+                    if (visit_rank)
+                    {
+                        if (visit_rank(no_metal_state->Mol(), *no_metal_state, nullptr, nullptr))
+                            for (std::size_t i = 1; i < organic_candidates.size(); ++i)
+                            {
+                                auto &candidate = organic_candidates[i];
+                                if (!visit_rank(candidate.Mol(), candidate, nullptr, nullptr))
+                                    break;
+                            }
                     }
                     return std::make_unique<molgr::utils::MoleculeData>(
                         molgr::utils::MoleculeDataFromOBMol(no_metal_state->Mol(), true));
@@ -290,6 +366,7 @@ namespace molgr
                 timing_reducer.AddMetalEnumerationCombinationMs(metal_enum_ms);
 
                 std::shared_ptr<OpenBabel::OBMol> no_metal_seed_omol;
+                std::vector<molgr::state::MetalCandidateState> all_scored;
                 std::vector<molgr::state::MetalCandidateState> possible_candidates;
                 int winning_layer_index = 0;
                 for (std::size_t layer_index = 0; layer_index < layered_state_search_groups.size();
@@ -466,6 +543,8 @@ namespace molgr
                         continue;
                     }
 
+                    if (visit_rank)
+                        all_scored = current_layer_scored_candidates;
                     possible_candidates = molgr::metal::scoring::SelectLigandAlternatives(
                         std::move(current_layer_scored_candidates), run_config);
                     winning_layer_index = static_cast<int>(layer_index);
@@ -508,9 +587,11 @@ namespace molgr
                     scored_candidate.metadata["search_layer_index"] = winning_layer_index;
                 }
 
-                auto selected_candidate = candidate_pool
-                    ? molgr::metal::scoring::SelectBestCandidateInPlace(&possible_candidates, run_config)
-                    : molgr::metal::scoring::SelectBestCandidate(possible_candidates, run_config);
+                auto representatives = visit_rank ? possible_candidates
+                    : std::vector<molgr::state::MetalCandidateState>{};
+                molgr::metal::scoring::ChargeReferenceGroups reference;
+                auto selected_candidate = molgr::metal::scoring::SelectBestCandidateInPlace(
+                    &possible_candidates, run_config, &reference);
                 if (!selected_candidate.has_value())
                 {
                     fail(
@@ -550,18 +631,16 @@ namespace molgr
                         "The selected candidate does not satisfy the requested charge/radical budget.");
                     return nullptr;
                 }
+                const auto combine = [](const OpenBabel::OBMol &ligand,
+                                        const std::vector<molgr::metal::MetalAtomPosition> &metals)
+                {
+                    auto combined = molgr::utils::CloneMolTopologyShared(ligand);
+                    molgr::metal::preparation::CombineMetalWithOmol(*combined, metals);
+                    return combined;
+                };
                 if (!best_candidate.combined_omol)
                 {
-                    best_candidate.MaterializeCombinedOmol(
-                        [](const OpenBabel::OBMol &no_metal_omol,
-                           const std::vector<molgr::metal::MetalAtomPosition> &metal_states)
-                        {
-                            auto combined_omol = molgr::utils::CloneMolTopologyShared(no_metal_omol);
-                            molgr::metal::preparation::CombineMetalWithOmol(
-                                *combined_omol,
-                                metal_states);
-                            return combined_omol;
-                        });
+                    best_candidate.MaterializeCombinedOmol(combine);
                     auto winner_machine =
                         molgr::state::MetalCandidateStateMachine::FromCandidateState(best_candidate);
                     winner_machine.Annotate("combine_metal_with_omol");
@@ -581,6 +660,9 @@ namespace molgr
                         "The selected candidate could not be materialized as an OBMol.");
                     return nullptr;
                 }
+                if (visit_rank)
+                    VisitMetalRanks(best_candidate, all_scored, std::move(representatives), reference,
+                                    run_config, combine, visit_rank);
                 return std::make_unique<molgr::utils::MoleculeData>(
                     molgr::utils::MoleculeDataFromOBMol(*best_candidate.combined_omol, true));
             }

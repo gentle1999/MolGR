@@ -16,6 +16,7 @@
 #include "molgr/utils/metals/preparation.h"
 #include "molgr/utils/no_metals/neighbor_radicals.h"
 #include "molgr/utils/no_metals/preparation.h"
+#include "molgr/utils/no_metals/selection.h"
 #include "molgr/utils/utils.h"
 #include "molgr/vendor/forcefielduff.h"
 #include "molgr/vendor/openbabel_conversion.h"
@@ -44,6 +45,17 @@ namespace molgr
         {
             thread_local molgr::diagnostics::ReconstructionDiagnostics
                 t_last_reconstruction_diagnostics;
+
+            py::dict ranking_metrics(const molgr::state::MetadataMap &metadata)
+            {
+                py::dict metrics;
+                for (const auto &[name, value] : metadata)
+                {
+                    if (!std::holds_alternative<std::string>(value))
+                        metrics[py::str(name)] = py::cast(value);
+                }
+                return metrics;
+            }
 
             /// @param diagnostics Diagnostic record for the current reconstruction.
             /// @return Native failure diagnostics as a dictionary, or an empty dictionary on success.
@@ -697,6 +709,8 @@ namespace molgr
                                 molgr::metal::scoring::MetadataDouble(
                                     candidate,
                                     "organic_charge_localization_polarity_inversion_penalty");
+                            item["organic_charge_localization_reference_combination_index"] =
+                                molgr::metal::scoring::MetadataInt(candidate, "organic_charge_localization_reference_combination_index", -1);
                             item["organic_charge_localization_reference_penalty"] =
                                 molgr::metal::scoring::MetadataDouble(
                                     candidate,
@@ -1251,6 +1265,72 @@ namespace molgr
                 py::arg("total_radical_electrons") = 0,
                 py::kw_only(),
                 py::arg("config") = py::none());
+
+            reconstruct_with_metals.def(
+                "xyz2omol_candidates",
+                [](const std::string &xyz, int charge, int radicals, py::object config,
+                   std::optional<py::list> score_details, std::optional<py::function> visit)
+                {
+                    auto runtime_config = molgr::config::FromPython(config);
+                    std::vector<molgr::utils::MoleculeData> results;
+                    molgr::pipeline::reconstruct_with_metals::VisitRank visit_rank =
+                        [&](const auto &graph, auto &ligand, const auto *winner, const auto *representative) {
+                        auto data = molgr::utils::MoleculeDataFromOBMol(graph, true);
+                        if (score_details)
+                        {
+                            using namespace molgr::no_metals::selection;
+                            const auto key = NoMetalCandidateSelectionKey(ligand, runtime_config);
+                            const auto graph_key = NoMetalCandidateGraphTieBreakKey(ligand);
+                            py::gil_scoped_acquire acquire;
+                            py::dict row;
+                            row["ligand_charge_target"] = ligand.total_charge;
+                            row["ligand_unpaired_electron_target"] = ligand.total_radical_electrons;
+                            row["ligand_phase_history"] = ligand.phase_history;
+                            row["organic_selection_key"] = key;
+                            row["graph_tie_break_key"] = py::tuple(py::cast(graph_key));
+                            row["ligand_metrics"] = ranking_metrics(ligand.metadata);
+                            if (winner)
+                            {
+                                row["selection_key"] = std::get<std::string>(winner->metadata.at("selection_key"));
+                                row["metal_phase_history"] = winner->phase_history;
+                                py::list states;
+                                for (const auto &state : winner->metal_states)
+                                    states.append(py::make_tuple(state.idx - 1, state.symbol,
+                                                                 state.valence, state.radical_num));
+                                row["metal_states"] = std::move(states);
+                                row["metal_metrics"] = ranking_metrics(winner->metadata);
+                                py::dict comparison;
+                                for (const char *term : {"nitrosyl_geometry_penalty",
+                                         "metal_discordance_sulfur_bond_geometry_count",
+                                         "metal_discordance_unsaturated_organic_cation_count",
+                                         "metal_discordance_structural_count"})
+                                {
+                                    comparison[term] = molgr::metal::scoring::MetadataDouble(*representative, term);
+                                }
+                                row["ligand_comparison"] = std::move(comparison);
+                            }
+                            score_details->append(std::move(row));
+                        }
+                        if (visit)
+                        {
+                            py::gil_scoped_acquire acquire;
+                            return (*visit)(std::move(data)).template cast<bool>();
+                        }
+                        results.push_back(std::move(data));
+                        return true;
+                    };
+                    t_last_reconstruction_diagnostics.Reset();
+                    py::gil_scoped_release release;
+                    molgr::pipeline::reconstruct_with_metals::Xyz2OmolMolData(
+                        xyz, charge, radicals, runtime_config, &t_last_reconstruction_diagnostics,
+                        nullptr, visit_rank);
+                    return results;
+                },
+                "Return the selected graph and scored alternatives from the same search.",
+                py::arg("xyz_block"), py::arg("total_charge") = 0,
+                py::arg("total_radical_electrons") = 0, py::kw_only(),
+                py::arg("config") = py::none(), py::arg("score_details") = py::none(),
+                py::arg("visit") = py::none());
 
             m.def(
                 "get_last_reconstruction_diagnostics",
