@@ -51,11 +51,14 @@ if [[ ! -f "$cache/$archive" ]]; then
 fi
 echo "$lp_sha  $cache/$archive" | sha256sum -c
 tar -xf "$cache/$archive" -C "$work"
+# GCC 14+ rejects the implicit-int main in both upstream configure probes.
+# A failed isnan probe makes lp_solve redefine isnan before including math.h.
+sed -i "s/echo 'main()/echo 'int main(void)/g; s/^c=cc$/c='cc -std=gnu17'/" "$work/lp_solve_5.5/lpsolve55/ccc"
 (cd "$work/lp_solve_5.5/lpsolve55" && sh ccc)
 install -m 755 "$work"/lp_solve_5.5/lpsolve55/bin/*/liblpsolve55.so "$prefix/lib/"
 mkdir "$work/include"
 ln -s "$work/lp_solve_5.5" "$work/include/lpsolve"
-C_INCLUDE_PATH="$work/include" LIBRARY_PATH="$prefix/lib" LDFLAGS="-Wl,-rpath,$prefix/lib" \
+CFLAGS="${CFLAGS:-} -std=gnu17" C_INCLUDE_PATH="$work/include" LIBRARY_PATH="$prefix/lib" LDFLAGS="-Wl,-rpath,$prefix/lib" \
     uv pip install --python "$python" --no-build-isolation --no-deps "$work/lp_solve_python_3x/extra/Python"
 
 if [[ ! -f "$dest/ARC_REVISION" ]]; then
