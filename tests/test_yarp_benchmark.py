@@ -6,6 +6,7 @@ from benchmarks.dataset_xyz_benchmark.run import DATASET_METHOD_IDS
 from benchmarks.smiles_xyz_benchmark.methods import get_method_registry
 
 
+@pytest.mark.benchmark_integration
 def test_yarp_single_graph_and_ranked_prefix():
     assert "yarp" in DATASET_METHOD_IDS
     pytest.importorskip("yarp.yarpecule.lewis.lewis_structure")

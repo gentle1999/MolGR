@@ -273,6 +273,7 @@ def test_unified_worker_uses_only_input_state_and_compares_native_error_graph(re
     from benchmarks.dataset_xyz_benchmark import run as runner
     from benchmarks.dataset_xyz_benchmark.prepare import prepare
     from benchmarks.smiles_xyz_benchmark.methods.base import MethodRunOutput
+    from benchmarks.smiles_xyz_benchmark.methods.molgr_cpp import MolGRCppMethod
     from molgr import CONFIG
     from molgr.utils import equivalence
 
@@ -283,7 +284,11 @@ def test_unified_worker_uses_only_input_state_and_compares_native_error_graph(re
     target = Chem.Mol(zlib.decompress(base64.b64decode(row["native_graph"])))
     inputs, comparisons, messages = [], [], []
 
-    def reconstruct(case):
+    def reconstruct(self, case):
+        assert self.make_stereochemistry == manifest["benchmark"]["use_chirality"]
+        assert self.make_dative_bonds == (
+            not manifest["benchmark"]["ignore_metal_coordination_bonds"]
+        )
         inputs.append(dict(case))
         case["adapter_private_state"] = "must not leak out of warmup"
         return MethodRunOutput(
@@ -296,11 +301,7 @@ def test_unified_worker_uses_only_input_state_and_compares_native_error_graph(re
         comparisons.append(policy)
         return SimpleNamespace(decision=SimpleNamespace(value="equivalent"), reason="native graph")
 
-    monkeypatch.setattr(
-        runner,
-        "get_method_registry",
-        lambda ids: [SimpleNamespace(method_id="molgr_cpp", run=reconstruct)],
-    )
+    monkeypatch.setattr(MolGRCppMethod, "run", reconstruct)
     monkeypatch.setattr(equivalence, "evaluate_equivalence", compare)
     monkeypatch.setattr(runner.os, "sched_setaffinity", lambda *args: None, raising=False)
     monkeypatch.setattr(runner.os, "dup2", lambda *args: None)

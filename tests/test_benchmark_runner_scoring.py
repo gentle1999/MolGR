@@ -324,6 +324,7 @@ def test_missing_reference_is_unresolved_without_trusting_method_equivalence(
     assert summary["reference_unresolved_count"] == 1
 
 
+@pytest.mark.benchmark_integration
 def test_xyzgraph_explicit_hydrogen_geometry_keeps_methyl_radical() -> None:
     from benchmarks.smiles_xyz_benchmark.methods.xyzgraph_cheminf_full import _graph_to_rdkit_mol
 
@@ -340,7 +341,13 @@ def test_xyzgraph_explicit_hydrogen_geometry_keeps_methyl_radical() -> None:
     assert carbon.GetNumRadicalElectrons() == 1
 
 
-@pytest.mark.parametrize("method_id", ["rdkit_determine_bonds", "xyz2mol_tm_local"])
+@pytest.mark.parametrize(
+    "method_id",
+    [
+        "rdkit_determine_bonds",
+        pytest.param("xyz2mol_tm_local", marks=pytest.mark.benchmark_integration),
+    ],
+)
 def test_neutral_methyl_radical_without_charge_assignment_error(method_id: str) -> None:
     if method_id == "xyz2mol_tm_local":
         pytest.importorskip("xyz2mol_tm.huckel_to_smiles.xyz2mol_local")
@@ -366,6 +373,7 @@ def test_fragment_assignment_uses_charge_and_spin(charge, radicals, charged_frag
     assert allow_charged_fragments(charge, radicals) is charged_fragments
 
 
+@pytest.mark.benchmark_integration
 def test_xyz2mol_radical_valences_do_not_leak_into_the_next_call(monkeypatch):
     upstream = pytest.importorskip("xyz2mol_tm.huckel_to_smiles.xyz2mol_local")
     baseline = upstream.atomic_valence

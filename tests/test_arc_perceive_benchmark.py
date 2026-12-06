@@ -37,6 +37,7 @@ def test_optional_methods_are_registered_without_their_dependencies(monkeypatch)
         ),
     ],
 )
+@pytest.mark.benchmark_integration
 def test_arc_preserves_explicit_atoms_charge_and_radicals(xyz, charge, multiplicity):
     pytest.importorskip("arc")
     method = next(m for m in get_method_registry() if m.method_id == "arc_perceive")
@@ -48,6 +49,7 @@ def test_arc_preserves_explicit_atoms_charge_and_radicals(xyz, charge, multiplic
     assert atoms[0].GetNumRadicalElectrons() == multiplicity - 1
 
 
+@pytest.mark.benchmark_integration
 def test_arc_clar_resonance_in_benchmark_environment():
     pytest.importorskip("arc")
     from arc.molecule import Molecule
