@@ -59,7 +59,33 @@ with open("failed.csv", "w", encoding="utf-8", newline="") as failures:
                 writer.writerow([request.request_id, status.stage, status.code.value, status.message])
 ```
 
-### Process-based parallelism
+## Get the top k candidates for each structure
+
+Use `iter_xyz_to_rdmol_candidates_batch` to obtain a list of RDKit molecules in MolGR rank order for each request. This batch includes a copper complex and a chloride ion.
+
+```python
+from molgr import ReconstructionBatchRequest, iter_xyz_to_rdmol_candidates_batch
+
+cucl2 = "3\nCuCl2\nCl -2 0 0\nCu 0 0 0\nCl 2 0 0\n"
+chloride = "1\nchloride\nCl 0 0 0\n"
+requests = [
+    ReconstructionBatchRequest(cucl2, 0, 2, request_id="CuCl2"),
+    ReconstructionBatchRequest(chloride, -1, 1, request_id="Cl"),
+]
+for request, candidates, status in iter_xyz_to_rdmol_candidates_batch(
+    requests, top_k=2, ordered=True
+):
+    if status is not None:
+        print(request.request_id, status.code.value, status.message)
+        continue
+    print(request.request_id, len(candidates))
+```
+
+The example prints `CuCl2 2` and `Cl 1`. Each frame has its own limit. Duplicate or rejected graphs are skipped, so a frame can have fewer than k candidates. If a frame yields no valid graph, its list is empty and its status carries the diagnostic.
+
+The default C++ worker pool searches frames in parallel. As each frame is consumed, ranks are advanced, finalized in RDKit and deduplicated until the list reaches `top_k` or the pool is exhausted. Here `ordered=True` controls frame order. For per-rank diagnostics, pass `return_score_details=True` and unpack `for mol, details in candidates`.
+
+## Process-based parallelism
 
 Windows sets `config.cpp_backend.max_threads=1` by default; this is not a mandatory cap. Explicit batch `max_workers` takes precedence over that configuration. For parallel processing on Windows, Linux, or macOS, use multiple processes with one MolGR thread per process.
 

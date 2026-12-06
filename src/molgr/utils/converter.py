@@ -576,6 +576,7 @@ class _RankedAtomTemplate:
         if reuse:
             # Geometry, property presence and ordered endpoints match the
             # pristine graph. These edits specify every remaining input field.
+            assert self._graph is not None  # Stored together with the native base record.
             self._pending = (tuple(edits), tuple(bond_edits))
             if self._pending in self._completed:
                 return False

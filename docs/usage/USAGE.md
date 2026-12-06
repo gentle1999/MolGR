@@ -24,6 +24,25 @@ mol = xyz_to_rdmol(
 
 Both backends use the installed native extension. The postprocessing flags are independent of the charge and spin targets and the optional SMILES graph check.
 
+## Compare electronic assignments for one structure
+
+For neutral doublet CuCl₂, inspect the formal charge and unpaired electron count assigned to copper in each of the first two candidates.
+
+```python
+from molgr import xyz_to_rdmol_candidates
+
+xyz = "3\nCuCl2\nCl -2 0 0\nCu 0 0 0\nCl 2 0 0\n"
+rows = xyz_to_rdmol_candidates(xyz, total_charge=0, spin_multiplicity=2,
+                               top_k=2, return_score_details=True)
+for mol, details in rows:
+    cu = details.trace.metal_states[0]
+    print(details.rank, cu.formal_charge, cu.unpaired_electrons)
+```
+
+The output is `1 2 1` followed by `2 1 0`. The first column is the rank. The other columns describe the electronic assignment to copper in that graph. By default each item is an RDKit molecule with coordinates. Set `return_score_details=True` to inspect its selection criteria.
+
+`top_k` limits the number of distinct finalized graphs per frame. Use `next(rows, None)` for one candidate or `list(rows)` to keep the remaining candidates. The generator is single-pass. Call `rows.close()` if you stop early. Omit `top_k` to exhaust the valid distinct graphs in the search pool.
+
 ## Configure a call independently
 
 ```python

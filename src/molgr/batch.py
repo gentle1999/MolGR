@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 from dataclasses import dataclass
 from typing import Any, Iterable, Iterator, Literal, NamedTuple, Sequence
 
 from rdkit import Chem
 
 from molgr._native_types import NativeBatchResult
+from molgr.candidates import RankedCandidate
 from molgr.config import CONFIG, MolGRConfig
 from molgr.diagnostics import (
     ReconstructionDiagnostics,
@@ -17,9 +19,12 @@ from molgr.diagnostics import (
 )
 from molgr.interface import (
     _finalize_rdmol,
+    _finalized_candidates,
     _should_return_suspicious_on_reconstruction_failure,
     _suspicious_rdmol_from_input_xyz,
+    _validate_top_k,
     xyz_to_rdmol,
+    xyz_to_rdmol_candidates,
 )
 from molgr.process_guard import ensure_current_process
 from molgr.utils.converter import mol_data_to_rdkit
@@ -118,6 +123,22 @@ def _normalize_request(
         total_charge=int(value[1]),
         spin_multiplicity=int(value[2]),
     )
+
+
+def _batch_requests(requests, backend, max_workers, queue_size) -> list[ReconstructionBatchRequest]:
+    if queue_size < 1:
+        raise ValueError("queue_size must be >= 1")
+    if max_workers is not None and max_workers < 1:
+        raise ValueError("max_workers must be >= 1 when provided")
+    if backend not in ("cpp", "python"):
+        raise ValueError(f"Unknown backend: {backend}")
+    if backend == "python" and max_workers not in (None, 1):
+        raise ValueError("backend='python' only supports max_workers=1")
+    return [_normalize_request(value) for value in requests]
+
+
+def _native_requests(requests):
+    return [(r.xyz_block, r.total_charge, r.spin_multiplicity - 1) for r in requests]
 
 
 def _diagnostics_from_suspicious_mol(
@@ -221,12 +242,8 @@ def _iter_cpp_batch(
     kekulize: bool,
     raise_on_error: bool,
 ) -> Iterator[ReconstructionBatchResult]:
-    native_requests = [
-        (request.xyz_block, request.total_charge, request.spin_multiplicity - 1)
-        for request in requests
-    ]
     native_iterator = core.pipeline.reconstruct_with_metals.batch_xyz2omol(
-        native_requests,
+        _native_requests(requests),
         config=config,
         max_workers=0 if max_workers is None else max_workers,
         queue_size=queue_size,
@@ -361,14 +378,8 @@ def iter_xyz_to_rdmol_batch(
 
     ensure_current_process("molgr.iter_xyz_to_rdmol_batch")
     resolved_config = CONFIG if config is None else config
-    if queue_size < 1:
-        raise ValueError("queue_size must be >= 1")
-    if max_workers is not None and max_workers < 1:
-        raise ValueError("max_workers must be >= 1 when provided")
+    normalized_requests = _batch_requests(requests, backend, max_workers, queue_size)
     if backend == "python":
-        if max_workers not in (None, 1):
-            raise ValueError("backend='python' only supports max_workers=1")
-        normalized_requests = [_normalize_request(value) for value in requests]
         yield from _iter_python_batch(
             normalized_requests,
             config=resolved_config,
@@ -378,9 +389,6 @@ def iter_xyz_to_rdmol_batch(
             raise_on_error=raise_on_error,
         )
         return
-    if backend != "cpp":
-        raise ValueError(f"Unknown backend: {backend}")
-    normalized_requests = [_normalize_request(value) for value in requests]
     yield from _iter_cpp_batch(
         normalized_requests,
         config=resolved_config,
@@ -394,8 +402,153 @@ def iter_xyz_to_rdmol_batch(
     )
 
 
+class RankedBatchResult(NamedTuple):
+    """One input, its accepted candidates in rank order, and any frame-level failure.
+
+    With score details enabled, each entry in candidates is a RankedCandidate.
+    An empty list has a diagnostic in status. Successful frames have status None.
+    """
+
+    input: ReconstructionBatchRequest
+    candidates: list[Chem.Mol | RankedCandidate]
+    status: ReconstructionDiagnostics | None
+
+
+def iter_xyz_to_rdmol_candidates_batch(
+    requests: Iterable[ReconstructionBatchRequest | Sequence[object]],
+    *,
+    top_k: int | None = None,
+    return_score_details: bool = False,
+    backend: Literal["cpp", "python"] = "cpp",
+    max_workers: int | None = None,
+    queue_size: int = 16,
+    ordered: bool = False,
+    make_dative_bonds: bool = True,
+    make_stereochemistry: bool = True,
+    kekulize: bool = True,
+    config: MolGRConfig | None = None,
+    raise_on_error: bool = False,
+) -> Iterator[RankedBatchResult]:
+    r"""Yield one ranked candidate list per XYZ frame.
+
+    Parameters
+    ----------
+    requests : iterable
+        Finite collection of ReconstructionBatchRequest objects or triples
+        (XYZ text in angstroms, total charge, spin multiplicity).
+    top_k : int or None, default None
+        Maximum distinct finalized graphs per frame. None exhausts each pool.
+    return_score_details : bool, default False
+        Emit RankedCandidate(mol, details) entries instead of plain RDKit molecules.
+    backend : {"cpp", "python"}, default "cpp"
+        Search frames in the native worker pool or serially with Python.
+    max_workers : int or None, default None
+        Native worker limit. None follows the configuration. Python accepts None or 1.
+    queue_size : int, default 16
+        Positive native result queue size. All input requests are collected first.
+    ordered : bool, default False
+        Yield C++ frames in completion order, or input order if True.
+        Candidate order within a frame always follows MolGR ranking.
+    make_dative_bonds, make_stereochemistry, kekulize : bool, default True
+        Infer coordination bonds, assign stereo and localize aromatic bonds,
+        respectively, as in xyz_to_rdmol_candidates.
+    config : MolGRConfig or None
+        Settings for the batch. None copies the global CONFIG at iteration start.
+    raise_on_error : bool, default False
+        Raise ReconstructionError carrying the failed request instead of yielding its status.
+
+    Yields
+    ------
+    RankedBatchResult
+        (input, candidates, status). The list can be shorter than top_k.
+        A failed frame has an empty list and a diagnostic, including when no
+        graph passes finalization. Suspicious fallback graphs are skipped.
+
+    Examples
+    --------
+    >>> from molgr import iter_xyz_to_rdmol_candidates_batch
+    >>> xyz = "1\nchloride\nCl 0 0 0\n"
+    >>> (item,) = iter_xyz_to_rdmol_candidates_batch([(xyz, -1, 1)], top_k=3)
+    >>> len(item.candidates), item.status
+    (1, None)
+    """
+    ensure_current_process("molgr.iter_xyz_to_rdmol_candidates_batch")
+    _validate_top_k(top_k)
+    items = _batch_requests(requests, backend, max_workers, queue_size)
+    cfg = deepcopy(CONFIG if config is None else config)
+    native = None
+    if backend == "cpp":
+        native = core.pipeline.reconstruct_with_metals.batch_xyz2omol_candidates(
+            _native_requests(items),
+            config=cfg,
+            max_workers=max_workers or 0,
+            queue_size=queue_size,
+            ordered=ordered,
+            score_details=return_score_details,
+        )
+
+    try:
+        for index in range(len(items)):
+            raw = next(native) if native is not None else None
+            request = items[raw["index"] if raw is not None else index]
+            candidates: list[Chem.Mol | RankedCandidate] = []
+            status = None
+            try:
+                if raw is None:
+                    candidates = list(
+                        xyz_to_rdmol_candidates(
+                            request.xyz_block,
+                            request.total_charge,
+                            request.spin_multiplicity,
+                            backend="python",
+                            top_k=top_k,
+                            return_score_details=return_score_details,
+                            config=cfg,
+                            make_dative_bonds=make_dative_bonds,
+                            make_stereochemistry=make_stereochemistry,
+                            kekulize=kekulize,
+                        )
+                    )
+                elif raw["diagnostics"]:
+                    status = ReconstructionDiagnostics.from_mapping(
+                        raw["diagnostics"], backend="cpp"
+                    )
+                else:
+                    candidates = list(
+                        _finalized_candidates(
+                            raw["records"],
+                            raw["score_details"],
+                            request.xyz_block,
+                            "cpp",
+                            cfg,
+                            top_k,
+                            make_dative_bonds,
+                            make_stereochemistry,
+                            kekulize,
+                        )
+                    )
+            except ReconstructionError as exc:
+                status = exc.diagnostics
+            del raw  # Release the unconsumed native pool before yielding this frame.
+            if not candidates and status is None:
+                status = ReconstructionDiagnostics(
+                    code=ReconstructionFailureCode.NO_VALID_RECONSTRUCTION,
+                    stage="reconstruction",
+                    backend=backend,
+                    message="No valid ranked graph was returned.",
+                )
+            if status is not None and raise_on_error:
+                raise ReconstructionError(status, request=request)
+            yield RankedBatchResult(request, candidates, status)
+    finally:
+        if native is not None:
+            native.close()
+
+
 __all__ = [
     "ReconstructionBatchRequest",
     "ReconstructionBatchResult",
     "iter_xyz_to_rdmol_batch",
+    "RankedBatchResult",
+    "iter_xyz_to_rdmol_candidates_batch",
 ]

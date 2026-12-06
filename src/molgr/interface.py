@@ -952,8 +952,7 @@ def xyz_to_rdmol_candidates(
     2
     """
     ensure_current_process("molgr.xyz_to_rdmol_candidates")
-    if top_k is not None and (type(top_k) is not int or top_k < 1):
-        raise ValueError("top_k must be a positive integer or None")
+    _validate_top_k(top_k)
     if backend not in ("cpp", "python"):
         raise ValueError(f"Unknown backend: {backend}")
     _validate_request(xyz_block, total_charge, spin_multiplicity, backend)
@@ -977,77 +976,101 @@ def xyz_to_rdmol_candidates(
     except Exception as exc:
         raise ReconstructionError(_diagnostics_from_exception(exc, backend=backend)) from exc
 
-    def finalized() -> Generator[Chem.Mol | RankedCandidate, None, None]:
-        convert = mol_data_to_rdkit if backend == "cpp" else pybel_to_rdmol
-        geometry_cache: _CoordinationCache | None = {} if make_dative_bonds and top_k != 1 else None
-        template = (
-            _RankedAtomTemplate()
-            if backend == "cpp" and kekulize and not make_stereochemistry and not make_dative_bonds
-            else None
-        )
-        seen = set()
-        rank = 0
-        nonlocal records
-        raw = iter(records)
-        del records
-        selection_round = 0
-        while True:
-            ensure_current_process("molgr.xyz_to_rdmol_candidates")
-            try:
-                record = next(raw)
-            except StopIteration:
-                return
-            except Exception as exc:
-                raise ReconstructionError(
-                    _diagnostics_from_exception(exc, backend=backend)
-                ) from exc
-            selection_round += 1
-            try:
-                prepared = template.convert(record) if template is not None else None
-                if prepared is False:
-                    continue
-                graph, radicals = prepared if prepared is not None else (convert(record), None)
-                mol = _finalize_rdmol(
-                    graph,
-                    xyz_block,
-                    backend=backend,
-                    config=cfg,
-                    make_dative_bonds=make_dative_bonds,
-                    make_stereochemistry=make_stereochemistry,
-                    kekulize=kekulize,
-                    geometry_cache=geometry_cache,
-                    localized_radicals=radicals,
-                )
-            except (ReconstructionError, ValueError, RuntimeError):
-                continue
-            if mol.HasProp("_MolGRReconstructionStatus"):
-                continue
-            if top_k != 1:
-                if backend == "python" and kekulize and not make_dative_bonds:
-                    key = _candidate_atom_key(mol), _integer_bond_key(mol)
-                else:
-                    key = _ranked_graph_key(mol, template if prepared is not None else None)
-                if (
-                    template is not None
-                    and prepared is not None
-                    and not cfg.interface.require_smiles_roundtrip
-                ):
-                    template.mark_finalized()
-                if key in seen:
-                    continue
-                seen.add(key)
-            rank += 1
-            if rank == top_k:
-                # Release the pending backend pool before suspending at the final yield.
-                raw = iter(())
-            if snapshots is None:
-                yield mol
-            else:
-                details = CandidateScoreDetails._from_snapshot(
-                    snapshots[selection_round - 1], rank, selection_round, backend
-                )
-                yield RankedCandidate(mol, details)
-            if rank == top_k:
-                return
+    return _finalized_candidates(
+        records,
+        snapshots,
+        xyz_block,
+        backend,
+        cfg,
+        top_k,
+        make_dative_bonds,
+        make_stereochemistry,
+        kekulize,
+    )
 
-    return finalized()
+
+def _validate_top_k(top_k: int | None) -> None:
+    if top_k is not None and (type(top_k) is not int or top_k < 1):
+        raise ValueError("top_k must be a positive integer or None")
+
+
+def _finalized_candidates(
+    records,
+    snapshots: list[dict] | None,
+    xyz_block: str,
+    backend: Literal["cpp", "python"],
+    cfg: MolGRConfig,
+    top_k: int | None,
+    make_dative_bonds: bool,
+    make_stereochemistry: bool,
+    kekulize: bool,
+) -> Generator[Chem.Mol | RankedCandidate, None, None]:
+    """Advance raw ranks until k distinct finalized graphs have passed all output checks."""
+    convert = mol_data_to_rdkit if backend == "cpp" else pybel_to_rdmol
+    geometry_cache: _CoordinationCache | None = {} if make_dative_bonds and top_k != 1 else None
+    template = (
+        _RankedAtomTemplate()
+        if backend == "cpp" and kekulize and not make_stereochemistry and not make_dative_bonds
+        else None
+    )
+    seen = set()
+    rank = 0
+    raw = iter(records)
+    del records
+    selection_round = 0
+    while True:
+        ensure_current_process("molgr.xyz_to_rdmol_candidates")
+        try:
+            record = next(raw)
+        except StopIteration:
+            return
+        except Exception as exc:
+            raise ReconstructionError(_diagnostics_from_exception(exc, backend=backend)) from exc
+        selection_round += 1
+        try:
+            prepared = template.convert(record) if template is not None else None
+            if prepared is False:
+                continue
+            graph, radicals = prepared if prepared is not None else (convert(record), None)
+            mol = _finalize_rdmol(
+                graph,
+                xyz_block,
+                backend=backend,
+                config=cfg,
+                make_dative_bonds=make_dative_bonds,
+                make_stereochemistry=make_stereochemistry,
+                kekulize=kekulize,
+                geometry_cache=geometry_cache,
+                localized_radicals=radicals,
+            )
+        except (ReconstructionError, ValueError, RuntimeError):
+            continue
+        if mol.HasProp("_MolGRReconstructionStatus"):
+            continue
+        if top_k != 1:
+            if backend == "python" and kekulize and not make_dative_bonds:
+                key = _candidate_atom_key(mol), _integer_bond_key(mol)
+            else:
+                key = _ranked_graph_key(mol, template if prepared is not None else None)
+            if (
+                template is not None
+                and prepared is not None
+                and not cfg.interface.require_smiles_roundtrip
+            ):
+                template.mark_finalized()
+            if key in seen:
+                continue
+            seen.add(key)
+        rank += 1
+        if rank == top_k:
+            # Release the pending backend pool before suspending at the final yield.
+            raw = iter(())
+        if snapshots is None:
+            yield mol
+        else:
+            details = CandidateScoreDetails._from_snapshot(
+                snapshots[selection_round - 1], rank, selection_round, backend
+            )
+            yield RankedCandidate(mol, details)
+        if rank == top_k:
+            return

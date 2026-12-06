@@ -114,8 +114,10 @@ namespace molgr::pipeline::reconstruct_batch
             const molgr::config::MolGRConfig &config,
             std::size_t max_workers,
             std::size_t queue_size_in,
-            bool ordered_in)
+            bool ordered_in,
+            std::optional<bool> rank_diagnostics_in)
             : requests(std::move(requests_in)),
+              rank_diagnostics(rank_diagnostics_in),
               ordered(ordered_in),
               queue_size(std::max<std::size_t>(1, queue_size_in))
         {
@@ -168,8 +170,20 @@ namespace molgr::pipeline::reconstruct_batch
 
             try
             {
+                if (rank_diagnostics.has_value())
+                {
+                    result.ranked.emplace(RankedBatchCursor{{}, worker_config, *rank_diagnostics});
+                }
                 if (!ValidateElectronicTarget(request, &result.diagnostics))
                 {
+                    return result;
+                }
+                if (result.ranked)
+                {
+                    reconstruct_with_metals::Xyz2OmolMolData(
+                        request.xyz_block, request.total_charge, request.total_radical_electrons,
+                        worker_config, &result.diagnostics, nullptr, {}, *rank_diagnostics,
+                        &result.ranked->next);
                     return result;
                 }
                 result.molecule = molgr::pipeline::reconstruct_with_metals::Xyz2OmolMolData(
@@ -350,6 +364,7 @@ namespace molgr::pipeline::reconstruct_batch
         std::vector<ReconstructionBatchRequest> requests;
         molgr::config::MolGRConfig worker_config;
         std::size_t worker_count = 0;
+        std::optional<bool> rank_diagnostics;
         bool ordered = false;
         std::size_t queue_size = 1;
         std::size_t buffered_capacity = 1;
@@ -372,9 +387,10 @@ namespace molgr::pipeline::reconstruct_batch
         const molgr::config::MolGRConfig &config,
         std::size_t max_workers,
         std::size_t queue_size,
-        bool ordered)
+        bool ordered,
+        std::optional<bool> rank_diagnostics)
         : impl_(std::make_unique<Impl>(
-              std::move(requests), config, max_workers, queue_size, ordered))
+              std::move(requests), config, max_workers, queue_size, ordered, rank_diagnostics))
     {
         molgr::EnsureCurrentProcess("molgr.pipeline.reconstruct_with_metals.batch_xyz2omol");
     }

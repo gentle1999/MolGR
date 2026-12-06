@@ -59,7 +59,33 @@ with open("failed.csv", "w", encoding="utf-8", newline="") as failures:
                 writer.writerow([request.request_id, status.stage, status.code.value, status.message])
 ```
 
-### 多进程并行
+## 批量获取每个结构的前 k 个候选
+
+使用 `iter_xyz_to_rdmol_candidates_batch`，为每个请求取得按 MolGR 判据排序的 RDKit 分子列表。下面的批次同时包含铜配合物和氯离子。
+
+```python
+from molgr import ReconstructionBatchRequest, iter_xyz_to_rdmol_candidates_batch
+
+cucl2 = "3\nCuCl2\nCl -2 0 0\nCu 0 0 0\nCl 2 0 0\n"
+chloride = "1\nchloride\nCl 0 0 0\n"
+requests = [
+    ReconstructionBatchRequest(cucl2, 0, 2, request_id="CuCl2"),
+    ReconstructionBatchRequest(chloride, -1, 1, request_id="Cl"),
+]
+for request, candidates, status in iter_xyz_to_rdmol_candidates_batch(
+    requests, top_k=2, ordered=True
+):
+    if status is not None:
+        print(request.request_id, status.code.value, status.message)
+        continue
+    print(request.request_id, len(candidates))
+```
+
+预期输出为 `CuCl2 2` 和 `Cl 1`。每个结构独立计数，重复或未通过后处理的图会跳过。有些结构只有一个有效候选。若一张有效图都没有，返回空列表和该请求的诊断。
+
+默认使用 C++ 工作池并行搜索各帧的候选池。取出一帧时逐名完成排序、RDKit 后处理和去重，凑满 `top_k` 或候选耗尽后交付整帧列表。上例中的 `ordered=True` 控制帧的返回顺序。需要逐名诊断时，传入 `return_score_details=True`，按 `for mol, details in candidates` 解包。
+
+## 多进程并行
 
 Windows 下 `config.cpp_backend.max_threads` 默认为 `1`，并非强制上限；显式传入批处理 `max_workers` 会优先于该配置。在 Windows、Linux 和 macOS 上，都可以通过多个进程并行处理，同时让每个进程内的 MolGR 保持单线程。
 

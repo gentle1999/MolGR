@@ -581,3 +581,63 @@ def test_incremental_metal_votes_match_fresh_votes_on_geometry_fixtures(monkeypa
         scoring._PoolUpdates, "voter", lambda self, source, factory: factory(source)
     )
     assert actual == run()
+
+
+@pytest.mark.parametrize("backend", ["cpp", "python"])
+def test_batch_ranks_match_single_frame_graphs_and_diagnostics(backend):
+    from rdkit import Chem
+
+    from molgr import ReconstructionBatchRequest, iter_xyz_to_rdmol_candidates_batch
+
+    requests = [
+        ReconstructionBatchRequest(PALLADIUM, request_id="palladium"),
+        ReconstructionBatchRequest(NITRATE, -1, request_id="nitrate"),
+        ReconstructionBatchRequest(NITRATE, -1, 2, request_id="invalid-spin"),
+    ]
+    options = {"backend": backend, "top_k": 3, "return_score_details": True}
+    batch = iter_xyz_to_rdmol_candidates_batch(
+        iter(requests),
+        **options,
+        max_workers=2 if backend == "cpp" else 1,
+        ordered=True,
+        queue_size=1,
+    )
+    items = list(batch)
+    assert [item.input for item in items] == requests
+    flags = Chem.PropertyPickleOptions.AllProps | Chem.PropertyPickleOptions.CoordsAsDouble
+    for item in items[:2]:
+        assert item.status is None
+        frame = item.input
+        expected = list(xyz_to_rdmol_candidates(frame.xyz_block, frame.total_charge, **options))
+        assert len(expected) >= 2
+        assert [(r.mol.ToBinary(flags), r.details) for r in item.candidates] == [
+            (r.mol.ToBinary(flags), r.details) for r in expected
+        ]
+    assert items[-1].candidates == []
+    assert items[-1].status.code.value == "INVALID_ELECTRONIC_TARGET"
+    with pytest.raises(ReconstructionError) as failure:
+        list(
+            iter_xyz_to_rdmol_candidates_batch(requests[-1:], backend=backend, raise_on_error=True)
+        )
+    assert failure.value.request is requests[-1]
+
+
+def test_ranked_native_batch_refills_after_rejected_rank(monkeypatch):
+    from molgr import interface, iter_xyz_to_rdmol_candidates_batch
+
+    original = interface._finalize_rdmol
+    calls = 0
+
+    def reject_first(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise ValueError("rejected first rank")
+        return original(*args, **kwargs)
+
+    second = list(xyz_to_rdmol_candidates(NITRATE, -1, top_k=2))[1]
+    monkeypatch.setattr(interface, "_finalize_rdmol", reject_first)
+    (item,) = iter_xyz_to_rdmol_candidates_batch([(NITRATE, -1, 1)], top_k=1)
+    assert item.status is None and len(item.candidates) == 1
+    assert signature(item.candidates[0]) == signature(second)
+    assert calls == 2

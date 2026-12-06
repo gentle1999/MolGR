@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional, Tuple, TypedDict
+from typing import Dict, Iterator, List, Optional, Tuple, TypedDict
 
 from molgr import _core
 
@@ -26,6 +26,15 @@ class NativeBatchResult(TypedDict):
     index: int
     molecule_data: Optional[_core.utils.MoleculeData]
     diagnostics: NativeDiagnostics
+
+
+class NativeRankedBatchResult(TypedDict):
+    """An indexed native cursor and its optional per-rank score snapshots."""
+
+    index: int
+    diagnostics: NativeDiagnostics
+    records: Iterator[_core.utils.MoleculeData]
+    score_details: Optional[List[dict]]
 
 
 class NativeGraphSummary(TypedDict):
