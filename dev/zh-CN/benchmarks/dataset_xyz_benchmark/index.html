@@ -1700,7 +1700,7 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.dataset_xyz_b
 <summary>核对发布版覆盖范围、文件和署名</summary>
 <p>发布版共有 74,547 个输入，72,040 个有原生 Lewis 参考图。其余 2,507 个只进入覆盖统计，包括 1,189 个硼簇、354 个硼氢桥、770 个缺氢输入和 194 个因电子态证据被排除的输入。发布版收录的单重态配体双自由基照常参与评分。</p>
 <ul>
-<li><strong>输入与参考图。</strong> 重建只接收 XYZ、源电荷和多重度。评分直接读取校正发布版的原生 Lewis 图。上游原始 SMILES 由 xyz2mol_tm 的 Hückel 方法生成，仓库自带的离线样例是校正发布版的回归子集。<a href="https://github.com/uiocompcat/tmQMg#data">原始数据说明</a> · <a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/tests/data/tmqmg/README.md">离线样例</a></li>
+<li><strong>输入与参考图。</strong> 重建只接收 XYZ、源电荷和多重度。评分直接读取校正发布版的原生 Lewis 图。上游原始 SMILES 由 xyz2mol_tm 的 Hückel 方法生成，仓库自带的离线样例是校正发布版的回归子集。<a href="https://github.com/uiocompcat/tmQMg#data">原始数据说明</a> · <a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/tests/data/tmqmg/README.md">离线样例</a></li>
 <li><strong>文件校验。</strong> Layout v4 需要完整的 <code>data/*.sdf</code> 和 <code>evidence/inputs/</code> 下的 XYZ、JSONL。清单路径相对于发布仓库根目录，清单 SHA-256 为 <code>ea04563079dfe4344601f6c896e36c24a847a69e4f320ec4f906a69203c3faf3</code>。导入器验证清单、所读分片、XYZ 身份和原生图哈希，完整导入还核对发布总数。</li>
 <li><strong>小规模试跑。</strong> 在准备命令中加 <code>--limit-molecules 10</code>，并使用新的输入库和结果目录。它按来源顺序取前 10 个母分子，其中可能包含排除项。</li>
 <li><strong>数据署名。</strong> 新增 Lewis 标注使用 CC BY 4.0。引用 tmQMg 和 tmQMg-Corrected，注明发布版及所作修改。<a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md">数据许可与署名要求</a></li>

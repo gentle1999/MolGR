@@ -2041,7 +2041,7 @@
 <li><a href="#rule-cyclic-cumulene-angles-and-metal-coordination">环内累积双键的角度与金属配位</a></li>
 <li><a href="#rule-compact-planar-six-membered-nitrogen-rings">紧凑平面含氮六元环</a></li>
 <li><a href="#rule-what-enters-structural-discordance">结构失谐分包含哪些项</a></li>
-<li><a href="#rule-reference-groups-for-spin-and-two-electron-centers">自旋预算和双电子中心的分组基准</a></li>
+<li><a href="#rule-reference-groups-for-spin-and-two-electron-centers">按首轮配体电子分配固定电荷局域化参照</a></li>
 <li><a href="#rule-charge-localization-tolerance">电荷局域化容差</a></li>
 <li><a href="#rule-topology-geometry-uff-and-ties">拓扑、几何、UFF 与平局处理</a></li>
 </ul>
@@ -2123,7 +2123,7 @@
 <figure>
 <p><a href="../../../docs/assets/search-rules/formate.svg"><img alt="钠在上方时，上方氧得到单键和负电荷；钠移到下方后，单键和负电荷随之换到下方氧。" src="../../../docs/assets/search-rules/formate.svg" /></a></p>
 </figure>
-<p>如果钠离两个氧都很远，两氧都在外圈，略微靠近钠也没有优先权。两条 C–O 键的长度若已明显不同，则保留原来的键级判断。图中关闭了配位键补全，以便直接观察配体内部的变化。<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/tests/test_coordinated_anion.py">甲酸根对照测试</a></p>
+<p>如果钠离两个氧都很远，两氧都在外圈，略微靠近钠也没有优先权。两条 C–O 键的长度若已明显不同，则保留原来的键级判断。图中关闭了配位键补全，以便直接观察配体内部的变化。<a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/tests/test_coordinated_anion.py">甲酸根对照测试</a></p>
 <details class="rule">
 <summary id="rule-how-is-the-initial-metal-free-graph-prepared">无金属图的初始建键顺序</summary>
 <ol>
@@ -2132,7 +2132,7 @@
 <li>为当前键图推断初始形式电荷和未配对电子（<code>fresh_omol_charge_radical_initial</code>）。</li>
 <li>用目标电荷减去当前所有原子的形式电荷之和，得到<strong>剩余电荷预算</strong>。例如目标为 −2、图上已有 −1，就还要分配 −1。随后每调整一处键级或电子分配，都据此更新剩余量。</li>
 </ol>
-<p><a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/fallback/utils/no_metals/preparation.py">Python 实现</a> · <a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/cpp/src/utils/no_metals/preparation.cpp">C++ 实现</a></p>
+<p><a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/src/molgr/fallback/utils/no_metals/preparation.py">Python 实现</a> · <a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/src/cpp/src/utils/no_metals/preparation.cpp">C++ 实现</a></p>
 </details>
 <details class="rule">
 <summary id="rule-when-can-the-carboxylate-oxygens-exchange-assignments">两个氧何时可以交换单键和负电荷</summary>
@@ -2150,11 +2150,11 @@
 <figure>
 <p><a href="../../../docs/assets/search-rules/phosphoranide.svg"><img alt="BUBNUK 的完整分子和四配位磷的局部放大。两轴向氧接近共线，本例最终选中 P⁻。" src="../../../docs/assets/search-rules/phosphoranide.svg" /></a></p>
 </figure>
-<p>保持输入的总电荷和单重态，两个后端都选中 Pd 的形式电荷为 +2、这个磷为 −1 的结构。<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/tests/test_cpp_python_metal_candidate_parity.py">BUBNUK 回归测试</a></p>
+<p>保持输入的总电荷和单重态，两个后端都选中 Pd 的形式电荷为 +2、这个磷为 −1 的结构。<a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/tests/test_cpp_python_metal_candidate_parity.py">BUBNUK 回归测试</a></p>
 <details class="rule">
 <summary id="rule-when-does-preparation-retain-another-seed">何时保留额外种子</summary>
 <p>若坐标也支持另一种起始画法（如图中的 P⁻），MolGR 保留两张起始图，各自继续尝试。</p>
-<p>两张图的目标电荷和自旋相同，但起点已经分出去的电荷可能不同，剩余预算要分别计算。若种子指定某处的键级或电子状态，后续校验还要核对该处。最后把各个种子找到的有效配体交给金属态评分。<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/fallback/utils/coordination_seeds.py">配位种子生成规则</a></p>
+<p>两张图的目标电荷和自旋相同，但起点已经分出去的电荷可能不同，剩余预算要分别计算。若种子指定某处的键级或电子状态，后续校验还要核对该处。最后把各个种子找到的有效配体交给金属态评分。<a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/src/molgr/fallback/utils/coordination_seeds.py">配位种子生成规则</a></p>
 </details>
 <details class="rule">
 <summary id="rule-four-coordinate-phosphorus-and-the-seed-limit">四配位磷的键角、键长与种子数上限</summary>
@@ -2216,7 +2216,7 @@ C⁻=C⁻ 种子消费这两个负电荷，同时保留原有闭键种子。</p>
 <figure>
 <p><a href="../../../docs/assets/search-rules/recovery.svg"><img alt="两个种子分别在主搜索和加深搜索首次成功，各自跳过后续重试。" src="../../../docs/assets/search-rules/recovery.svg" /></a></p>
 </figure>
-<p>只有前面各层都为空，才按配置加深、放宽遍历。仍无结果时，先尝试恢复畸变的 π 键（T1），最后才尝试断键（T2）。<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/tests/test_recovery_search_budget.py">搜索停止条件测试</a></p>
+<p>只有前面各层都为空，才按配置加深、放宽遍历。仍无结果时，先尝试恢复畸变的 π 键（T1），最后才尝试断键（T2）。<a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/tests/test_recovery_search_budget.py">搜索停止条件测试</a></p>
 <h3 id="共振遍历顺序与去重">共振遍历顺序与去重</h3>
 <p>以烯丙基自由基为例，<code>·CH₂–CH=CH₂ ↔ CH₂=CH–CH₂·</code>。圆点代表一个未配对电子。从左式换到右式，原子位置不变，双键和圆点换了位置。这算一步<strong>共振迁移</strong>。从一个起始结构出发，依次尝试这样的迁移，就是这里所说的<strong>遍历</strong>。</p>
 <details class="rule">
@@ -2227,7 +2227,7 @@ C⁻=C⁻ 种子消费这两个负电荷，同时保留原有闭键种子。</p>
 <details class="rule">
 <summary id="rule-what-do-depth-and-discrepancy-allow">“加深”和“放宽”各允许多试什么？</summary>
 <p><strong>深度</strong>是一条路径可以连续走几步。<strong>偏差</strong>记录这条路径偏离首选分支的程度：每一步选排第一的方向加 0，选第二加 1，选第三加 2，沿途累加。例如，预算为 1 时，可以先选第二、再选第一（1 + 0），不能连续两步都选第二（1 + 1）。</p>
-<p>主搜索最多走两步，偏差预算最多为 1，用户设定更小时取更小值。各层都无解才重试。先按配置加深，让一条路径走得更远，仍无解再放宽偏差预算，让排名靠后的方向也有机会。最后才尝试恢复畸变 π 键（T1）和断键（T2）。每次重试重新记录访问过的状态。<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/tests/test_recovery_search_budget.py">分支预算的回归测试</a></p>
+<p>主搜索最多走两步，偏差预算最多为 1，用户设定更小时取更小值。各层都无解才重试。先按配置加深，让一条路径走得更远，仍无解再放宽偏差预算，让排名靠后的方向也有机会。最后才尝试恢复畸变 π 键（T1）和断键（T2）。每次重试重新记录访问过的状态。<a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/tests/test_recovery_search_budget.py">分支预算的回归测试</a></p>
 </details>
 <details class="rule">
 <summary id="rule-why-deduplicate-twice">为什么要在整理结构前后各去重一次？</summary>
@@ -2252,7 +2252,7 @@ C⁻=C⁻ 种子消费这两个负电荷，同时保留原有闭键种子。</p>
 <figure>
 <p><a href="../../../docs/assets/search-rules/nitronium.svg"><img alt="相同的 O=N⁺=O 分配弯曲到 125° 时被排除，伸直到 180° 时通过这项局部检查。" src="../../../docs/assets/search-rules/nitronium.svg" /></a></p>
 </figure>
-<p>125° 的候选不能作为最终答案，但搜索仍可从它出发改变键级。180° 的候选可以继续参与选择。亚硝酸根的电荷和键级不同，这条检查对它不适用。<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/tests/test_fallback_validate_omol.py">不同角度与电子态的对照测试</a></p>
+<p>125° 的候选不能作为最终答案，但搜索仍可从它出发改变键级。180° 的候选可以继续参与选择。亚硝酸根的电荷和键级不同，这条检查对它不适用。<a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/tests/test_fallback_validate_omol.py">不同角度与电子态的对照测试</a></p>
 <details class="rule">
 <summary id="rule-where-does-geometry-enter-the-search">几何判据在准备、终态校验和有效候选比较中的作用</summary>
 <p>局部几何在以下步骤参与重建。</p>
@@ -2593,7 +2593,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 <figure>
 <p><a href="../../../docs/assets/search-rules/peroxide.svg"><img alt="YEVWAX 的含氢完整图与两个过氧片段。两个 O–O 键均为单键，四个氧分别带 −1。" src="../../../docs/assets/search-rules/peroxide.svg" /></a></p>
 </figure>
-<p>这个判据只适用于限定范围内、对金属可见的独立 O₂ 组分。排序比较整套金属与配体分配，单凭一条 O–O 键长无法指定钼的价态。<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/tests/test_cpp_python_metal_candidate_parity.py">过氧配体与金属电荷回归测试</a></p>
+<p>这个判据只适用于限定范围内、对金属可见的独立 O₂ 组分。排序比较整套金属与配体分配，单凭一条 O–O 键长无法指定钼的价态。<a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/tests/test_cpp_python_metal_candidate_parity.py">过氧配体与金属电荷回归测试</a></p>
 <details class="rule">
 <summary id="rule-which-ligand-is-kept-for-one-metal-combination">同一金属组合内如何选配体</summary>
 <p>含金属路径保留全部通过验证的配体候选，包括独立配体选优时排在后面的备选。
@@ -2776,13 +2776,9 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </ul>
 </details>
 <details class="rule">
-<summary id="rule-reference-groups-for-spin-and-two-electron-centers">自旋预算和双电子中心的分组基准</summary>
-<p>在结构冲突最少的候选中，MolGR 为每种电子分配找一个参照：在可比的图里，电荷分布罚分最低是多少？把配体上的中性自由基改画成闭壳层阴离子时，未配对电子的位置也变了，直接比较两图的电荷罚分会偏向其中一种分配。</p>
-<ul>
-<li><strong>按电子占据分组。</strong> 配体目标未配对电子数和单重态双电子中心数都相同的图放在一起。这里的中心指已确定电子排布的中性 C、N、Si 或 P，距填满通常价态还差两价，有一对孤对电子、没有未配对电子。组内取最低罚分，并列时按金属组合的枚举编号选参照。</li>
-<li><strong>按芳香性分组。</strong> 配体目标未配对电子数、芳香原子数、芳香环数和其他单重态中心数都相同的图，也可以互作参照。“其他中心数”从上述中心总数中扣除金属内圈可见的碳卡宾。这让可参与配位的卡宾和保持芳香性的阴离子都有机会进入后续比较。</li>
-</ul>
-<p>两个参照中取罚分更低的一个，随后比较电荷局域化容差。</p>
+<summary id="rule-reference-groups-for-spin-and-two-electron-centers">按首轮配体电子分配固定电荷局域化参照</summary>
+<p>每幅首轮配体代表图进入两类组。两类组都要求配体的目标未成对电子数相同。第一类还要求单重态双电子中心数相同。第二类先从该中心数扣除金属可见的单重态卡宾，再要求余数、芳香原子数和芳香环数分别相同。</p>
+<p>在匹配任一组的首轮代表中，依次取结构冲突较少、电荷局域化罚分较低、组合编号较小者。保存其罚分和各金属的形式电荷。后续配体图按自身所属组查用这份首轮记录，参照图离开候选池后继续有效。若后续图的两种分组在首轮都未出现，则沿用同一金属组合的首轮代表所用的参照。</p>
 </details>
 <details class="rule">
 <summary id="rule-charge-localization-tolerance">电荷局域化容差</summary>
@@ -2791,16 +2787,17 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 </details>
 <details class="rule">
 <summary id="rule-topology-geometry-uff-and-ties">拓扑、几何、UFF 与平局处理</summary>
-<p>先在结构冲突最少的候选中，保留末端配位几何罚分最低的图。这一步只针对能识别的配位模式。</p>
+<p>端位亚硝酰（NO）的几何罚分用于两次比较。同一金属电子分配下，先比较配体候选的 NO 罚分，较小者优先。跨金属电子分配比较时，先比结构冲突，再比 NO 罚分。两项都相同才比电荷局域化超容差标志。罚分较高的有效候选仍可出现在后续名次。</p>
+<p>只有无氢、经 N 端与单个金属配位、且满足 1.00 Å &lt; <em>d</em>(N–O) &lt; 1.25 Å 和 ∠M–N–O &gt; 160° 的 NO 位点才贡献罚分。以 N 和 O 的形式电荷之和为 <em>q</em>，每个位点贡献 <em>w</em> × ((<em>q</em> − 1)/2)²，<em>w</em> 由键长和键角决定。因此在同一合格位点，NO⁺、中性 NO 和 NO⁻ 的贡献分别为 0、<em>w</em>/4 和 <em>w</em>。</p>
 <p>后续按固定顺序逐项比较。先看电荷罚分是否超出容差，再看共轭原子和键、芳香原子和环、芳香稳定性，接着看自由基局域化罚分和超共轭。这里的“缺口”表示某项指标距离参照值还差多少。若此前指标相同，先比较形式价态高于 +2 的锌中心数，优先取较少者，再用有机骨架的通用力场（UFF）评分区分仍然并列的图。若仍相同，则按金属组合的枚举编号选定结果。</p>
-<p>诊断信息里的 <code>selection_key</code> 依次记录这些比较值，末端配位几何项列在超共轭之后、UFF 之前，枚举编号 <code>combination_index</code> 排在最后。<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/fallback/utils/metals/scoring.py">评分条件与完整排序键</a></p>
+<p>诊断信息里的 <code>selection_key</code> 依次记录这些比较值，亚硝酰几何罚分和电荷超容差标志的索引分别为 1 和 2，枚举编号 <code>combination_index</code> 排在最后。<a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/src/molgr/fallback/utils/metals/scoring.py">评分条件与完整排序键</a></p>
 </details>
 <h2 id="配位恢复">配位恢复</h2>
 <p>选定分子图后，MolGR 可根据坐标补上配体指向金属的配位键。配体若用一个原子的孤对电子给电子，模型检查其 σ 配位方向；若用多重键的 π 电子配位，则检查金属与键的两端是否都足够接近。图中的 Fe 离腈氮更近，但 Zn 正对 C≡N 键轴的外侧，与氮的给电子方向更吻合。后处理因此选中 Zn。</p>
 <figure>
 <p><a href="../../../docs/assets/search-rules/nitrile.svg"><img alt="保留显式氢的 H–C≡N 与 Fe、Zn。几何坐标相同，补键后只有较远的轴向 Zn 收到 N 的配位键。" src="../../../docs/assets/search-rules/nitrile.svg" /></a></p>
 </figure>
-<p><a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/tests/test_post_process_config.py">腈、亚胺与胺的给电子方向测试</a></p>
+<p><a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/tests/test_post_process_config.py">腈、亚胺与胺的给电子方向测试</a></p>
 <details class="rule">
 <summary id="rule-sigma-donor-directions">σ 供体的方向</summary>
 <ul>

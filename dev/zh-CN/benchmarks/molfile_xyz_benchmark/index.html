@@ -1478,7 +1478,7 @@
 
 
 <h1 id="从-molfile-或-sdf-评测重建">从 Molfile 或 SDF 评测重建</h1>
-<p>已有带坐标的分子文件时，可以直接用其中的坐标重建，再与文件中的分子图比较。下面以仓库中的金属配合物为例。<a href="https://github.com/gentle1999/MolGR/tree/eb3e7b02fcef1bf9957203589aaf058e2a474348/tests/data/sdf">样例目录</a> · <a href="../../../benchmarks/molfile_xyz_benchmark/index.html">English</a></p>
+<p>已有带坐标的分子文件时，可以直接用其中的坐标重建，再与文件中的分子图比较。下面以仓库中的金属配合物为例。<a href="https://github.com/gentle1999/MolGR/tree/be425cfcfbce2bdcbeaf37411b920316a19d53e3/tests/data/sdf">样例目录</a> · <a href="../../../benchmarks/molfile_xyz_benchmark/index.html">English</a></p>
 <h2 id="运行单个结构">运行单个结构</h2>
 <p>在仓库根目录激活评测环境，运行钼配合物 <code>MoNNMo.sdf</code>。首次使用时，先<a href="../index.html#环境">创建评测环境</a>。</p>
 <div class="highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span>.venv-benchmark/bin/activate
@@ -1498,7 +1498,7 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.molfile_xyz_b
 <ol>
 <li>RDKit 读取源分子，保留文件中的显式氢，检查是否有构象坐标。读取时使用 <code>sanitize=False</code>、<code>removeHs=False</code> 和 <code>strictParsing=False</code>。</li>
 <li>从源分子计算总形式电荷和自由基电子数，将已有坐标转为 XYZ。各方法从这组坐标重建，评分使用同一文件的源 RDKit 分子图。</li>
-<li>若文件无法解析或缺少构象坐标，运行器为每种方法写一条 <code>skipped</code> 记录。可按样本编号在逐例结果中查找原因。<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/scripts/molgr_cases_molfile.py">输入处理代码</a></li>
+<li>若文件无法解析或缺少构象坐标，运行器为每种方法写一条 <code>skipped</code> 记录。可按样本编号在逐例结果中查找原因。<a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/scripts/molgr_cases_molfile.py">输入处理代码</a></li>
 </ol>
 
 

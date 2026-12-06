@@ -1383,7 +1383,7 @@
 input.electronic_state
 </code></pre></div>
 <p>上例的中性氢原子只有一个电子。如果输入确实是中性氢原子，使用 <code>spin_multiplicity=2</code> 重新调用。处理批量失败项时，先检查该项的 <code>status</code>，重试时使用对应请求。</p>
-<p>需要检查失败样例时，可设置 <code>config.interface.reconstruction_failure_policy = "return_suspicious"</code>，在重建失败后返回 Open Babel 的初始键感知结果。此分子是<strong>待审核结果</strong>，携带 <code>_MolGRReconstructionStatus="suspicious_fallback"</code>；输入校验仍可能抛出异常。批量处理中，此类分子的 <code>status</code> 仍非 <code>None</code>。<a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/src/molgr/diagnostics.py">诊断代码与字段</a></p>
+<p>需要检查失败样例时，可设置 <code>config.interface.reconstruction_failure_policy = "return_suspicious"</code>，在重建失败后返回 Open Babel 的初始键感知结果。此分子是<strong>待审核结果</strong>，携带 <code>_MolGRReconstructionStatus="suspicious_fallback"</code>；输入校验仍可能抛出异常。批量处理中，此类分子的 <code>status</code> 仍非 <code>None</code>。<a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/src/molgr/diagnostics.py">诊断代码与字段</a></p>
 <p><a href="../reference/api.html#诊断与失败策略">诊断代码与失败策略</a></p>
 
 
