@@ -15,10 +15,21 @@ from contextlib import closing
 from pathlib import Path
 
 from benchmarks.dataset_xyz_benchmark.prepare import file_hash
-from benchmarks.smiles_xyz_benchmark.methods import METHOD_IDS
 
 
 DATASETS = ("geom-qm9", "geom-drugs", "borylxat", "tmqmg-corrected", "bde")
+
+
+# This exporter reproduces the historical seven-method single-graph release.
+RELEASE_METHOD_IDS = (
+    "rdkit_determine_bonds",
+    "openbabel_read_xyz",
+    "cell2mol_v2",
+    "molgr_fallback",
+    "molgr_cpp",
+    "xyzgraph_cheminf_full",
+    "xyz2mol_tm",
+)
 
 
 def read_db(path):
@@ -167,7 +178,7 @@ def freeze(datasets, commit, output):
                 if not ids or len(ids) != source["reference_statuses"]["valid"]:
                     raise ValueError(f"Unexpected eligible count for {dataset}")
                 source_hash = file_hash(cases)
-                for method in METHOD_IDS:
+                for method in RELEASE_METHOD_IDS:
                     rows.append(
                         export_method(archive, dataset, method, results, ids, source_hash, commit)
                     )

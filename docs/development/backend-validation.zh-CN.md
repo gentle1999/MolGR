@@ -14,4 +14,4 @@ Python 是重建算法的参考实现。对同一份 XYZ、总电荷、自旋多
 uv run --no-sync python -m pytest -rs tests/test_backend_reconstruction_regression.py tests/test_cpp_python_metal_candidate_parity.py
 ```
 
-两端结果一致说明实现吻合。判断重建是否符合独立参考结构，则使用[基准测试评分协议](../../benchmarks/dataset_xyz_benchmark/protocol.zh-CN.md)。
+两端结果一致说明实现吻合。判断重建是否符合独立参考结构，则使用[基准测试评分协议](../../benchmarks/dataset_xyz_benchmark/README.zh-CN.md)。

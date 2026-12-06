@@ -21,6 +21,7 @@ from benchmarks._timeout import case_timeout
 from benchmarks.dataset_xyz_benchmark.comparison import (
     compare_output,
     comparison_policy,
+    molgr_output_options,
     native_reference,
 )
 from benchmarks.dataset_xyz_benchmark.prepare import ROOT, SCHEMA_VERSION, file_hash
@@ -37,6 +38,7 @@ def check_group(group, config, policy):
     RDLogger.DisableLog("rdApp.*")
     settings = dict(policy)
     timeout = settings.pop("comparison_timeout_seconds")
+    output_options = molgr_output_options(policy)
     records = []
     for case_id, xyz, packed, error, reference, digest in group:
         mol = smiles = None
@@ -46,9 +48,8 @@ def check_group(group, config, policy):
                     Chem.Mol(packed),
                     xyz,
                     backend="cpp",
-                    make_dative_bonds=True,
-                    make_stereochemistry=True,
                     config=config,
+                    **output_options,
                 )
             except Exception as exc:
                 error = str(exc)
@@ -177,6 +178,7 @@ def run(cases, out, workers=8, checkers=4):
             "config": asdict(config),
             "rdkit": rdBase.rdkitVersion,
             "comparison_policy": policy,
+            "molgr_output_options": molgr_output_options(policy),
             "workers": workers,
             "checkers": checkers,
             "timing": "end-to-end wall time; per-case latency unavailable",

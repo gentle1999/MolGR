@@ -159,3 +159,79 @@ def test_other_slot_finishes_cases_after_startup_failures(store, tmp_path, monke
     assert "CPU 0: disabling worker slot" in capsys.readouterr().out
     with sqlite3.connect(out / "molgr_cpp.sqlite") as db:
         assert db.execute("SELECT count(*) FROM results WHERE status='ok'").fetchone() == (4,)
+
+
+def ranked_worker(conn, cpu, source, method, log, policy, timeout, scratch, top_k):
+    from rdkit import Chem
+
+    from benchmarks.dataset_xyz_benchmark.ranked import generate
+
+    class PrefixMethod:
+        method_id = "arc_perceive"
+
+        def iter_candidates(self, case, *, top_k):
+            if case == 4:
+                time.sleep(20)
+            yield Chem.MolFromSmiles("C")
+            if case == 1:
+                time.sleep(20)
+            yield Chem.MolFromSmiles("N")
+            yield Chem.MolFromSmiles("O")
+
+    signal.signal(signal.SIGALRM, signal.SIG_DFL)
+    conn.send(("ready", None))
+    while True:
+        request = conn.recv()
+        if request is None:
+            return
+        if isinstance(request, int):
+            generate(conn, PrefixMethod(), request, top_k, timeout)
+        else:
+            case_id, graph = request
+            atom = Chem.Mol(graph).GetAtomWithIdx(0).GetSymbol()
+            if case_id == 2 and atom == "C":
+                time.sleep(20)
+            hit = (case_id == 1 and atom == "C") or (case_id == 2 and atom == "O")
+            conn.send(("scored", {"decision": "equivalent" if hit else "not_equivalent"}))
+
+
+def test_ranked_prefix_and_later_hits_survive_separate_watchdogs(store, tmp_path, monkeypatch):
+    import zlib
+
+    from benchmarks.dataset_xyz_benchmark import run as runner
+    from benchmarks.dataset_xyz_benchmark.report import summarize
+
+    monkeypatch.setattr(runner, "worker", ranked_worker)
+    monkeypatch.setattr(runner, "runtime_environment", lambda: {"source_commit": "test"})
+    out = tmp_path / "ranked"
+    options = {"timeout": 0.3, "comparison_timeout": 0.3, "top_k": 10}
+    runner.run(store, out, "molgr_cpp", 1, **options)
+    result = out / "molgr_cpp.sqlite"
+    with sqlite3.connect(result) as db:
+        records = [
+            json.loads(zlib.decompress(blob))
+            for (blob,) in db.execute("SELECT detail FROM results ORDER BY case_id")
+        ]
+    assert [r["first_hit"] for r in records] == [1, 3, None, None]
+    assert [r["candidate_count"] for r in records] == [1, 3, 3, 0]
+    assert records[0]["method_ms"] == records[3]["method_ms"] == 300
+    assert records[1]["rank_decisions"][0] == {"decision": "inconclusive", "status": "timeout"}
+    report = summarize(store, result)
+    assert report["top_k"] == {
+        str(k): {"matches": n, "rate": n / 4} for k, n in [(1, 1), (3, 2), (5, 2), (10, 2)]
+    }
+    assert report["generation_counts"] == {
+        "partial_timeout": 1,
+        "complete": 2,
+        "timeout_without_candidate": 1,
+    }
+    assert report["timed_calls"] == 4
+    assert report["p95_ms"] == 300
+    runner.run(store, out, "molgr_cpp", 1, **options)
+    assert summarize(store, result) == report
+    with pytest.raises(ValueError, match="provenance differs"):
+        runner.run(store, out, "molgr_cpp", 1, **{**options, "top_k": 1})
+    with pytest.raises(ValueError, match="single-graph"):
+        runner.run(store, out, "rdkit_determine_bonds", 1, top_k=10)
+    with pytest.raises(ValueError, match="positive integer"):
+        runner.run(store, out, "molgr_cpp", 1, top_k=0)

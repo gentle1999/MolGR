@@ -8,7 +8,7 @@
 
 ## 入门
 
-- [直接运行 JEGLOA 示例](../README.zh-CN.md#快速开始)。复制完整坐标，检查 Ru 的形式电荷和二甲硒醚的两条 Se–C 键，查看七种方法在同一结构上的输出。
+- [直接运行 JEGLOA 示例](../README.zh-CN.md#快速开始)。复制完整坐标，检查 Ru 的形式电荷和二甲硒醚的两条 Se–C 键，查看九种实现在同一结构上的输出。
 - [完成 338-S 教程](tutorials/first-reconstruction.zh-CN.md)。从 XYZ 文件重建 Fe–Pd–Fe 配合物，用 rdkit-dof 绘图，在浏览器中查看它的 24 条配位键。
 
 <a id="how-to-guides--操作指南"></a>
@@ -27,7 +27,7 @@
 
 [重建模型与适用范围](explanation/reconstruction-model.zh-CN.md)说明体系电荷和多重度如何约束金属与配体的电子分配。[算法总览](architecture/ALGORITHM_ARCHITECTURE.zh-CN.md)展示从坐标到 RDKit 分子的过程，[搜索与排序规则](architecture/search-rules.zh-CN.md)详列搜索何时重试、如何选出候选图。
 
-[五套数据的评测结果](benchmarks/results.zh-CN.md)可按分子类型比较参考图匹配率和重建耗时。[评分协议](../benchmarks/dataset_xyz_benchmark/protocol.zh-CN.md)解释哪些结构进入分母、何时认定匹配。[复现指南](../benchmarks/dataset_xyz_benchmark/README.zh-CN.md)提供数据准备、运行和汇总命令。
+[五库结果](benchmarks/results.zh-CN.md)按化学体系列出匹配率与耗时。[复现指南](../benchmarks/dataset_xyz_benchmark/README.zh-CN.md)给出数据准备、评分与逐例核验方法。
 
 <a id="reference--参考"></a>
 

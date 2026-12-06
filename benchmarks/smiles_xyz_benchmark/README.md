@@ -13,7 +13,7 @@ python -m benchmarks.smiles_xyz_benchmark.run \
   --out benchmarks/_runs/smiles-demo
 ```
 
-Open `results.csv` in the output directory. Seven methods and ten inputs give 70 records. The file `summary.csv` gives match counts and timings for each method. [CSV fields and denominators](../README.md#interpret-the-results)
+Open `results.csv` in the output directory. Nine methods and ten inputs give 90 records. The file `summary.csv` gives match counts and timings for each method. [CSV fields and denominators](../README.md#interpret-the-results)
 
 ## Use your own SMILES
 

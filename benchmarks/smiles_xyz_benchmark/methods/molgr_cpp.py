@@ -7,14 +7,15 @@ from typing import Any, Iterable
 
 from rdkit import Chem
 
-from benchmarks.smiles_xyz_benchmark.methods.base import BenchmarkMethod, MethodRunOutput
+from benchmarks.smiles_xyz_benchmark.methods.base import MethodRunOutput, RankedMolGRMethod
 from benchmarks.smiles_xyz_benchmark.methods.postprocess import remove_hs_without_sanitize
 from molgr.batch import ReconstructionBatchRequest, iter_xyz_to_rdmol_batch
 
 
 @dataclass(frozen=True)
-class MolGRCppMethod(BenchmarkMethod):
+class MolGRCppMethod(RankedMolGRMethod):
     method_id: str = "molgr_cpp"
+    backend = "cpp"
 
     def run(self, case: dict[str, Any]) -> MethodRunOutput:
         timing_ms_breakdown: dict[str, float] = {
@@ -87,7 +88,8 @@ class MolGRCppMethod(BenchmarkMethod):
                 total_charge,
                 total_radical_electrons + 1,
                 backend="cpp",
-                make_dative_bonds=True,
+                make_dative_bonds=self.make_dative_bonds,
+                make_stereochemistry=self.make_stereochemistry,
             )
         except Exception as exc:  # noqa: BLE001
             timing_ms_breakdown["molgr_interface_ms"] = (
@@ -190,6 +192,8 @@ class MolGRCppMethod(BenchmarkMethod):
                 backend="cpp",
                 max_workers=max_workers,
                 ordered=True,
+                make_dative_bonds=self.make_dative_bonds,
+                make_stereochemistry=self.make_stereochemistry,
             )
             for request_index, batch_result in enumerate(batch_results):
                 case_idx = request_case_indices[request_index]

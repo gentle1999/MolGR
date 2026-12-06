@@ -13,7 +13,7 @@ python -m benchmarks.molfile_xyz_benchmark.run \
   --out benchmarks/_runs/molfile-demo
 ```
 
-In the output directory, `results.csv` has seven rows for the same `case_idx`, one per method. Read `evaluator_decision` for the outcome and `error` for details of a failed attempt. The file `summary.csv` groups counts and timings by method. [CSV fields and denominators](../README.md#interpret-the-results)
+In the output directory, `results.csv` has nine rows for the same `case_idx`, one per method. Read `evaluator_decision` for the outcome and `error` for details of a failed attempt. The file `summary.csv` groups counts and timings by method. [CSV fields and denominators](../README.md#interpret-the-results)
 
 ## Run a directory of files
 

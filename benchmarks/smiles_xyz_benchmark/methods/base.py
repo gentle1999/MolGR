@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, ClassVar
 
 
 def allow_charged_fragments(total_charge: int, total_radical_electrons: int) -> bool:
@@ -34,4 +34,25 @@ class BenchmarkMethod:
             status="skipped",
             error="not implemented",
             timing_ms_breakdown={"method_ms": 0.0},
+        )
+
+
+@dataclass(frozen=True)
+class RankedMolGRMethod(BenchmarkMethod):
+    backend: ClassVar[str]
+    make_stereochemistry: bool = True
+    make_dative_bonds: bool = True
+
+    def iter_candidates(self, case, *, top_k):
+        """Yield distinct finalized graphs in MolGR selection order."""
+        from molgr.interface import xyz_to_rdmol_candidates
+
+        return xyz_to_rdmol_candidates(
+            case["xyz_block"],
+            case["total_charge"],
+            case["total_radical_electrons"] + 1,
+            top_k=top_k,
+            backend=self.backend,
+            make_stereochemistry=self.make_stereochemistry,
+            make_dative_bonds=self.make_dative_bonds,
         )

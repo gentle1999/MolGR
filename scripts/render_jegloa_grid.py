@@ -29,6 +29,7 @@ PANELS = (
     ("molgr_cpp", "MolGR (C++)", "equivalent", "Reference match"),
     ("molgr_fallback", "MolGR (Python)", "equivalent", "Reference match"),
     ("xyz2mol_tm", "xyz2mol_tm (Huckel)", "not_equivalent", "Detached methyl group"),
+    ("yarp", "YARP", "not_equivalent", "Ru formal charge: 0"),
     ("openbabel_read_xyz", "Open Babel", "not_equivalent", "Reference mismatch"),
     ("xyzgraph_cheminf_full", "xyzgraph (cheminf)", "not_equivalent", "Reference mismatch"),
     (
@@ -37,6 +38,7 @@ PANELS = (
         "not_equivalent",
         "Error: intermediate graph",
     ),
+    ("arc_perceive", "ARC", None, "No molecule returned"),
     ("cell2mol_v2", "cell2mol v2", None, "No molecule returned"),
 )
 
@@ -55,9 +57,30 @@ def display_copy(mol):
     return copy
 
 
-def run_with_display_graph(method, case):
+def run_with_display_graph(method, case, xyz_atoms):
     """Observe the explicit-H graph before the adapter serializes it for scoring."""
     from xyz2mol_tm.huckel_to_smiles.xyz2mol_tmc import get_tmc_mol
+
+    if method.method_id == "yarp":
+        result = method.run(case)
+        if result.rdkit_mol is None:
+            return result, None
+        # The adapter builds the graph in XYZ atom order without a conformer.
+        graph = Chem.Mol(result.rdkit_mol)
+        if [a.GetAtomicNum() for a in graph.GetAtoms()] != [
+            a.GetAtomicNum() for a in xyz_atoms.GetAtoms()
+        ]:
+            raise ValueError("YARP output atom order differs from the input XYZ")
+        graph.AddConformer(xyz_atoms.GetConformer(), assignId=True)
+        if [a.GetFormalCharge() for a in graph.GetAtoms() if a.GetSymbol() == "Ru"] != [0]:
+            raise ValueError("YARP Ru formal charge differs from the panel label")
+        return result, graph
+
+    if method.method_id == "arc_perceive":
+        result = method.run(case)
+        if result.error != "ARC returned no molecule":
+            raise ValueError(f"Unexpected ARC result: {result}")
+        return result, None
 
     graphs = []
 
@@ -131,14 +154,17 @@ def main() -> None:
     verify_geometry(reference, xyz_atoms)
     molecules = []
     legends = []
+    no_graph = []
     for method_id, name, expected, label in PANELS:
-        result, graph = run_with_display_graph(methods[method_id], case)
+        result, graph = run_with_display_graph(methods[method_id], case, xyz_atoms)
         comparison = compare_output(
             {"reference_status": "valid", "ground_truth_rdmol": reference},
             result,
             max_resonance=100_000,
         )
-        expected_status = "error" if method_id in ("rdkit_determine_bonds", "cell2mol_v2") else "ok"
+        expected_status = (
+            "error" if expected is None or method_id == "rdkit_determine_bonds" else "ok"
+        )
         if (result.status, comparison.get("decision")) != (expected_status, expected):
             raise ValueError(f"{name}: {result.error or comparison}")
         if (result.rdkit_mol is None) != (expected is None):
@@ -147,11 +173,13 @@ def main() -> None:
             verify_geometry(graph, xyz_atoms)
             molecules.append(graph)
             legends.append(f"{name}\n{label}")
+        else:
+            no_graph.append(name)
 
     ns = "http://www.w3.org/2000/svg"
     ET.register_namespace("", ns)
-    grid = ET.Element(f"{{{ns}}}svg", width="1380", height="616", viewBox="0 0 1380 616")
-    ET.SubElement(grid, f"{{{ns}}}rect", width="1380", height="616", fill="white")
+    grid = ET.Element(f"{{{ns}}}svg", width="1720", height="560", viewBox="0 0 1720 560")
+    ET.SubElement(grid, f"{{{ns}}}rect", width="1720", height="560", fill="white")
     ref_panel = draw_grid([reference], ["tmQMg-Corrected\nReference graph"], 1)
     ref_panel.set("y", "142")
     grid.append(ref_panel)
@@ -161,21 +189,29 @@ def main() -> None:
         x1="345",
         x2="345",
         y1="12",
-        y2="604",
+        y2="548",
         stroke="#8a989f",
         attrib={"stroke-width": "2"},
     )
-    methods_grid = draw_grid(molecules, legends, 3)
+    methods_grid = draw_grid(molecules, legends, 4)
     methods_grid.set("x", "358")
     grid.append(methods_grid)
     ET.SubElement(
         grid,
         f"{{{ns}}}text",
-        x="868",
-        y="595",
+        x="1548",
+        y="408",
         fill="#374151",
         attrib={"font-family": "sans-serif", "font-size": "21", "text-anchor": "middle"},
-    ).text = "cell2mol v2  ·  No molecule returned"
+    ).text = " / ".join(no_graph)
+    ET.SubElement(
+        grid,
+        f"{{{ns}}}text",
+        x="1548",
+        y="436",
+        fill="#374151",
+        attrib={"font-family": "sans-serif", "font-size": "19", "text-anchor": "middle"},
+    ).text = "No molecule returned"
     ET.ElementTree(grid).write(ROOT / "docs/assets/jegloa-grid.svg", encoding="utf-8")
 
 

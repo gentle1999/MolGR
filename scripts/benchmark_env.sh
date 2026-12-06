@@ -37,9 +37,14 @@ case "$cmd" in
     ;;
   create)
     UV_PROJECT_ENVIRONMENT="$VENV_DIR" UV_PYTHON="$PYTHON" uv venv --allow-existing "$VENV_DIR"
-    UV_PROJECT_ENVIRONMENT="$VENV_DIR" UV_PYTHON="$PYTHON" uv pip install --python "$VENV_DIR/bin/python" "numpy<2"
-    UV_PROJECT_ENVIRONMENT="$VENV_DIR" UV_PYTHON="$PYTHON" SETUPTOOLS_USE_DISTUTILS=stdlib uv sync --project "$BENCH_PROJECT_DIR" --python "$PYTHON" --no-build-isolation
+    # setuptools-scm includes the Git-tracked Hückel modules in the xyz2mol_tm wheel.
+    UV_PROJECT_ENVIRONMENT="$VENV_DIR" UV_PYTHON="$PYTHON" uv pip install --python "$VENV_DIR/bin/python" "numpy<2" "setuptools>=77" "setuptools-scm>=8" wheel
+    UV_PROJECT_ENVIRONMENT="$VENV_DIR" UV_PYTHON="$PYTHON" SETUPTOOLS_USE_DISTUTILS=stdlib uv sync --frozen --project "$BENCH_PROJECT_DIR" --python "$PYTHON" --no-build-isolation
     UV_PROJECT_ENVIRONMENT="$VENV_DIR" UV_PYTHON="$PYTHON" uv pip install --python "$VENV_DIR/bin/python" -e "$ROOT_DIR"
+    "$VENV_DIR/bin/python" -I -c 'from xyz2mol_tm.huckel_to_smiles.xyz2mol_tmc import get_tmc_mol'
+    if [[ "$(uname -s)" == Linux ]]; then
+      bash "$ROOT_DIR/scripts/install_benchmark_arc.sh" "$VENV_DIR/bin/python"
+    fi
     ;;
   run)
     if [ "$#" -lt 1 ]; then

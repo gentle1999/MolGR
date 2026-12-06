@@ -12,7 +12,7 @@ uv run --no-sync python scripts/render_readme_hero.py
 
 ## 快速开始对照图
 
-[JEGLOA 网格图](jegloa-grid.svg)将参考图单列，各算法的输出均使用原 XYZ 坐标，并保留六个显式氢。RDKit 一栏展示报错时留下的结构，cell2mol v2 一栏标明没有返回分子。
+[JEGLOA 网格图](jegloa-grid.svg)将参考图单列，各算法的输出均使用原 XYZ 坐标，并保留六个显式氢。RDKit 一栏展示报错时留下的结构，YARP 的首选 Lewis 图按输入原子顺序使用原 XYZ 坐标绘制。ARC 和 cell2mol v2 均未返回分子图。
 
 在装有 rdkit-dof 和全部对照算法的[评测环境](../../benchmarks/README.zh-CN.md)中，按[复现指南](../../benchmarks/dataset_xyz_benchmark/README.zh-CN.md)准备 `.local/datasets/benchmark-cases/tmqmg-corrected.sqlite`，然后从仓库根目录生成网格图。
 

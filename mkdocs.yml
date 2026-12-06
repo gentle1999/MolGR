@@ -38,7 +38,6 @@ plugins:
             Search and ranking: 搜索与排序
             Benchmarks: 基准测试
             Results: 评测结果
-            Scoring protocol: 评分协议
             Reproduction guide: 复现指南
             Benchmark environment: 评测环境
             SMILES inputs: SMILES 输入
@@ -93,7 +92,6 @@ nav:
       - Search and ranking: docs/architecture/search-rules.md
   - Benchmarks:
       - Results: docs/benchmarks/results.md
-      - Scoring protocol: benchmarks/dataset_xyz_benchmark/protocol.md
       - Reproduction guide: benchmarks/dataset_xyz_benchmark/README.md
       - Benchmark environment: benchmarks/README.md
       - SMILES inputs: benchmarks/smiles_xyz_benchmark/README.md

@@ -75,15 +75,15 @@ Se-C bonds: 2
 
 ![The JEGLOA reference structure is on the left and the reconstruction results for each method are on the right.](docs/assets/jegloa-grid.svg)
 
-The JEGLOA reference structure is on the left and the reconstruction results for each method are on the right.
-
 Coordinates are from tmQMg (Kneiding et al.). The reference is the JEGLOA Lewis graph in tmQMg-Corrected v2026-11-23. [JEGLOA reference and structural evidence](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md) · [Data credits and licenses](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md) · [Benchmark settings](benchmarks/dataset_xyz_benchmark/README.md)
 
 ## Benchmarks
 
-[![Reference-graph match rates, reconstruction outcomes and runtime distributions for seven methods across five datasets](docs/assets/benchmark.svg)](docs/assets/benchmark.svg)
+[![Top-k reference-graph match rates, reconstruction outcomes and end-to-end times for nine implementations across five datasets](docs/assets/benchmark.svg)](docs/assets/benchmark.svg)
 
-The benchmark used MolGR commit `0714b6e`. All seven methods processed the same 560,384 structures. [Compare all seven methods and locate the frozen data](docs/benchmarks/results.md)
+Across five datasets (560,384 eligible structures), MolGR C++ matched the reference graph for 99.668% of inputs at Top-1 and 99.715% at Top-10. Top-k counts each input once if any of its first *k* candidates matches. The denominator includes every eligible input. The outcome bar counts a match among the returned candidates as Match, a reconstruction timeout with no candidate as Timeout, and all other inputs as No match. A dash at Top-3, Top-5 or Top-10 marks a single-graph interface.
+
+P50, P95 and the box plots include every call with a recorded reconstruction time, including calls that returned no graph. Reconstruction timeouts count as 10,000 ms. Reference scoring is timed separately. Bold method names identify the two MolGR backends. Within each dataset and in the pooled results, the highest unrounded match rate in each Top-k column is bold and underlined, including ties. [Benchmark results and scoring details](docs/benchmarks/results.md) · [Methods and upstream projects](benchmarks/README.md#available-methods)
 
 ## Documentation
 
@@ -96,4 +96,4 @@ The benchmark used MolGR commit `0714b6e`. All seven methods processed the same 
 
 We are preparing a MolGR preprint for submission to ChemRxiv.
 
-Cite the software as **Miao-jiong Tang and Ying-zi Luo, *MolGR (Molecular Graph Reconstructor)***, with the release tag or commit used in your work. For benchmark comparisons, also cite the dataset releases listed in the protocol and report the reconstruction and comparison time limits. [MolGR releases](https://github.com/gentle1999/MolGR/releases) · [Benchmark protocol](benchmarks/dataset_xyz_benchmark/protocol.md)
+Cite the software as **Miao-jiong Tang and Ying-zi Luo, *MolGR (Molecular Graph Reconstructor)***, with the release tag or commit used in your work. For benchmark comparisons, also cite the dataset releases listed in the protocol and report the reconstruction and comparison time limits. [MolGR releases](https://github.com/gentle1999/MolGR/releases) · [Benchmark protocol](benchmarks/dataset_xyz_benchmark/README.md)

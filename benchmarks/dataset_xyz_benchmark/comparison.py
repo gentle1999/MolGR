@@ -41,6 +41,14 @@ def comparison_policy(source, timeout=None):
     return policy
 
 
+def molgr_output_options(policy):
+    """Generate the stereochemistry and coordination features used for scoring."""
+    return {
+        "make_stereochemistry": policy["use_chirality"],
+        "make_dative_bonds": not policy["ignore_metal_coordination_bonds"],
+    }
+
+
 def _checked_timeout(value):
     if (
         isinstance(value, bool)
@@ -71,16 +79,32 @@ def compare_output(
     max_resonance=5000,
     use_chirality=False,
     ignore_metal_coordination_bonds=True,
+    use_mapped_donor_pairs=False,
 ):
     """Compare the returned graph, independently of API status or display SMILES.
 
-    Each source supplies one reference. Local alternatives cannot replace it.
+    Each source supplies one reference. Set use_mapped_donor_pairs=True for the
+    experimental stereo-free donor-pair proof. The default reproduces frozen scores.
     """
     from molgr.utils.equivalence import evaluate_equivalence
 
+    if use_mapped_donor_pairs and (use_chirality or not ignore_metal_coordination_bonds):
+        raise ValueError("Mapped donor pairs require stereo-free, coordination-ignoring scoring")
     if reference["reference_status"] != "valid" or output is None or output.rdkit_mol is None:
         return {}
     try:
+        if use_mapped_donor_pairs:
+            from benchmarks.dataset_xyz_benchmark.donor_pair import compare_with_donor_pairs
+
+            trial = compare_with_donor_pairs(
+                reference["ground_truth_rdmol"], output.rdkit_mol, max_resonance=max_resonance
+            )
+            return {
+                "decision": trial.decision.value,
+                "comparison_reason": trial.reason,
+                "original_decision": trial.original.decision.value,
+                "donor_mapping": trial.donor_mapping,
+            }
         info = evaluate_equivalence(
             reference["ground_truth_rdmol"],
             output.rdkit_mol,

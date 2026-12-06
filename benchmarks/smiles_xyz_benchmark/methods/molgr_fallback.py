@@ -7,13 +7,14 @@ from typing import Any
 
 from rdkit import Chem
 
-from benchmarks.smiles_xyz_benchmark.methods.base import BenchmarkMethod, MethodRunOutput
+from benchmarks.smiles_xyz_benchmark.methods.base import MethodRunOutput, RankedMolGRMethod
 from benchmarks.smiles_xyz_benchmark.methods.postprocess import remove_hs_without_sanitize
 
 
 @dataclass(frozen=True)
-class MolGRFallbackMethod(BenchmarkMethod):
+class MolGRFallbackMethod(RankedMolGRMethod):
     method_id: str = "molgr_fallback"
+    backend = "python"
 
     def run(self, case: dict[str, Any]) -> MethodRunOutput:
         timing_ms_breakdown: dict[str, float] = {
@@ -65,7 +66,8 @@ class MolGRFallbackMethod(BenchmarkMethod):
                 total_charge,
                 total_radical_electrons + 1,
                 backend="python",
-                make_dative_bonds=True,
+                make_dative_bonds=self.make_dative_bonds,
+                make_stereochemistry=self.make_stereochemistry,
             )
         except Exception as exc:  # noqa: BLE001
             timing_ms_breakdown["molgr_interface_ms"] = (
