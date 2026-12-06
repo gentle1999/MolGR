@@ -16,7 +16,7 @@ Repeat the second command after editing C++ or pybind11 code. Run `make stubs` w
 
 ## Run tests
 
-Pull requests run all 21 combinations of Linux, macOS, and Windows with Python 3.8 through 3.14. Each combination tests both backends. The standard suite selects representative molecules for SMILES backend parity and covers every recovery class in the metal candidate manifest. The full suite runs these checks on every input.
+Pull requests run all 21 combinations of Linux, macOS, and Windows with Python 3.8 through 3.14. Each combination tests both backends. The standard suite selects representative molecules for SMILES backend parity and covers every recovery class in the metal candidate manifest. The full suite runs these checks on every input and exercises the frozen Python graph-equivalence evaluator. The public graph-equivalence API and both reconstruction backends run in the standard suite. Each PR job publishes a module table in its GitHub Actions summary with case counts, skips, failures and seconds including fixture setup and teardown.
 
 For routine changes, run the standard GitHub CI checks below. Run `uv run --no-sync python -m pytest` for the complete suite, including exhaustive fixtures, stress tests, and coverage.
 

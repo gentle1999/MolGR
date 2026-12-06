@@ -256,19 +256,26 @@ def test_on_seesaw_phosphoranide_avoids_reducing_aryl_rings() -> None:
     assert results[0] == results[1]
 
 
+_REVIEWED_NO_CHARGES = {"FAKDOL": 1, "BIBZEV": 1, "BOBYAS": 1, "PEDNIY": -1, "RASBOC": 1}
+
+
 def _recovery_parity_params():
     """Exercise every recovery mechanism, expanding to all its structures in full runs."""
     seen = set()
     for case in _backend_parity_cases():
         mechanism = case["selection_classification"]
-        marks = (pytest.mark.exhaustive,) if mechanism in seen else ()
+        marks = (
+            (pytest.mark.exhaustive,)
+            if mechanism in seen and case["case_id"] not in _REVIEWED_NO_CHARGES
+            else ()
+        )
         yield pytest.param(case, id=case["case_id"], marks=marks)
         seen.add(mechanism)
 
 
 @pytest.mark.parametrize("case", list(_recovery_parity_params()))
 def test_recovery_candidates_and_final_graph_match_between_backends(
-    case: dict[str, str], monkeypatch: pytest.MonkeyPatch
+    case: dict[str, str],
 ) -> None:
     """Check production recovery paths without treating either graph as a reference."""
     xyz = (_PROJECT_ROOT / "tests/data/tmqmg/backend_parity" / case["xyz_file"]).read_text()
@@ -278,17 +285,7 @@ def test_recovery_candidates_and_final_graph_match_between_backends(
     cpp = _core.dev.pipeline.reconstruct_with_metals.debug_scored_candidate_summaries(
         xyz, charge, 0, config=config
     )
-    captured = []
-    select = scoring.select_best_candidate
-
-    def capture(candidates, **kwargs):
-        best = select(candidates, **kwargs)
-        captured.extend(candidates)
-        return best
-
-    monkeypatch.setattr(scoring, "select_best_candidate", capture)
-    best = reconstruct_with_metals.xyz2omol_state(xyz, charge, 0, config=config)
-    monkeypatch.setattr(scoring, "select_best_candidate", select)
+    _, captured, best = _python_scored_candidates(xyz, charge, 0, config=config)
     assert best is not None
     assert len(cpp["candidates"]) == len(captured) > 0
     for native, fallback in zip(cpp["candidates"], captured):
@@ -314,17 +311,14 @@ def test_recovery_candidates_and_final_graph_match_between_backends(
             fallback.metadata["combination_index"] == best.metadata["combination_index"]
         )
 
-    results = [
-        _canonical_reconstructed_smiles(
-            xyz,
-            backend=backend,
-            total_charge=charge,
-            total_radical_electrons=0,
-            config=config,
-        )
+    mols = [
+        xyz_to_rdmol(xyz, charge, 1, backend=backend, config=config)
         for backend in ("cpp", "python")
     ]
-    assert results[0] == results[1]
+    assert Chem.MolToSmiles(Chem.RemoveHs(mols[0])) == Chem.MolToSmiles(Chem.RemoveHs(mols[1]))
+    case_id = case["case_id"]
+    if case_id in _REVIEWED_NO_CHARGES:
+        _assert_reviewed_nitrosyl(case_id, charge, cpp, captured, best, mols)
 
 
 def _load_tmqmg_xyz(case_id: str) -> str:
@@ -401,24 +395,9 @@ def test_elongated_o2_normalization_respects_charge_and_spin(charge, multiplicit
         assert mol.GetBondBetweenAtoms(0, 1).GetBondTypeAsDouble() == order
 
 
-@pytest.mark.parametrize(
-    ("case_id", "expected_charge"),
-    [("FAKDOL", 1), ("BIBZEV", 1), ("BOBYAS", 1), ("PEDNIY", -1), ("RASBOC", 1)],
-)
-def test_terminal_nitrosyl_selection_and_backend_metrics(case_id, expected_charge):
-    """Assert reviewed local NO behavior without freezing unrelated ligand states."""
-    case = next(c for c in _backend_parity_cases() if c["case_id"] == case_id)
-    xyz = (_PROJECT_ROOT / "tests/data/tmqmg/backend_parity" / case["xyz_file"]).read_text()
-    charge = int(case["charge"])
-    config = MolGRConfig()
-    config.cpp_backend.max_threads = 1
-    config.cpp_backend.target_bucket_parallel_max_threads = 1
-    cpp = _core.dev.pipeline.reconstruct_with_metals.debug_scored_candidate_summaries(
-        xyz, charge, 0, config=config
-    )
-    _, candidates, best = _python_scored_candidates(xyz, charge, 0)
-    assert best is not None
-    assert len(cpp["candidates"]) == len(candidates)
+def _assert_reviewed_nitrosyl(case_id, charge, cpp, candidates, best, mols):
+    """Check the reviewed NO assignment on the same scored pool and final graphs."""
+    expected_charge = _REVIEWED_NO_CHARGES[case_id]
     for native, fallback in zip(cpp["candidates"], candidates):
         assert (
             native["nitrosyl_geometry_site_count"]
@@ -436,8 +415,7 @@ def test_terminal_nitrosyl_selection_and_backend_metrics(case_id, expected_charg
             assert native["selection_key"] == pytest.approx(fallback.metadata["selection_key"])
     assert best.metadata["nitrosyl_geometry_site_count"] == (expected_charge == 1)
     outputs = []
-    for backend in ("cpp", "python"):
-        mol = xyz_to_rdmol(xyz, charge, 1, backend=backend, config=config)
+    for mol in mols:
         assert Chem.GetFormalCharge(mol) == charge
         assert sum(a.GetNumRadicalElectrons() for a in mol.GetAtoms()) == 0
         organic = Chem.RWMol(mol)
@@ -493,7 +471,9 @@ def _canonical_reconstructed_smiles(
     )
 
 
-def _python_scored_candidates(xyz_block: str, total_charge: int, total_radical_electrons: int):
+def _python_scored_candidates(
+    xyz_block: str, total_charge: int, total_radical_electrons: int, *, config=None
+):
     # Capture the production pool after geometry-supported seeds have been scored.
     from unittest.mock import patch
 
@@ -507,7 +487,8 @@ def _python_scored_candidates(xyz_block: str, total_charge: int, total_radical_e
         selected = original(pool, **kwargs)
         return selected
 
-    config = MolGRConfig()
+    if config is None:
+        config = MolGRConfig()
     with patch.object(scoring, "select_best_candidate", capture):
         best = reconstruct_with_metals.xyz2omol_state(
             xyz_block,

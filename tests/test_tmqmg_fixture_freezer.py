@@ -29,6 +29,7 @@ def test_all_offline_inputs_and_native_targets_are_consistent():
     assert len(cases) == 941
     assert sum(c["benchmark"] for c in cases.values()) == 941
     assert digest((data.ROOT / "release-manifest.json").read_bytes()) == corrected.MANIFEST_SHA256
+    assert set(freezer.DIRECT_CASE_IDS) <= cases.keys()
     for case_id in cases:
         case = data.fixture(case_id)
         assert case["id"] == case_id
@@ -49,13 +50,6 @@ def test_all_offline_inputs_and_native_targets_are_consistent():
         if path.stem.isalpha() and path.stem.isupper():
             assert path.stem in cases, str(path)
             assert path.read_bytes() == cases[path.stem]["xyz"].encode(), str(path)
-
-
-@pytest.mark.parametrize("case_id", sorted(freezer.DIRECT_CASE_IDS))
-def test_direct_regression_inputs_have_published_native_targets(case_id):
-    case = data.fixture(case_id)
-    assert case["benchmark"] and not case["exclusion"]
-    assert data.reference_graph(case_id).GetNumAtoms() == int(case["xyz"].splitlines()[0])
 
 
 @pytest.mark.parametrize(

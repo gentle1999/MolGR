@@ -10,6 +10,10 @@ from rdkit import Chem
 from molgr.utils import _legacy_equivalence as eq
 
 
+# Only the frozen comparison engine uses this search. Public evaluation has its own suite.
+pytestmark = pytest.mark.exhaustive
+
+
 FLAGS = Chem.ResonanceFlags.UNCONSTRAINED_CATIONS | Chem.ResonanceFlags.UNCONSTRAINED_ANIONS
 
 

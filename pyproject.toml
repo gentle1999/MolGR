@@ -158,7 +158,7 @@ addopts = "-ra -q --cov=src --cov-report=term-missing"
 testpaths = ["tests"]
 pythonpath = ["src", "."]
 markers = [
-    "exhaustive: additional regression inputs and geometry perturbations in the full suite",
+    "exhaustive: full regression corpus, extended perturbations, and the frozen comparison evaluator",
     "stress: resource-intensive native concurrency and memory stress tests",
 ]
 

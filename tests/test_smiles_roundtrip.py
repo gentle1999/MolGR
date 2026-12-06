@@ -4,7 +4,6 @@ import csv
 from pathlib import Path
 
 import pytest
-from fixture_reconstruction import fixture_marks
 from rdkit import Chem
 
 from molgr import (
@@ -43,7 +42,11 @@ WATER_XYZ = "3\nwater\nO 0 0 0\nH 0.9572 0 0\nH -0.2390 0.9270 0\n"
                 int(case["spin_multiplicity"]),
             ),
             id=case["case_id"],
-            marks=fixture_marks(Path(case["xyz_file"]).stem),
+            # Exercise both representations on a ligand with alternative bond
+            # orders, a side-on nitrile, and a charged sulfur complex.
+            marks=()
+            if case["case_id"] in {"ABAGAM", "ACEKAU", "sulfur-ADURUP"}
+            else (pytest.mark.exhaustive,),
         )
         for case in CASES
     ],
