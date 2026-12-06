@@ -65,6 +65,8 @@ jobs:
           cache-dependency-glob: benchmarks/uv.lock
       - name: Install benchmark methods and test runner
         run: |
+          # Fetch the locked, hash-verified artifacts from PyPI on hosted runners.
+          sed -Ei 's#https://(mirrors\.zju|mirror\.nju)\.edu\.cn/pypi/web/packages/#https://files.pythonhosted.org/packages/#g' benchmarks/uv.lock
           bash scripts/benchmark_env.sh create
           uv pip install --python .venv-benchmark pytest
       - name: Run upstream method integrations
