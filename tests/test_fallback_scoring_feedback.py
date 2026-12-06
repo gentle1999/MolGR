@@ -65,31 +65,7 @@ def test_reconstruction_state_uses_organic_force_field_policy() -> None:
     assert state.metadata["organic_core_score"] == pytest.approx(evaluation.energy_kj_mol)
     assert state.metadata["score"] == pytest.approx(evaluation.energy_kj_mol)
     assert isinstance(state.metadata["force_field_score_key"], tuple)
-
-
-def test_reconstruction_state_no_longer_exposes_breakdown_api() -> None:
-    case = _curated_case(1)
-
-    state = xyz_to_omol_no_metal_state(
-        case["xyz_block"],
-        case["total_charge"],
-        case["total_radical_electrons"],
-    )
-
-    assert state is not None
     assert not hasattr(state, "score_breakdown")
-
-
-def test_reconstruction_state_no_longer_exposes_rescore_api() -> None:
-    case = _curated_case(1)
-
-    state = xyz_to_omol_no_metal_state(
-        case["xyz_block"],
-        case["total_charge"],
-        case["total_radical_electrons"],
-    )
-
-    assert state is not None
     assert not hasattr(state, "rescore")
 
 
@@ -169,39 +145,4 @@ def test_metal_candidate_uses_organic_force_field_only() -> None:
     assert "force_field_electrostatic_pair_count" not in candidate.metadata
     assert "post_reinsertion_score" not in candidate.metadata
     assert not hasattr(candidate, "score_breakdown")
-
-
-def test_metal_candidate_no_longer_exposes_rescore_api() -> None:
-    case = _curated_case(1)
-
-    no_metal_state = xyz_to_omol_no_metal_state(
-        case["xyz_block"],
-        case["total_charge"],
-        case["total_radical_electrons"],
-    )
-
-    assert no_metal_state is not None
-    anchor = no_metal_state.omol.atoms[0].OBAtom
-    candidate = make_metal_candidate_state(
-        (),
-        [
-            MetalAtomPosition(
-                idx=1,
-                symbol="Li",
-                element_idx=3,
-                valence=1,
-                radical_num=0,
-                position_x=anchor.GetX(),
-                position_y=anchor.GetY(),
-                position_z=anchor.GetZ() + 1.8,
-            )
-        ],
-        no_metal_charge_target=no_metal_state.total_charge,
-        no_metal_radical_target=no_metal_state.total_radical_electrons,
-        combination_index=0,
-    )
-    machine = MetalCandidateStateMachine.from_candidate_state(candidate)
-    machine.set_no_metal_state("bind_no_metal_state", no_metal_state)
-    candidate = machine.freeze()
-
     assert not hasattr(candidate, "rescore")

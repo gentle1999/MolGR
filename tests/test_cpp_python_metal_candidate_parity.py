@@ -256,7 +256,17 @@ def test_on_seesaw_phosphoranide_avoids_reducing_aryl_rings() -> None:
     assert results[0] == results[1]
 
 
-@pytest.mark.parametrize("case", _backend_parity_cases(), ids=lambda case: case["case_id"])
+def _recovery_parity_params():
+    """Exercise every recovery mechanism, expanding to all its structures in full runs."""
+    seen = set()
+    for case in _backend_parity_cases():
+        mechanism = case["selection_classification"]
+        marks = (pytest.mark.exhaustive,) if mechanism in seen else ()
+        yield pytest.param(case, id=case["case_id"], marks=marks)
+        seen.add(mechanism)
+
+
+@pytest.mark.parametrize("case", list(_recovery_parity_params()))
 def test_recovery_candidates_and_final_graph_match_between_backends(
     case: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:

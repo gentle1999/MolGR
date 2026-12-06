@@ -393,6 +393,10 @@ def _load_smiles_backend_cases() -> list[object]:
     with csv_path.open(newline="", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
 
+    # Cover carbanions, charge-separated radicals, stereo, peroxide, an
+    # alkynyl radical, fused N heterocycles and fluorine in the standard run.
+    # Both dative settings are exercised for every selected molecule.
+    standard_rows = {1, 7, 8, 10, 15, 17, 19, 20, 28, 35, 43}
     cases: list[object] = []
     for case_idx, row in enumerate(rows, start=1):
         smiles = row["smiles"].strip()
@@ -401,6 +405,7 @@ def _load_smiles_backend_cases() -> list[object]:
                 case_idx,
                 smiles,
                 id=f"smiles-case-{case_idx:02d}",
+                marks=() if case_idx in standard_rows else (pytest.mark.exhaustive,),
             )
         )
     return cases

@@ -57,15 +57,14 @@ def test_electron_labels_follow_presence_and_survive_template_reuse(mask):
 
 
 @pytest.mark.parametrize("kind", list(Chem.BondType.values.values()))
-def test_bulk_bond_key_covers_every_rdkit_type_and_endpoint_direction(kind):
-    mol = Chem.RWMol()
-    for z in (7, 6, 29):
-        mol.AddAtom(Chem.Atom(z))
-    mol.AddBond(2, 0, kind)
-    mol.AddBond(1, 0, Chem.BondType.DOUBLE)
-    key = interface._integer_bond_key(mol)
-    assert key == interface._candidate_bond_key(mol)
-    assert ((2, 0, int(kind)) in key) == (kind == Chem.BondType.DATIVE)
+def test_bond_keys_match_final_rdkit_type_and_endpoint_direction(kind):
+    template = _RankedAtomTemplate()
+    mol = finalize(template, graph_record([(3, 1, 1), (2, 1, 2)]))
+    mol.GetBondWithIdx(0).SetBondType(kind)
+    expected = interface._candidate_bond_key(mol)
+    assert interface._integer_bond_key(mol) == expected
+    assert ((2, 0, int(kind)) in expected) == (kind == Chem.BondType.DATIVE)
+    assert interface._ranked_graph_key(mol, template) == interface._candidate_graph_key(mol)
 
 
 def test_bulk_query_handles_more_than_default_match_limit():
@@ -121,14 +120,6 @@ def test_bonded_template_rebuilds_on_endpoint_direction_order_and_count_changes(
         assert interface._ranked_graph_key(mol, template) == interface._candidate_graph_key(mol)
         if bonds:
             mol.GetBondWithIdx(0).SetBondType(Chem.BondType.QUADRUPLE)
-
-
-@pytest.mark.parametrize("kind", list(Chem.BondType.values.values()))
-def test_template_key_reads_final_type_and_falls_back_for_special_types(kind):
-    template = _RankedAtomTemplate()
-    mol = finalize(template, graph_record([(3, 1, 1)]))
-    mol.GetBondWithIdx(0).SetBondType(kind)
-    assert interface._ranked_graph_key(mol, template) == interface._candidate_graph_key(mol)
 
 
 def test_template_key_has_no_default_match_limit_for_charges_or_bonds():

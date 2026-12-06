@@ -152,14 +152,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        python-version: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11"]' || '["3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]') }}
-        # Exercise the supported Python endpoints on Linux for every PR.
-        # These combinations already exist in the full cross-platform matrix.
-        include:
-          - os: ubuntu-latest
-            python-version: "3.8"
-          - os: ubuntu-latest
-            python-version: "3.14"
+        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
 
     steps:
       - name: Checkout code

@@ -80,7 +80,15 @@ def _pair(candidates, annotate, key):
     pytest.fail("No compatible geometry-supported candidate pair")
 
 
-@pytest.fixture(scope="module", params=QUINODIIMINES)
+# CAHWIR needs no endpoint charge transfer, ALEHOO does. Run each guard
+# against both paths here and check final graphs and scores on all six below.
+@pytest.fixture(
+    scope="module",
+    params=[
+        pytest.param(case, marks=() if case in {"CAHWIR", "ALEHOO"} else (pytest.mark.exhaustive,))
+        for case in QUINODIIMINES
+    ],
+)
 def quinodiimine_candidates(request):
     return _candidates(request.param, include_ligand_alternatives=True)
 

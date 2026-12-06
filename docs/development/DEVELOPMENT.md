@@ -16,7 +16,7 @@ Repeat the second command after editing C++ or pybind11 code. Run `make stubs` w
 
 ## Run tests
 
-Pull requests run the standard suite on Linux with Python 3.8, 3.11 and 3.14, and on macOS and Windows with Python 3.11. Pushes to `main` and `develop`, releases and manual CI runs cover all 21 platform and Python combinations.
+Pull requests run all 21 combinations of Linux, macOS, and Windows with Python 3.8 through 3.14. Each combination tests both backends. The standard suite selects representative molecules for SMILES backend parity and covers every recovery class in the metal candidate manifest. The full suite runs these checks on every input.
 
 For routine changes, run the standard GitHub CI checks below. Run `uv run --no-sync python -m pytest` for the complete suite, including exhaustive fixtures, stress tests, and coverage.
 
