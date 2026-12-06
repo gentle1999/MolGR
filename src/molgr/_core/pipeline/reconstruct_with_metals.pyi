@@ -9,19 +9,23 @@ import typing
 import molgr._core.utils
 import molgr.config
 from molgr._native_types import NativeBatchResult as _NativeBatchResult
+from molgr._native_types import NativeRankedBatchResult as _NativeRankedBatchResult
 
 __all__: list[str] = [
     "ReconstructionBatchIterator",
     "batch_xyz2omol",
+    "batch_xyz2omol_candidates",
     "xyz2omol",
     "xyz2omol_candidates",
 ]
 
-class ReconstructionBatchIterator(typing.Iterator[_NativeBatchResult]):
+_Result = typing.TypeVar("_Result", _NativeBatchResult, _NativeRankedBatchResult)
+
+class ReconstructionBatchIterator(typing.Iterator[_Result]):
     """Stream indexed reconstruction results from the native workers. Close the iterator to stop outstanding work."""
-    def __iter__(self) -> ReconstructionBatchIterator:
+    def __iter__(self) -> ReconstructionBatchIterator[_Result]:
         """Return this native result iterator."""
-    def __next__(self) -> _NativeBatchResult:
+    def __next__(self) -> _Result:
         """Yield the input index, molecule data and diagnostics for one request."""
     def close(self) -> None:
         """Stop scheduling requests and wait for active tasks to finish."""
@@ -44,10 +48,21 @@ def batch_xyz2omol(
     max_workers: int = 0,
     queue_size: int = 16,
     ordered: bool = False,
-) -> ReconstructionBatchIterator:
+) -> ReconstructionBatchIterator[_NativeBatchResult]:
     """
     Reconstruct a finite XYZ batch with a bounded native result queue.
     """
+
+def batch_xyz2omol_candidates(
+    requests: typing.Iterable[tuple[str, int, int]],
+    *,
+    config: molgr.config.MolGRConfig | None = None,
+    max_workers: int = 0,
+    queue_size: int = 16,
+    ordered: bool = False,
+    score_details: bool = False,
+) -> ReconstructionBatchIterator[_NativeRankedBatchResult]:
+    """Search frames on native workers and yield cursors into their ranked pools."""
 
 @typing.overload
 def xyz2omol_candidates(

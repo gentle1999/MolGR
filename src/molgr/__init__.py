@@ -32,9 +32,11 @@ from . import _core as core  # noqa: E402
 from . import config  # noqa: E402
 from ._core import pipeline  # noqa: E402
 from .batch import (  # noqa: E402
+    RankedBatchResult,
     ReconstructionBatchRequest,
     ReconstructionBatchResult,
     iter_xyz_to_rdmol_batch,
+    iter_xyz_to_rdmol_candidates_batch,
 )
 from .candidates import CandidateScoreDetails, RankedCandidate  # noqa: E402
 from .config import (  # noqa: E402
@@ -109,6 +111,8 @@ __all__ = [
     "ResonanceTraversalScore",
     "config",
     "iter_xyz_to_rdmol_batch",
+    "RankedBatchResult",
+    "iter_xyz_to_rdmol_candidates_batch",
     "make_dative_bond",
     "mol_from_smiles",
     "set_log_level",

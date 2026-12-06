@@ -89,6 +89,85 @@ namespace molgr
                 return out;
             }
 
+            auto ranked_graph_packer(const molgr::config::MolGRConfig &runtime_config,
+                                     std::optional<py::list> score_details)
+            {
+                return [runtime_config, score_details](const auto &graph, auto &ligand,
+                    const auto *winner, const auto *representative, const auto *terms) mutable {
+                    auto data = molgr::utils::MoleculeDataFromOBMol(graph, true);
+                    if (score_details)
+                    {
+                        using namespace molgr::no_metals::selection;
+                        const auto key = terms
+                            ? std::tuple_cat(*terms->structure, std::make_tuple(*terms->energy))
+                            : NoMetalCandidateSelectionKey(ligand, runtime_config);
+                        py::gil_scoped_acquire acquire;
+                        py::dict row;
+                        row["ligand_charge_target"] = ligand.total_charge;
+                        row["ligand_unpaired_electron_target"] = ligand.total_radical_electrons;
+                        row["ligand_phase_history"] = ligand.phase_history;
+                        row["organic_selection_key"] = key;
+                        row["graph_tie_break_key"] = py::tuple(terms && terms->graph
+                            ? py::cast(*terms->graph) : py::cast(NoMetalCandidateGraphTieBreakKey(ligand)));
+                        row["ligand_metrics"] = ranking_metrics(ligand.metadata);
+                        if (winner)
+                        {
+                            row["selection_key"] = std::get<std::string>(winner->metadata.at("selection_key"));
+                            row["metal_phase_history"] = winner->phase_history;
+                            py::list states;
+                            for (const auto &state : winner->metal_states)
+                                states.append(py::make_tuple(state.idx - 1, state.symbol,
+                                                             state.valence, state.radical_num));
+                            row["metal_states"] = std::move(states);
+                            row["metal_metrics"] = ranking_metrics(winner->metadata);
+                            py::dict comparison;
+                            for (const char *term : {"nitrosyl_geometry_penalty",
+                                     "metal_discordance_sulfur_bond_geometry_count",
+                                     "metal_discordance_unsaturated_organic_cation_count",
+                                     "metal_discordance_structural_count"})
+                            {
+                                comparison[term] = molgr::metal::scoring::MetadataDouble(*representative, term);
+                            }
+                            row["ligand_comparison"] = std::move(comparison);
+                        }
+                        score_details->append(std::move(row));
+                    }
+                    return data;
+                };
+            }
+
+            template <class Pack>
+            py::object ranked_graph_iterator(molgr::pipeline::reconstruct_with_metals::NextRank cursor, Pack pack)
+            {
+                auto next = py::cpp_function([cursor = std::move(cursor), pack = std::move(pack), busy = false]()
+                                             mutable -> py::object {
+                    molgr::EnsureCurrentProcess("molgr.xyz2omol_candidates.next");
+                    if (!cursor) return py::none();
+                    std::optional<molgr::utils::MoleculeData> data;
+                    if (busy) throw py::value_error("rank iterator already executing");
+                    busy = true;
+                    try
+                    {
+                        py::gil_scoped_release release;
+                        cursor([&](auto &&...args) {
+                            data.emplace(pack(args...));
+                            return true;
+                        });
+                    }
+                    catch (...)
+                    {
+                        busy = false;
+                        cursor = {};
+                        throw;
+                    }
+                    busy = false;
+                    if (data) return py::cast(std::move(*data));
+                    cursor = {};
+                    return py::none();
+                });
+                return py::reinterpret_steal<py::object>(PyCallIter_New(next.ptr(), Py_None));
+            }
+
             /// @param result Indexed native result whose graph is moved into the Python object.
             /// @return The input index, optional molecule and diagnostics, transferring the result graph to
             ///     Python.
@@ -97,7 +176,16 @@ namespace molgr
             {
                 py::dict out;
                 out["index"] = result.index;
-                if (result.molecule)
+                if (result.ranked)
+                {
+                    auto &ranked = *result.ranked;
+                    std::optional<py::list> details;
+                    if (ranked.score_details) details.emplace();
+                    out["score_details"] = details ? py::object(*details) : py::none();
+                    out["records"] = ranked_graph_iterator(
+                        std::move(ranked.next), ranked_graph_packer(ranked.config, details));
+                }
+                else if (result.molecule)
                 {
                     out["molecule_data"] = py::cast(std::move(result.molecule));
                 }
@@ -335,6 +423,20 @@ namespace molgr
                     py::arg("max_workers") = 0,
                     py::arg("queue_size") = 16,
                     py::arg("ordered") = false);
+
+                ns.def(
+                    "batch_xyz2omol_candidates",
+                    [](const py::iterable &requests, py::object config, std::size_t max_workers,
+                       std::size_t queue_size, bool ordered, bool score_details)
+                    {
+                        return std::make_unique<molgr::pipeline::reconstruct_batch::ReconstructionBatchIterator>(
+                            parse_reconstruction_batch_requests(requests), molgr::config::FromPython(config),
+                            max_workers, queue_size, ordered, score_details);
+                    },
+                    "Search candidate pools in native workers and stream indexed rank iterators.",
+                    py::arg("requests"), py::kw_only(), py::arg("config") = py::none(),
+                    py::arg("max_workers") = 0, py::arg("queue_size") = 16,
+                    py::arg("ordered") = false, py::arg("score_details") = false);
             }
 
             /// Register inspection of metal-state alternatives, search buckets and candidate scores.
@@ -1282,48 +1384,7 @@ namespace molgr
                     if (stream && visit)
                         throw py::value_error("stream and visit are mutually exclusive");
                     auto runtime_config = molgr::config::FromPython(config);
-                    auto pack = [runtime_config, score_details](const auto &graph, auto &ligand,
-                        const auto *winner, const auto *representative, const auto *terms) mutable {
-                        auto data = molgr::utils::MoleculeDataFromOBMol(graph, true);
-                        if (score_details)
-                        {
-                            using namespace molgr::no_metals::selection;
-                            const auto key = terms
-                                ? std::tuple_cat(*terms->structure, std::make_tuple(*terms->energy))
-                                : NoMetalCandidateSelectionKey(ligand, runtime_config);
-                            py::gil_scoped_acquire acquire;
-                            py::dict row;
-                            row["ligand_charge_target"] = ligand.total_charge;
-                            row["ligand_unpaired_electron_target"] = ligand.total_radical_electrons;
-                            row["ligand_phase_history"] = ligand.phase_history;
-                            row["organic_selection_key"] = key;
-                            row["graph_tie_break_key"] = py::tuple(terms && terms->graph
-                                ? py::cast(*terms->graph) : py::cast(NoMetalCandidateGraphTieBreakKey(ligand)));
-                            row["ligand_metrics"] = ranking_metrics(ligand.metadata);
-                            if (winner)
-                            {
-                                row["selection_key"] = std::get<std::string>(winner->metadata.at("selection_key"));
-                                row["metal_phase_history"] = winner->phase_history;
-                                py::list states;
-                                for (const auto &state : winner->metal_states)
-                                    states.append(py::make_tuple(state.idx - 1, state.symbol,
-                                                                 state.valence, state.radical_num));
-                                row["metal_states"] = std::move(states);
-                                row["metal_metrics"] = ranking_metrics(winner->metadata);
-                                py::dict comparison;
-                                for (const char *term : {"nitrosyl_geometry_penalty",
-                                         "metal_discordance_sulfur_bond_geometry_count",
-                                         "metal_discordance_unsaturated_organic_cation_count",
-                                         "metal_discordance_structural_count"})
-                                {
-                                    comparison[term] = molgr::metal::scoring::MetadataDouble(*representative, term);
-                                }
-                                row["ligand_comparison"] = std::move(comparison);
-                            }
-                            score_details->append(std::move(row));
-                        }
-                        return data;
-                    };
+                    auto pack = ranked_graph_packer(runtime_config, score_details);
                     t_last_reconstruction_diagnostics.Reset();
                     if (stream)
                     {
@@ -1333,33 +1394,7 @@ namespace molgr
                             Xyz2OmolMolData(xyz, charge, radicals, runtime_config,
                                 &t_last_reconstruction_diagnostics, nullptr, {}, score_details.has_value(), &cursor);
                         }
-                        auto next = py::cpp_function([cursor = std::move(cursor), pack = std::move(pack), busy = false]()
-                                                     mutable -> py::object {
-                            molgr::EnsureCurrentProcess("molgr.xyz2omol_candidates.next");
-                            if (!cursor) return py::none();
-                            std::optional<molgr::utils::MoleculeData> data;
-                            if (busy) throw py::value_error("rank iterator already executing");
-                            busy = true;
-                            try
-                            {
-                                py::gil_scoped_release release;
-                                cursor([&](auto &&...args) {
-                                    data.emplace(pack(args...));
-                                    return true;
-                                });
-                            }
-                            catch (...)
-                            {
-                                busy = false;
-                                cursor = {};
-                                throw;
-                            }
-                            busy = false;
-                            if (data) return py::cast(std::move(*data));
-                            cursor = {};
-                            return py::none();
-                        });
-                        return py::reinterpret_steal<py::object>(PyCallIter_New(next.ptr(), Py_None));
+                        return ranked_graph_iterator(std::move(cursor), std::move(pack));
                     }
                     std::vector<molgr::utils::MoleculeData> results;
                     VisitRankWithTerms visit_rank = [&](auto &&...args) {

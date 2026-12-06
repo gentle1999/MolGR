@@ -162,6 +162,10 @@ for request, molecule, status in iter_xyz_to_rdmol_batch(requests, ordered=True)
 
 开始迭代时会检查整批的参数。不支持的后端、非正的线程数或队列容量、长度不为三的请求序列都可能引发 `ValueError`。单项重建失败才由 `raise_on_error` 控制。父进程已导入 MolGR 后再 `fork`，在子进程调用单分子接口或开始批量迭代会引发 `RuntimeError`。多进程调用使用 `spawn`。[批量接口实现](../../src/molgr/batch.py)
 
+### 多候选批处理
+
+从 `molgr` 导入 `iter_xyz_to_rdmol_candidates_batch`。它接受单图批处理的输入、调度及后处理参数，另接受 `top_k=None` 和 `return_score_details=False`。迭代得到 `RankedBatchResult(input, candidates, status)`。每个请求返回一个列表，其中每项是 `Chem.Mol`，启用评分详情时为 `RankedCandidate`。失败返回空列表及诊断，`raise_on_error=True` 则抛出带有请求的异常。[批量多候选示例](../usage/batches.zh-CN.md#批量获取每个结构的前-k-个候选)
+
 ## 配置默认值
 
 从 `molgr` 导入 `MolGRConfig`。例如，`config = MolGRConfig()` 后设置 `config.cpp_backend.max_threads = 1`，再把 `config=config` 传给重建函数，即可为此次调用限制线程数。

@@ -165,6 +165,10 @@ Unpack a `ReconstructionBatchResult` as `(input, result, status)`. The input is 
 
 Iteration checks batch-wide arguments first. An unsupported backend, nonpositive worker count or queue size, or a request sequence of the wrong length can raise `ValueError`. The `raise_on_error` option controls individual reconstruction failures. Python processes the requests in input order. Calling either entry point in a forked child after the parent imported MolGR raises `RuntimeError`; use the multiprocessing `spawn` start method. [Batch implementation](../../src/molgr/batch.py)
 
+### Ranked batch reconstruction
+
+Import `iter_xyz_to_rdmol_candidates_batch` from `molgr`. It takes the single-graph batch inputs, scheduling and finalization options, plus `top_k=None` and `return_score_details=False`. The iterator yields `RankedBatchResult(input, candidates, status)`. Each request has a list of `Chem.Mol` objects or, with score details enabled, `RankedCandidate` records. A failure yields an empty list and diagnostics. Set `raise_on_error=True` to raise with the failed request attached. [Ranked batch example](../usage/batches.md#get-the-top-k-candidates-for-each-structure)
+
 ## Configuration defaults
 
 Import `MolGRConfig` from `molgr` or `molgr.config`. Pass a separate instance to

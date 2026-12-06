@@ -24,6 +24,25 @@ mol = xyz_to_rdmol(
 
 两种后端均使用已安装的原生扩展。配位键和立体化学选项独立于电荷、自旋目标及可选的 SMILES 往返校验。
 
+## 比较一个结构的电子分配
+
+以电中性的双重态 CuCl₂ 为例，查看前两个候选中铜原子的形式电荷和未配对电子数。
+
+```python
+from molgr import xyz_to_rdmol_candidates
+
+xyz = "3\nCuCl2\nCl -2 0 0\nCu 0 0 0\nCl 2 0 0\n"
+rows = xyz_to_rdmol_candidates(xyz, total_charge=0, spin_multiplicity=2,
+                               top_k=2, return_score_details=True)
+for mol, details in rows:
+    cu = details.trace.metal_states[0]
+    print(details.rank, cu.formal_charge, cu.unpaired_electrons)
+```
+
+输出依次为 `1 2 1` 和 `2 1 0`。第一列是候选名次，后两列是该图对铜的电子分配。默认每项是带三维坐标的 RDKit 分子；启用 `return_score_details` 后可同时读取选择依据。
+
+`top_k` 限制每帧最终交付的不同图数。可用 `next(rows, None)` 取一个，或用 `list(rows)` 保存剩余候选。生成器只能遍历一次，提前结束可调用 `rows.close()`。省略 `top_k` 会遍历搜索池内所有通过后处理的不同图。
+
 ## 为单次调用配置参数
 
 ```python

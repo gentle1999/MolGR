@@ -2,6 +2,7 @@
 
 #include "molgr/config.h"
 #include "molgr/diagnostics.h"
+#include "molgr/pipeline/reconstruct_with_metals.h"
 #include "molgr/utils/utils.h"
 
 #include <cstddef>
@@ -20,11 +21,19 @@ namespace molgr::pipeline::reconstruct_batch
         int total_radical_electrons = 0;
     };
 
+    struct RankedBatchCursor
+    {
+        reconstruct_with_metals::NextRank next;
+        config::MolGRConfig config;
+        bool score_details;
+    };
+
     /// Input index, optional reconstructed graph and diagnostics for one request.
     struct ReconstructionBatchResult
     {
         std::size_t index = 0;
         std::unique_ptr<molgr::utils::MoleculeData> molecule;
+        std::optional<RankedBatchCursor> ranked;
         molgr::diagnostics::ReconstructionDiagnostics diagnostics;
     };
 
@@ -38,12 +47,15 @@ namespace molgr::pipeline::reconstruct_batch
         /// @param max_workers Maximum workers participating in this operation.
         /// @param queue_size Bound on outstanding batch results.
         /// @param ordered Whether to yield results in input order.
+        /// @param rank_diagnostics Unset for one graph. Set to search a ranked pool,
+        ///     optionally retaining per-rank diagnostics.
         ReconstructionBatchIterator(
             std::vector<ReconstructionBatchRequest> requests,
             const molgr::config::MolGRConfig &config,
             std::size_t max_workers,
             std::size_t queue_size,
-            bool ordered);
+            bool ordered,
+            std::optional<bool> rank_diagnostics = std::nullopt);
         /// Release the batch implementation and wait for active work to finish.
         ~ReconstructionBatchIterator();
 
