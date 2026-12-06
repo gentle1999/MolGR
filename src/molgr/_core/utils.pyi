@@ -199,12 +199,15 @@ class MoleculeData:
 
 def _ranked_atom_edits(
     data: MoleculeData, base: MoleculeData | None
-) -> tuple[
-    bool,
-    list[tuple[int, int, float, float, float]],
-    list[tuple[int, int, int, int, bool, int]],
-    list[tuple[int, int, int]],
-] | None:
+) -> (
+    tuple[
+        bool,
+        list[tuple[int, int, float, float, float]],
+        list[tuple[int, int, int, int, bool, int]],
+        list[tuple[int, int, int]],
+    ]
+    | None
+):
     """Export compatible atom edits and integer covalent bonds for lazy conversion."""
     ...
 

@@ -27,7 +27,8 @@ from molgr.fallback.utils.metals import preparation, scoring, search
 from molgr.fallback.utils.no_metals import preparation as no_metal_preparation
 from molgr.fallback.utils.no_metals import selection as no_metal_selection
 from molgr.fallback.utils.organic_topology import compute_organic_topology_metrics
-from molgr.interface import xyz_to_rdmol
+from molgr.interface import _finalize_rdmol, xyz_to_rdmol
+from molgr.utils.converter import mol_data_to_rdkit, pybel_to_rdmol
 from scripts.tmqmg_fixture_data import fixture
 
 
@@ -259,6 +260,19 @@ def test_on_seesaw_phosphoranide_avoids_reducing_aryl_rings() -> None:
 _REVIEWED_NO_CHARGES = {"FAKDOL": 1, "BIBZEV": 1, "BOBYAS": 1, "PEDNIY": -1, "RASBOC": 1}
 
 
+# These local assignments are also the standard representatives for their recovery classes.
+_REVIEWED_RECOVERY_BONDS = {
+    "ALUSEI": ([(42, 43)], 1, (-1, -1), 4),
+    "BOWPEL": ([(14, 52), (33, 54)], 2, (0, 0), 2),
+    "COCJOT": ([(1, 2), (4, 5)], 1, (-1, -1), 4),
+    "FUDRIF": ([(5, 7), (6, 10)], 1, (-1, -1), 6),
+    "JAYGEV": ([(1, 24)], 2, (0, 0), 0),
+    "RITCIG": ([(1, 16)], 1, (-1, -1), 4),
+    "XASJEK": ([(2, 12)], 1, (-1, -1), 2),
+    "YEVWAX": ([(1, 2), (15, 16)], 1, (-1, -1), 6),
+}
+
+
 def _recovery_parity_params():
     """Exercise every recovery mechanism, expanding to all its structures in full runs."""
     seen = set()
@@ -269,7 +283,8 @@ def _recovery_parity_params():
             if mechanism in seen and case["case_id"] not in _REVIEWED_NO_CHARGES
             else ()
         )
-        yield pytest.param(case, id=case["case_id"], marks=marks)
+        if case["case_id"] not in _REVIEWED_RECOVERY_BONDS:
+            yield pytest.param(case, id=case["case_id"], marks=marks)
         seen.add(mechanism)
 
 
@@ -286,6 +301,19 @@ def test_recovery_candidates_and_final_graph_match_between_backends(
         xyz, charge, 0, config=config
     )
     _, captured, best = _python_scored_candidates(xyz, charge, 0, config=config)
+    _assert_recovery_candidate_parity(cpp, captured, best)
+
+    mols = [
+        xyz_to_rdmol(xyz, charge, 1, backend=backend, config=config)
+        for backend in ("cpp", "python")
+    ]
+    assert Chem.MolToSmiles(Chem.RemoveHs(mols[0])) == Chem.MolToSmiles(Chem.RemoveHs(mols[1]))
+    case_id = case["case_id"]
+    if case_id in _REVIEWED_NO_CHARGES:
+        _assert_reviewed_nitrosyl(case_id, charge, cpp, captured, best, mols)
+
+
+def _assert_recovery_candidate_parity(cpp, captured, best):
     assert best is not None
     assert len(cpp["candidates"]) == len(captured) > 0
     for native, fallback in zip(cpp["candidates"], captured):
@@ -311,15 +339,6 @@ def test_recovery_candidates_and_final_graph_match_between_backends(
             fallback.metadata["combination_index"] == best.metadata["combination_index"]
         )
 
-    mols = [
-        xyz_to_rdmol(xyz, charge, 1, backend=backend, config=config)
-        for backend in ("cpp", "python")
-    ]
-    assert Chem.MolToSmiles(Chem.RemoveHs(mols[0])) == Chem.MolToSmiles(Chem.RemoveHs(mols[1]))
-    case_id = case["case_id"]
-    if case_id in _REVIEWED_NO_CHARGES:
-        _assert_reviewed_nitrosyl(case_id, charge, cpp, captured, best, mols)
-
 
 def _load_tmqmg_xyz(case_id: str) -> str:
     return fixture(case_id)["xyz"]
@@ -328,21 +347,13 @@ def _load_tmqmg_xyz(case_id: str) -> str:
 @pytest.mark.parametrize(
     ("case_id", "pairs", "order", "charges", "metal_charge"),
     [
-        ("BOWPEL", [(14, 52), (33, 54)], 2, (0, 0), 2),
         ("EGEHIJ", [(6, 73)], 2, (0, 0), 3),
         ("GOHCOY", [(3, 10)], 2, (0, 0), 2),
-        ("JAYGEV", [(1, 24)], 2, (0, 0), 0),
-        ("YEVWAX", [(1, 2), (15, 16)], 1, (-1, -1), 6),
-        ("ALUSEI", [(42, 43)], 1, (-1, -1), 4),
         ("FOXZOH", [(1, 2), (3, 4)], 1, (-1, -1), 6),
-        ("RITCIG", [(1, 16)], 1, (-1, -1), 4),
-        ("FUDRIF", [(5, 7), (6, 10)], 1, (-1, -1), 6),
         ("TILXIX", [(2, 5), (3, 18)], 1, (-1, -1), 6),
         ("KUPMOX", [(5, 8)], 1, (-1, -1), 6),
         ("SIPDEB", [(5, 6)], 1, (-1, -1), 4),
         ("AVEPEW", [(6, 43), (5, 9)], 1, (-1, -1), 4),
-        ("COCJOT", [(1, 2), (4, 5)], 1, (-1, -1), 4),
-        ("XASJEK", [(2, 12)], 1, (-1, -1), 2),
     ],
 )
 def test_carbonyl_and_peroxide_local_reconstruction(case_id, pairs, order, charges, metal_charge):
@@ -354,14 +365,56 @@ def test_carbonyl_and_peroxide_local_reconstruction(case_id, pairs, order, charg
     config.cpp_backend.target_bucket_parallel_max_threads = 1
     for backend in ("cpp", "python"):
         mol = xyz_to_rdmol(xyz, int(case["charge"]), 1, backend=backend, config=config)
-        assert Chem.GetFormalCharge(mol) == int(case["charge"])
-        assert sum(a.GetNumRadicalElectrons() for a in mol.GetAtoms()) == 0
-        for i, j in pairs:
-            assert mol.GetBondBetweenAtoms(i, j).GetBondTypeAsDouble() == order
-            assert tuple(mol.GetAtomWithIdx(k).GetFormalCharge() for k in (i, j)) == charges
-        if metal_charge is not None:
-            metals = [a for a in mol.GetAtoms() if a.GetSymbol() == case["metal_center"]]
-            assert len(metals) == 1 and metals[0].GetFormalCharge() == metal_charge
+        _assert_local_bonds(
+            mol, int(case["charge"]), case["metal_center"], pairs, order, charges, metal_charge
+        )
+
+
+def _assert_local_bonds(mol, charge, metal_center, pairs, order, charges, metal_charge):
+    assert Chem.GetFormalCharge(mol) == charge
+    assert sum(a.GetNumRadicalElectrons() for a in mol.GetAtoms()) == 0
+    for i, j in pairs:
+        assert mol.GetBondBetweenAtoms(i, j).GetBondTypeAsDouble() == order
+        assert tuple(mol.GetAtomWithIdx(k).GetFormalCharge() for k in (i, j)) == charges
+    if metal_charge is not None:
+        metals = [a for a in mol.GetAtoms() if a.GetSymbol() == metal_center]
+        assert len(metals) == 1 and metals[0].GetFormalCharge() == metal_charge
+
+
+@pytest.mark.parametrize("case_id", _REVIEWED_RECOVERY_BONDS)
+def test_candidate_ranking_and_reviewed_bonds_share_one_reconstruction(case_id):
+    case = next(c for c in _backend_parity_cases() if c["case_id"] == case_id)
+    xyz = (_PROJECT_ROOT / "tests/data/tmqmg/backend_parity" / case["xyz_file"]).read_text()
+    charge = int(case["charge"])
+    config = MolGRConfig()
+    config.cpp_backend.max_threads = 1
+    config.cpp_backend.target_bucket_parallel_max_threads = 1
+
+    cpp = _core.dev.pipeline.reconstruct_with_metals.debug_scored_candidate_summaries(
+        xyz, charge, 0, config=config, include_molecule=True
+    )
+    _, candidates, winner = _python_scored_candidates(xyz, charge, 0, config=config)
+    _assert_recovery_candidate_parity(cpp, candidates, winner)
+    assert cpp["molecule_data"] is not None and winner.combined_omol is not None
+
+    signatures = []
+    for backend, raw_graph in (
+        ("cpp", mol_data_to_rdkit(cpp["molecule_data"])),
+        ("python", pybel_to_rdmol(winner.combined_omol)),
+    ):
+        mol = _finalize_rdmol(
+            raw_graph,
+            xyz,
+            backend=backend,
+            make_dative_bonds=True,
+            make_stereochemistry=True,
+            config=config,
+        )
+        _assert_local_bonds(mol, charge, case["metal_center"], *_REVIEWED_RECOVERY_BONDS[case_id])
+        if case_id == "JAYGEV":
+            assert mol.HasSubstructMatch(Chem.MolFromSmarts("[#6-]=[#7+]"))
+        signatures.append(Chem.MolToSmiles(Chem.RemoveHs(mol)))
+    assert signatures[0] == signatures[1]
 
 
 @pytest.mark.parametrize("case_id", ["ITUCUW", "QEJSIK"])
@@ -375,9 +428,8 @@ def test_cumulene_exception_preserves_aromatic_macrocycle(case_id):
         assert not mol.HasSubstructMatch(Chem.MolFromSmarts("[#6]=[#6]=[#6]"))
 
 
-@pytest.mark.parametrize("case_id", ["JAYGEV", "QEHQUP"])
-def test_accepted_nhc_charge_separated_representation_is_retained(case_id):
-    case = next(c for c in _backend_parity_cases() if c["case_id"] == case_id)
+def test_qehqup_retains_charge_separated_nhc():
+    case = next(c for c in _backend_parity_cases() if c["case_id"] == "QEHQUP")
     xyz = (_PROJECT_ROOT / "tests/data/tmqmg/backend_parity" / case["xyz_file"]).read_text()
     pattern = Chem.MolFromSmarts("[#6-]=[#7+]")
     for backend in ("cpp", "python"):

@@ -510,14 +510,17 @@ namespace molgr
                     [](const std::string &xyz_block,
                        int total_charge,
                        int total_radical_electrons,
-                       py::object config)
+                       py::object config,
+                       bool include_molecule)
                     {
                         auto runtime_config = molgr::config::FromPython(config);
                         py::dict out;
                         std::vector<molgr::state::MetalCandidateState> selected_layer_candidates;
-                        molgr::pipeline::reconstruct_with_metals::Xyz2OmolMolData(
+                        auto molecule = molgr::pipeline::reconstruct_with_metals::Xyz2OmolMolData(
                             xyz_block, total_charge, total_radical_electrons,
                             runtime_config, nullptr, &selected_layer_candidates);
+                        if (include_molecule)
+                            out["molecule_data"] = py::cast(std::move(molecule));
                         out["layer_index"] = selected_layer_candidates.empty()
                             ? py::object(py::none())
                             : py::object(py::int_(molgr::metal::scoring::MetadataInt(
@@ -927,12 +930,14 @@ namespace molgr
                         out["candidates"] = std::move(candidates_out);
                         return out;
                     },
-                    "Return scored metal candidates for the first successful search layer.",
+                    "Return scored metal candidates for the first successful search layer. "
+                    "With include_molecule, molecule_data contains its reconstructed graph or None.",
                     py::arg("xyz_block"),
                     py::arg("total_charge") = 0,
                     py::arg("total_radical_electrons") = 0,
                     py::kw_only(),
-                    py::arg("config") = py::none());
+                    py::arg("config") = py::none(),
+                    py::arg("include_molecule") = false);
             }
 
             /// Register ligand-only reconstruction and inspection of intermediate electronic assignments.
