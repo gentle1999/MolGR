@@ -18,7 +18,9 @@
   {
     "version": "v0.1.12",
     "title": "v0.1.12",
-    "aliases": [],
+    "aliases": [
+      "latest"
+    ],
     "properties": {
       "commit": "f7f8aa007957bd467218062aad5455ae93db9be3"
     }
@@ -26,9 +28,7 @@
   {
     "version": "v0.1.11",
     "title": "v0.1.11",
-    "aliases": [
-      "latest"
-    ],
+    "aliases": [],
     "properties": {
       "commit": "eb3e7b02fcef1bf9957203589aaf058e2a474348"
     }
