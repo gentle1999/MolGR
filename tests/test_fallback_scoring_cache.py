@@ -395,3 +395,109 @@ O 3.4 0.0 0.0
     assert "score" not in next_candidate.metadata
     assert next_candidate.combined_score() == 2.0
     assert calls["count"] == 2
+
+
+def test_component_refinement_reads_neighbors_once_per_atom_and_call(monkeypatch):
+    from molgr.fallback.utils.metals import scoring
+
+    mol = pybel.readstring("smi", "CC(C)O")
+    graph = mol.OBMol
+    indices = tuple(range(1, graph.NumAtoms() + 1))
+    original = scoring.atom_neighbors
+    seen = []
+
+    def counted(atom):
+        ns = list(original(atom))
+        seen.append((atom.GetIdx(), tuple(n.GetIdx() for n in ns)))
+        return iter(ns)
+
+    monkeypatch.setattr(scoring, "atom_neighbors", counted)
+
+    def verify():
+        labels = {i: graph.GetAtom(i).GetAtomicNum() for i in indices}
+        seen.clear()
+        for _ in range(4):
+            updated = {}
+            for i in indices:
+                neighbors = sorted(labels[a.GetIdx()] for a in original(graph.GetAtom(i)))
+                updated[i] = scoring._connectivity_hash((labels[i], len(neighbors), *neighbors))
+            labels = updated
+        result = scoring._component_connectivity_signature(graph, indices)
+        assert result == tuple(sorted(labels.values()))
+        assert seen == [(i, tuple(n.GetIdx() for n in original(graph.GetAtom(i)))) for i in indices]
+        return result
+
+    before = verify()
+    graph.DeleteBond(graph.GetBond(2, 4))
+    graph.AddBond(3, 4, 1)
+    assert verify() != before
+
+
+@pytest.mark.parametrize("element", [16, 34])
+def test_sulfur_terminals_rebuilt_after_edits(element):
+    from openbabel import openbabel as ob
+
+    from molgr.fallback.utils.metals import scoring
+
+    mol = pybel.readstring("smi", "S=CC=S")
+    graph = mol.OBMol
+    left = graph.GetAtom(1)
+    left.SetAtomicNum(element)
+    length = 1.78 + ob.GetCovalentRad(element) - ob.GetCovalentRad(16)
+    for idx, x in enumerate((-length, 0.0, 1.36, 3.14), 1):
+        graph.GetAtom(idx).SetVector(x, 0.0, 0.0)
+    sites = [[left, graph.GetAtom(4)]]
+    score = scoring._sulfur_bond_geometry_discordance
+    assert score(graph, sites) == 1
+    left.SetFormalCharge(-1)
+    assert score(graph, sites) == 0
+    left.SetFormalCharge(0)
+    graph.GetBond(1, 2).SetBondOrder(1)
+    assert score(graph, sites) == 0
+    graph.GetBond(1, 2).SetBondOrder(2)
+    assert score(graph, sites) == 1
+    left.SetVector(-length - 0.5, 0, 0)
+    assert score(graph, sites) == 0
+
+
+def test_sulfur_geometry_reads_shared_carbon_once(monkeypatch):
+    from molgr.fallback.utils.metals import scoring
+
+    mol = pybel.readstring("smi", "S=C(C=S)C=S")
+    graph = mol.OBMol
+    for i, (x, y) in enumerate(
+        [(0, -1.78), (0, 0), (1.36, 0), (1.36, 1.78), (-1.36, 0), (-1.36, 1.78)], 1
+    ):
+        graph.GetAtom(i).SetVector(x, y, 0)
+    seen = []
+    neighbors = scoring.atom_neighbors
+
+    def counted(atom):
+        seen.append(atom.GetIdx())
+        return neighbors(atom)
+
+    monkeypatch.setattr(scoring, "atom_neighbors", counted)
+    sites = [[graph.GetAtom(i) for i in (1, 4, 6)]]
+    assert scoring._sulfur_bond_geometry_discordance(graph, sites) == 2
+    assert seen.count(2) == 1
+    assert sorted(seen) == [2, 3, 5]
+
+
+def test_sulfur_geometry_preserves_double_thioamide_exemption():
+    from molgr.fallback.utils.metals.scoring import _sulfur_bond_geometry_discordance
+
+    mol = pybel.readstring("smi", "S=C(N(C)C)C(=S)N(C)C")
+    graph = mol.OBMol
+    for idx, x, y in [
+        (1, 0, 1.78),
+        (2, 0, 0),
+        (3, 0, -1.35),
+        (6, 1.36, 0),
+        (7, 1.36, 1.78),
+        (8, 1.36, -1.35),
+    ]:
+        graph.GetAtom(idx).SetVector(x, y, 0)
+    sites = [[graph.GetAtom(i) for i in (1, 7)]]
+    assert _sulfur_bond_geometry_discordance(graph, sites) == 0
+    graph.GetAtom(8).SetVector(1.36, -1.5, 0)
+    assert _sulfur_bond_geometry_discordance(graph, sites) == 1

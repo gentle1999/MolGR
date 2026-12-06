@@ -49,6 +49,7 @@ def batch_xyz2omol(
     Reconstruct a finite XYZ batch with a bounded native result queue.
     """
 
+@typing.overload
 def xyz2omol_candidates(
     xyz_block: str,
     total_charge: int = 0,
@@ -57,5 +58,20 @@ def xyz2omol_candidates(
     config: molgr.config.MolGRConfig | None = None,
     score_details: list[dict] | None = None,
     visit: typing.Callable[[molgr._core.utils.MoleculeData], bool] | None = None,
+    stream: typing.Literal[True],
+) -> typing.Iterator[molgr._core.utils.MoleculeData]:
+    """Search now and advance one raw rank per next(), appending diagnostics on demand."""
+    ...
+
+@typing.overload
+def xyz2omol_candidates(
+    xyz_block: str,
+    total_charge: int = 0,
+    total_radical_electrons: int = 0,
+    *,
+    config: molgr.config.MolGRConfig | None = None,
+    score_details: list[dict] | None = None,
+    visit: typing.Callable[[molgr._core.utils.MoleculeData], bool] | None = None,
+    stream: typing.Literal[False] = False,
 ) -> list[molgr._core.utils.MoleculeData]:
     """Return raw ranks, or pass each to visit until it returns False and return an empty list."""

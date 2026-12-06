@@ -18,7 +18,7 @@ from molgr.fallback.utils.electrons import (
     get_unpaired_electron_count,
     set_unpaired_electron_count,
 )
-from molgr.fallback.utils.ob_graph import atom_neighbors, mol_bonds
+from molgr.fallback.utils.ob_graph import atom_neighbors, indexed_bonds
 
 
 NeighborRadicalMode = Literal["bond_order", "charge_separation"]
@@ -33,7 +33,7 @@ def has_substituted_n_o_radical_pair(omol: pybel.Molecule) -> bool:
     after resonance/charge assignment. Closing N=O first can make that state
     unreachable. Isolated NO and O-H groups are outside this seed alternative.
     """
-    for bond in mol_bonds(cast(ob.OBMol, omol.OBMol)):
+    for bond in indexed_bonds(cast(ob.OBMol, omol.OBMol)):
         nitrogen = cast(ob.OBAtom, bond.GetBeginAtom())
         oxygen = cast(ob.OBAtom, bond.GetEndAtom())
         if nitrogen.GetAtomicNum() == 8:
@@ -63,7 +63,7 @@ def neighbor_radical_bond_pairs(omol: pybel.Molecule) -> list[tuple[int, int]]:
     """Defer elongated O2 and carbonyl pairs to charge/spin-aware normalization."""
 
     pairs: list[tuple[int, int]] = []
-    for bond in mol_bonds(cast(ob.OBMol, omol.OBMol)):
+    for bond in indexed_bonds(cast(ob.OBMol, omol.OBMol)):
         begin_atom = cast(ob.OBAtom, bond.GetBeginAtom())
         end_atom = cast(ob.OBAtom, bond.GetEndAtom())
         if (
@@ -154,7 +154,7 @@ def _resolve_neighbor_radical_pair(
     return omol, True
 
 
-def _state_key(state: ReconstructionState) -> tuple[object, int]:
+def _state_key(state: ReconstructionState) -> tuple[resonance_utils.ResonanceStateKey, int]:
     return resonance_utils.build_resonance_state_key(state.omol), state.given_charge
 
 
@@ -210,6 +210,7 @@ def enumerate_neighbor_radical_seeds(
     state: ReconstructionState,
     *,
     exact_discrepancy: int | None = None,
+    _seed_keys: resonance_utils._SeedGraphKeys | None = None,
 ) -> list[ReconstructionState]:
     """Resolve eligible radical pairs before charge/spin-aware normalization."""
 
@@ -226,7 +227,7 @@ def enumerate_neighbor_radical_seeds(
         return [unchanged]
 
     pending = [state]
-    finished: dict[tuple[object, int], ReconstructionState] = {}
+    finished: dict[tuple[resonance_utils.ResonanceStateKey, int], ReconstructionState] = {}
     expanded: set[tuple[object, ...]] = set()
     while pending and len(expanded) < _MAX_NEIGHBOR_RADICAL_SEEDS:
         current = pending.pop()
@@ -263,6 +264,9 @@ def enumerate_neighbor_radical_seeds(
                 if candidate is not None:
                     pending.append(candidate)
 
+    if _seed_keys is not None:
+        for (key, _), seed in finished.items():
+            _seed_keys[seed.omol] = key
     return sorted(
         finished.values(),
         key=lambda candidate: tuple(candidate.metadata.get("neighbor_radical_actions", ())),

@@ -197,6 +197,17 @@ class MoleculeData:
     @total_radical_num.setter
     def total_radical_num(self, arg0: typing.SupportsInt | typing.SupportsIndex) -> None: ...
 
+def _ranked_atom_edits(
+    data: MoleculeData, base: MoleculeData | None
+) -> tuple[
+    bool,
+    list[tuple[int, int, float, float, float]],
+    list[tuple[int, int, int, int, bool, int]],
+    list[tuple[int, int, int]],
+] | None:
+    """Export compatible atom edits and integer covalent bonds for lazy conversion."""
+    ...
+
 def _molecule_data_from_rows(
     atoms: collections.abc.Sequence[tuple[int, int, int, int, int, bool, int]],
     bonds: collections.abc.Sequence[tuple[int, int, int, bool, int]],

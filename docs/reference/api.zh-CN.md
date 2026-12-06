@@ -62,27 +62,39 @@ print(sum(b.GetBondType() == Chem.BondType.DATIVE for b in mol.GetBonds()))
 
 ## 有序候选图
 
-从 `molgr` 或 `molgr.interface` 导入 `xyz_to_rdmol_candidates`。坐标、电荷、多重度和后处理选项与单图接口相同。默认返回 `list[Chem.Mol]`。传入 `return_score_details=True` 时，每项都是可解包为 `(mol, details)` 的 `RankedCandidate` 命名元组。两个后端均用冻结的 `CandidateScoreDetails` dataclass 返回诊断。可以按属性读取，也可以用 `dataclasses.asdict(details)` 递归导出。评分记录兼容按键只读访问。
+从 `molgr` 或 `molgr.interface` 导入 `xyz_to_rdmol_candidates`。坐标、电荷、多重度和后处理选项与单图接口相同。默认返回逐个产出 `Chem.Mol` 的一次性生成器。调用时后端搜索候选池并选出首名。迭代时后端逐名推进排序并导出原始图，经过 RDKit 转换、后处理和去重后交付。两个后端都在取得指定数量的有效图后停止。提前结束时可用 `graphs.close()` 释放剩余排序状态。可用 `next(graphs, None)` 取首图，或用 `list(graphs)` 保存剩余结果以便索引。传入 `return_score_details=True` 时，每项都是可解包为 `(mol, details)` 的 `RankedCandidate` 命名元组。两个后端均用冻结的 `CandidateScoreDetails` dataclass 返回诊断。可以按属性读取，也可以用 `dataclasses.asdict(details)` 递归导出。评分记录兼容按键只读访问。
 
 ```python
 from molgr import xyz_to_rdmol_candidates
 
-graphs = xyz_to_rdmol_candidates(xyz, total_charge=-2, top_k=3)
-rows = xyz_to_rdmol_candidates(xyz, total_charge=-2, top_k=3, return_score_details=True)
+xyz = "3\nCuCl2\nCl -2 0 0\nCu 0 0 0\nCl 2 0 0\n"
+graphs = xyz_to_rdmol_candidates(xyz, spin_multiplicity=2, top_k=3)
+rows = xyz_to_rdmol_candidates(xyz, spin_multiplicity=2, top_k=3, return_score_details=True)
 for row in rows:
     print(row.details.rank, row.details.selection_round, row.mol.GetNumAtoms())
     for metal in row.details.trace.metal_states:
         print(metal.atom_index, metal.symbol, metal.formal_charge, metal.unpaired_electrons)
 ```
 
-`top_k=None` 返回默认搜索范围内的全部有效图。正整数 `top_k=k` 返回同一次完整排序的前至多 k 幅有效图。无金属体系先把有机候选一次排好。含金属体系的搜索与排序分四步：
+```text
+1 1 3
+1 Cu 2 1
+2 2 3
+1 Cu 1 0
+3 3 3
+1 Cu 0 1
+```
+
+`top_k=None` 返回默认搜索范围内的全部有效图。正整数 `top_k=k` 至多返回 k 幅有效且不同的图，顺序与取完时一致。无金属体系计算固定的有机排序键，按需从堆中取出下一名。含金属体系的搜索与排序分四步。
 
 1. 在第一个有解的搜索层，生成并评分金属–配体组合。每个金属原子的形式价态及未成对电子数共同确定一组，同一组可以有多幅键级或电子位置不同的配体图。
 2. 每组选配体代表图时，先比较端位亚硝酰（NO）的几何罚分。各组代表之间按排序键逐项比较，前三项依次为结构冲突、NO 几何罚分和电荷局域化超容差标志。力场分参与较后的比较。首轮按配体自旋、单重态中心和芳香性建立分组参照，记录各参照图的电荷罚分和金属形式电荷。后续轮次按当前配体图的分组查用首轮参照。移去胜者仍可能改变结构冲突和共轭缺口。
-3. 对本轮胜者应用正常的输出后处理，按固定 XYZ 原子序号上的键、键级、形式电荷和电子标签去重。每个原始胜者占一轮，只有首次出现且通过检查的图占一个输出名次。因此两个可区分的共振表示可各占一名。
-4. 若还需更多图，移去这个原始胜者，只为其所在组选下一幅代表图，再进行组间比较。已生成的候选池和其他组的代表图复用。收满 k 幅或池耗尽即停止。空列表表示没有可返回的候选；非法输入与后端执行错误会抛出异常。
+3. 需要下一张原始图时，后端移去上一轮胜者，只更新其所在组的代表图，再进行组间比较。
+4. Python 按该顺序将原始图转为 RDKit 分子，按配置完成后处理，再按 XYZ 原子序号上的键、键级、形式电荷和电子标签去重。只有通过检查且首次出现的图占一个输出名次。取满 k 幅即停止排序和后处理。若所有图都被淘汰，生成器不产出分子。
 
-例如，仓库的 ABAGAM 钯配合物在默认设置下有 9 幅不同输出图。前三幅对应原始第 1、2、5 轮。调用 `top_k=3` 会完成 5 轮选择，后续各轮无需执行。该例第 1 名和第 9 名的有机力场分均约为 766.14，可见单独按这一列无法恢复名次。[ABAGAM 坐标](../../tests/data/tmqmg/reconstruction/ABAGAM.xyz)
+两个后端都按固定判据确定金属分配组内的顺序，完全平局保留原始顺序。C++ 在未请求诊断时先选每组的最优成员，需要递补时才排序该组的剩余成员。Python 和开启诊断的 C++ 预先排好组内顺序。C++ 按需计算几何、局部冲突、配体结构和能量。Python 在一次重建内缓存每个定型配体的有机排序键和图键，供共享该配体的金属组合与诊断导出复用。同一组代表连续参与多轮比较时，Python 还会复用从该图和金属分配识别的几何位点。某个位点是否有支持它的伙伴，以及由此产生的冲突数，按当轮代表重新计算。每轮取走胜者后，胜出组沿已排好的顺序递补。只剩一个组且未请求诊断时，直接按组内顺序输出。请求诊断时仍按当轮代表集合记录组间比较值。跨组排序键按零起始编号：第 0 项是含伙伴修正的总冲突，第 3–7、9 项是相对于当前代表池最高值的缺口，这些值逐轮更新。对同一候选，第 1、2、8、10–12 项固定。新代表用自己的配体电子态查首轮电荷参照，已完成的参照比较可供后续轮次复用。
+
+例如，仓库的 ABAGAM 钯配合物在默认设置下有 9 幅不同输出图。前三幅对应原始第 1、2、5 轮。取完 `top_k=3` 只需对前 5 幅原始图做 RDKit 后处理。该例第 1 名和第 9 名的有机力场分均约为 766.14，可见单独按这一列无法恢复名次。[ABAGAM 坐标](../../tests/data/tmqmg/reconstruction/ABAGAM.xyz)
 
 | 字段 | 含义 |
 | --- | --- |
@@ -253,7 +265,7 @@ for request, molecule, status in iter_xyz_to_rdmol_batch(requests, ordered=True)
 | 字段 | 类型 | 默认值 | 含义 |
 | --- | --- | --- | --- |
 | `reconstruction_failure_policy` | `ReconstructionFailurePolicy` | `'raise'` | 默认 "raise" 抛出重建异常；"return_suspicious" 允许在指定失败阶段返回标记的初始感知图。单分子的输入校验失败始终抛出异常。 |
-| `require_smiles_roundtrip` | `bool` | `True` | 返回前用显式氢 SMILES 往返校验原子和键标签。按坐标赋予的立体标记保留在原图上，若需验证其序列化，应另外指定 check_stereochemistry=True。 |
+| `require_smiles_roundtrip` | `bool` | `False` | 返回前用显式氢 SMILES 往返校验原子和键标签。按坐标赋予的立体标记保留在原图上，若需验证其序列化，应另外指定 check_stereochemistry=True。 |
 
 </details>
 
@@ -290,7 +302,7 @@ INVALID_ELECTRONIC_TARGET input.electronic_state
 
 若诊断涉及金属评分，按[规则索引](../architecture/search-rules.zh-CN.md#规则索引)查找相应的几何和电子判据。例如，[`metal_pyramidal_pn_geometry_conflict_count`](../architecture/search-rules.zh-CN.md#rule-cyclic-rpn2) 对应环状 RPN₂ 的几何冲突。
 
-未识别的失败策略会在需要处理失败时引发 `ValueError`。选择 `"return_suspicious"` 时，可回退的失败会返回 Open Babel 初始感知图，带有 `_MolGRReconstructionStatus="suspicious_fallback"` 标记，供人工复核。单分子输入校验失败仍抛出异常。默认的 `interface.require_smiles_roundtrip=True` 会在返回前检查最终图的序列化。[SMILES 往返校验](../smiles-roundtrip.zh-CN.md)
+未识别的失败策略会在需要处理失败时引发 `ValueError`。选择 `"return_suspicious"` 时，可回退的失败会返回 Open Babel 初始感知图，带有 `_MolGRReconstructionStatus="suspicious_fallback"` 标记，供人工复核。单分子输入校验失败仍抛出异常。显式设置 `config.interface.require_smiles_roundtrip = True` 后，MolGR 会在返回前检查最终图的序列化。[SMILES 往返校验](../smiles-roundtrip.zh-CN.md)
 
 检测回退图可用 `mol.HasProp("_MolGRReconstructionDiagnostics")`。对应属性保存诊断 JSON，可用 `mol.GetProp("_MolGRReconstructionDiagnostics")` 读取，另可通过 `_MolGRReconstructionFailureCode` 与 `_MolGRReconstructionFailureStage` 单独读取错误代码和阶段。
 

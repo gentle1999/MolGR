@@ -1,3 +1,4 @@
+#include "molgr/utils/metals/ranking_sites.h"
 #include "molgr/utils/coordination_seeds.h"
 #include "molgr/utils/metals/hydrazido_geometry.h"
 #include "molgr/utils/metals/scoring.h"
@@ -74,14 +75,14 @@ void Clear(std::vector<molgr::state::MetalCandidateState> &candidates)
     }
 }
 
-void Annotate(std::vector<molgr::state::MetalCandidateState> &candidates)
+void Annotate(std::vector<molgr::state::MetalCandidateState> &candidates, RankingSites *site_cache)
 {
     Clear(candidates);
     std::vector<Features> features;
     std::vector<double> counts;
     for (const auto &c : candidates)
     {
-        features.push_back(Describe(c));
+        features.push_back(RankingSites::Describe<Describe>(site_cache, c));
         counts.push_back(scoring::MetadataDouble(c, "metal_discordance_structural_count"));
     }
     for (std::size_t i = 0; i < candidates.size(); ++i)

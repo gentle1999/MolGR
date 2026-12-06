@@ -18,8 +18,8 @@ from molgr.fallback.utils.electrons import (
 from molgr.fallback.utils.ob_graph import (
     atom_bonds,
     atom_neighbors,
-    mol_atoms,
-    mol_bonds,
+    indexed_atoms,
+    indexed_bonds,
     mol_rings,
     neighbor_bond_order,
 )
@@ -52,7 +52,7 @@ def _prepare_topology_working_molecule(omol: pybel.Molecule) -> pybel.Molecule:
     working_obmol.SetAromaticPerceived(False)
     ob.OBAromaticTyper().AssignAromaticFlags(working_obmol)
     working_obmol.SetHybridizationPerceived(False)
-    for atom in mol_atoms(working_obmol):
+    for atom in indexed_atoms(working_obmol):
         atom.GetHyb()
     return working
 
@@ -314,7 +314,7 @@ def _hyperconjugation_metrics(omol: pybel.Molecule) -> tuple[int, int]:
     obmol = cast(ob.OBMol, omol.OBMol)
     atoms_incident_to_multiple_like_bond: Set[int] = set()
     bonds: list[ob.OBBond] = []
-    for bond in mol_bonds(obmol):
+    for bond in indexed_bonds(obmol):
         bonds.append(bond)
         if not _is_multiple_like_bond(bond):
             continue
@@ -639,7 +639,7 @@ def _validated_conjugated_topology(
     conjugated_bond_indices: Set[int] = set()
     nonaromatic_multiple_bonds_by_atom: Dict[int, Dict[int, int]] = {}
 
-    for bond in mol_bonds(obmol):
+    for bond in indexed_bonds(obmol):
         heavy_atoms = _heavy_bond_atoms(bond)
         if heavy_atoms is None:
             continue
@@ -793,7 +793,7 @@ def compute_organic_topology_metrics(
         )
         conjugated_bond_atoms: Dict[int, tuple[int, int]] = {}
         incident_conjugated_bonds: Dict[int, Set[int]] = {}
-        for bond in mol_bonds(obmol):
+        for bond in indexed_bonds(obmol):
             begin_atom = cast(ob.OBAtom, bond.GetBeginAtom())
             end_atom = cast(ob.OBAtom, bond.GetEndAtom())
             if begin_atom.GetAtomicNum() == 1 or end_atom.GetAtomicNum() == 1:

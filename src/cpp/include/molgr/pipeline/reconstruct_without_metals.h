@@ -1,5 +1,7 @@
 #pragma once
 
+#include "molgr/utils/resonance_cache.h"
+
 #include "molgr/config.h"
 #include "molgr/state.h"
 #include "molgr/utils/perf.h"
@@ -51,7 +53,8 @@ namespace molgr
             /// @param preheat_score_bundle Whether to calculate reusable ligand scoring terms before
             ///     returning.
             /// @param metal_sites Metal sites used to evaluate ligand coordination.
-            /// @param ranked_candidates Optional list of all generated ligand states in selection order.
+            /// @param ranked_candidates Optional list of generated ligand states.
+            /// @param defer_order Leave states in generation order for a pull cursor.
             /// @return Selected ligand state, or an empty optional if no acceptable state was found.
             std::optional<molgr::state::ReconstructionState> XyzToOmolNoMetalState(
                 const std::string &xyz_block,
@@ -61,7 +64,8 @@ namespace molgr
                 perf::RunTimingReducer *timing_reducer = nullptr,
                 bool preheat_score_bundle = true,
                 const std::vector<molgr::MetalSite> &metal_sites = {},
-                std::vector<molgr::state::ReconstructionState> *ranked_candidates = nullptr);
+                std::vector<molgr::state::ReconstructionState> *ranked_candidates = nullptr,
+                bool defer_order = false);
 
             /// Return the best no-metal state from a shared parsed seed molecule.
             /// @param seed_omol Starting Open Babel connectivity and coordinates.
@@ -117,7 +121,8 @@ namespace molgr
             std::vector<molgr::state::ReconstructionState> CollectLigandCandidates(
                 std::shared_ptr<OpenBabel::OBMol> seed, int charge, int radicals,
                 const molgr::config::MolGRConfig &config, perf::RunTimingReducer *timing,
-                const std::vector<molgr::MetalSite> &sites);
+                const std::vector<molgr::MetalSite> &sites,
+                molgr::resonance::TargetSearchCache *cache = nullptr);
 
             /// Reconstruct a metal-free XYZ graph at the specified charge and unpaired-electron count.
             /// @param xyz_block XYZ text containing the declared atom count and Cartesian coordinates in

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "molgr/utils/resonance_cache.h"
+
 #include "molgr/config.h"
 #include "molgr/state.h"
 #include "molgr/utils/perf.h"
@@ -52,7 +54,8 @@ namespace molgr
                 const molgr::config::MolGRConfig &config,
                 molgr::pipeline::perf::RunTimingReducer *timing_reducer = nullptr,
                 ResonanceSearchSession *session = nullptr,
-                const std::vector<int> &metal_distances = {}, std::set<RawStateKey> *budget_raw_keys = nullptr);
+                const std::vector<int> &metal_distances = {}, std::set<RawStateKey> *budget_raw_keys = nullptr,
+                molgr::resonance::TargetSearchCache *cache = nullptr);
         }
     }
 }

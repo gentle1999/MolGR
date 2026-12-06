@@ -25,7 +25,12 @@ from molgr.fallback.utils.electrons import (
     set_unpaired_electron_count,
     set_unresolved_two_electron_center,
 )
-from molgr.fallback.utils.ob_graph import atom_neighbors, mol_atoms, neighbor_bond_order
+from molgr.fallback.utils.ob_graph import (
+    atom_neighbors,
+    indexed_atoms,
+    mol_atoms,
+    neighbor_bond_order,
+)
 from molgr.fallback.utils.search_constraints import require_nitrosonium
 
 
@@ -195,7 +200,7 @@ def expand_coordination_seeds(
     mol = cast(ob.OBMol, state.omol.OBMol)
     # Only terminal NO can acquire this bond order. Avoid a full visibility
     # calculation for the common case without a terminal N–O fragment.
-    terminal_atoms = tuple(atom for atom in mol_atoms(mol) if atom.GetExplicitDegree() == 1)
+    terminal_atoms = tuple(atom for atom in indexed_atoms(mol) if atom.GetExplicitDegree() == 1)
     if any(
         atom.GetAtomicNum() == 7 and next(atom_neighbors(atom)).GetAtomicNum() == 8
         for atom in terminal_atoms

@@ -270,9 +270,14 @@ namespace
 
     /// Prepare ring, aromaticity and hybridization data used by topology scoring.
     /// @param mol Ligand graph supplying the atom labels, coordinates and bond orders.
-    void PrepareTopologyWorkingMolecule(OpenBabel::OBMol &mol)
+    void PrepareTopologyWorkingMolecule(
+        OpenBabel::OBMol &mol,
+        molgr::organic_topology::RingPathCache *rings = nullptr,
+        const molgr::organic_topology::HybridizationSnapshot *hybridization = nullptr)
     {
+        if (rings) rings->Prepare(mol);
         molgr::vendor::openbabel_threading::ResetAndAssignAromaticFlags(mol);
+        if (hybridization && hybridization->Matches(mol)) return;
         mol.SetHybridizationPerceived(false);
         molgr::vendor::openbabel_threading::EnsureHybridizationPerceived(mol);
     }
@@ -1140,12 +1145,75 @@ namespace molgr
             return conjugated_topology.bond_indices.Contains(static_cast<int>(bond.GetIdx()));
         }
 
+        void RingPathCache::Prepare(OpenBabel::OBMol &working)
+        {
+            if (!working.HasClosureBondsPerceived() || !working.HasRingAtomsAndBondsPerceived())
+                return;
+            std::vector<int> graph;
+            graph.reserve(1 + 3 * working.NumBonds());
+            graph.push_back(working.NumAtoms());
+            FOR_BONDS_OF_MOL(bond, working)
+            {
+                graph.push_back(bond->GetBeginAtomIdx());
+                graph.push_back(bond->GetEndAtomIdx());
+                graph.push_back(bond->GetFlags() & (OB_CLOSURE_BOND | OB_RING_BOND));
+            }
+            molgr::vendor::openbabel_threading::PrepareSharedRingPaths(working, entries[std::move(graph)]);
+        }
+
+        namespace
+        {
+            unsigned int AtomLabel(OpenBabel::OBAtom &atom)
+            {
+                return atom.GetHyb() * 2u + static_cast<unsigned int>(atom.IsAromatic());
+            }
+        }
+
+        std::shared_ptr<const HybridizationSnapshot> PerceiveLigandHybridization(
+            OpenBabel::OBMol &mol, int revision)
+        {
+            if (mol.HasHybridizationPerceived()) return nullptr;
+            molgr::vendor::openbabel_threading::EnsureHybridizationPerceived(mol);
+            if (!mol.HasAromaticPerceived() || !mol.HasHybridizationPerceived()) return nullptr;
+            auto snapshot = std::make_shared<HybridizationSnapshot>();
+            snapshot->revision = revision;
+            snapshot->atom_labels.reserve(mol.NumAtoms());
+            snapshot->aromatic_bonds.reserve(mol.NumBonds());
+            FOR_ATOMS_OF_MOL(atom, mol)
+            {
+                // Candidate clones can drop implicit H. Restrict reuse to explicit-H graphs.
+                if (atom->GetImplicitHCount()) return nullptr;
+                snapshot->atom_labels.push_back(AtomLabel(*atom));
+            }
+            FOR_BONDS_OF_MOL(bond, mol)
+                snapshot->aromatic_bonds.push_back(bond->IsAromatic());
+            return snapshot;
+        }
+
+        bool HybridizationSnapshot::Matches(OpenBabel::OBMol &working) const
+        {
+            if (!working.HasHybridizationPerceived() || !working.HasAromaticPerceived() ||
+                atom_labels.size() != working.NumAtoms() || aromatic_bonds.size() != working.NumBonds())
+                return false;
+            std::size_t i = 0;
+            FOR_ATOMS_OF_MOL(atom, working)
+                if (atom->GetImplicitHCount() || atom_labels[i++] != AtomLabel(*atom))
+                    return false;
+            i = 0;
+            FOR_BONDS_OF_MOL(bond, working)
+                if (aromatic_bonds[i++] != bond->IsAromatic())
+                    return false;
+            return true;
+        }
+
         OrganicTopologyMetrics ComputeOrganicTopologyMetrics(
             const OpenBabel::OBMol &mol,
-            const molgr::config::OrganicTopologyConfig &config)
+            const molgr::config::OrganicTopologyConfig &config,
+            RingPathCache *rings,
+            const HybridizationSnapshot *hybridization)
         {
             OpenBabel::OBMol working = molgr::utils::CloneMolTopologyForScoring(mol);
-            PrepareTopologyWorkingMolecule(working);
+            PrepareTopologyWorkingMolecule(working, rings, hybridization);
 
             OrganicTopologyMetrics metrics;
             IntFlagSet aromatic_atom_indices(

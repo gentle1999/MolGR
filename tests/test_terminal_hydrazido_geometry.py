@@ -223,7 +223,7 @@ def test_ordinary_success_does_not_gate_coordination_seeds(monkeypatch):
     monkeypatch.setattr(pipeline, "_run_linear_preparation", lambda seed: seed)
     searched_assignments = []
 
-    def successful_search(seed, *, config):
+    def successful_search(seed, *, config, move_order_cache=None):
         mol = seed.omol.OBMol
         searched_assignments.append(
             (mol.GetAtom(1).GetFormalCharge(), mol.GetAtom(6).GetFormalCharge())

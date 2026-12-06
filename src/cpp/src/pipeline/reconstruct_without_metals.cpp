@@ -87,7 +87,8 @@ namespace molgr
                 const std::chrono::steady_clock::time_point &no_metal_started,
                 std::vector<molgr::state::ReconstructionState> *retained_candidates = nullptr,
                 const std::vector<molgr::MetalSite> &metal_sites = {},
-                bool collect_only = false)
+                bool collect_only = false,
+                molgr::resonance::TargetSearchCache *cache = nullptr)
             {
                 if (state.total_radical_electrons < 0)
                 {
@@ -166,7 +167,7 @@ namespace molgr
                                 layer_seeds,
                                 primary_config,
                                 timing_reducer,
-                                &search_session, metal_distances, &budget_raw_keys);
+                                &search_session, metal_distances, &budget_raw_keys, cache);
                         for (auto &layer_seed : layer_seeds)
                         {
                             resonance_seeds.push_back(std::move(layer_seed));
@@ -182,12 +183,12 @@ namespace molgr
                         auto depth_config = config;
                         depth_config.resonance.limited_discrepancy_max_discrepancy = primary_config.resonance.limited_discrepancy_max_discrepancy;
                         local_candidates = molgr::no_metals::resonance::SearchResonanceCandidates(
-                            resonance_seeds, depth_config, timing_reducer, nullptr, metal_distances, &budget_raw_keys);
+                            resonance_seeds, depth_config, timing_reducer, nullptr, metal_distances, &budget_raw_keys, cache);
                     }
                     if (local_candidates.empty() && config.resonance.limited_discrepancy_max_discrepancy > 1)
                     {
                         local_candidates = molgr::no_metals::resonance::SearchResonanceCandidates(
-                            resonance_seeds, config, timing_reducer, nullptr, metal_distances, &budget_raw_keys);
+                            resonance_seeds, config, timing_reducer, nullptr, metal_distances, &budget_raw_keys, cache);
                     }
 
 
@@ -309,7 +310,7 @@ namespace molgr
                 perf::RunTimingReducer *timing_reducer,
                 bool preheat_score_bundle,
                 const std::vector<molgr::MetalSite> &metal_sites,
-                std::vector<molgr::state::ReconstructionState> *ranked_candidates)
+                std::vector<molgr::state::ReconstructionState> *ranked_candidates, bool defer_order)
             {
                 const auto no_metal_started = std::chrono::steady_clock::now();
                 auto state = molgr::no_metals::preparation::SeedState(
@@ -324,7 +325,7 @@ namespace molgr
                     timing_reducer,
                     preheat_score_bundle,
                     no_metal_started, ranked_candidates, metal_sites);
-                if (ranked_candidates != nullptr)
+                if (ranked_candidates != nullptr && !defer_order)
                 {
                     using namespace molgr::no_metals::selection;
                     // Cache the production keys before sorting the retained ligand states.
@@ -399,14 +400,15 @@ namespace molgr
             std::vector<molgr::state::ReconstructionState> CollectLigandCandidates(
                 std::shared_ptr<OpenBabel::OBMol> seed, int charge, int radicals,
                 const molgr::config::MolGRConfig &config, perf::RunTimingReducer *timing,
-                const std::vector<molgr::MetalSite> &sites)
+                const std::vector<molgr::MetalSite> &sites,
+                molgr::resonance::TargetSearchCache *cache)
             {
                 std::vector<molgr::state::ReconstructionState> candidates;
                 const auto started = std::chrono::steady_clock::now();
                 if (seed)
                     RunNoMetalPipelineFromSeedState(
                         molgr::no_metals::preparation::BuildSeedState(std::move(seed), charge, radicals),
-                        config, timing, false, started, &candidates, sites, true);
+                        config, timing, false, started, &candidates, sites, true, cache);
                 return candidates;
             }
 

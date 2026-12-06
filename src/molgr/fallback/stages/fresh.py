@@ -17,7 +17,7 @@ from molgr.fallback.utils.electrons import (
     set_unpaired_electron_count,
     set_unresolved_two_electron_center,
 )
-from molgr.fallback.utils.ob_graph import mol_atoms
+from molgr.fallback.utils.ob_graph import indexed_atoms
 
 
 def assign_radical_dots(atom: ob.OBAtom) -> int:
@@ -168,7 +168,7 @@ def fresh_omol_charge_radical(omol: pybel.Molecule) -> tuple[pybel.Molecule, boo
     """
 
     hit = False
-    for atom in mol_atoms(cast(ob.OBMol, omol.OBMol)):
+    for atom in indexed_atoms(cast(ob.OBMol, omol.OBMol)):
         hit = assign_charge_radical_for_atom(atom) or hit
     return omol, hit
 

@@ -1,3 +1,4 @@
+#include "molgr/process_guard.h"
 #include "bindings.h"
 
 #include "molgr/pipeline/reconstruct_with_metals.h"
@@ -1269,25 +1270,30 @@ namespace molgr
             reconstruct_with_metals.def(
                 "xyz2omol_candidates",
                 [](const std::string &xyz, int charge, int radicals, py::object config,
-                   std::optional<py::list> score_details, std::optional<py::function> visit)
+                   std::optional<py::list> score_details, std::optional<py::function> visit,
+                   bool stream) -> py::object
                 {
+                    using namespace molgr::pipeline::reconstruct_with_metals;
+                    if (stream && visit)
+                        throw py::value_error("stream and visit are mutually exclusive");
                     auto runtime_config = molgr::config::FromPython(config);
-                    std::vector<molgr::utils::MoleculeData> results;
-                    molgr::pipeline::reconstruct_with_metals::VisitRank visit_rank =
-                        [&](const auto &graph, auto &ligand, const auto *winner, const auto *representative) {
+                    auto pack = [runtime_config, score_details](const auto &graph, auto &ligand,
+                        const auto *winner, const auto *representative, const auto *terms) mutable {
                         auto data = molgr::utils::MoleculeDataFromOBMol(graph, true);
                         if (score_details)
                         {
                             using namespace molgr::no_metals::selection;
-                            const auto key = NoMetalCandidateSelectionKey(ligand, runtime_config);
-                            const auto graph_key = NoMetalCandidateGraphTieBreakKey(ligand);
+                            const auto key = terms
+                                ? std::tuple_cat(*terms->structure, std::make_tuple(*terms->energy))
+                                : NoMetalCandidateSelectionKey(ligand, runtime_config);
                             py::gil_scoped_acquire acquire;
                             py::dict row;
                             row["ligand_charge_target"] = ligand.total_charge;
                             row["ligand_unpaired_electron_target"] = ligand.total_radical_electrons;
                             row["ligand_phase_history"] = ligand.phase_history;
                             row["organic_selection_key"] = key;
-                            row["graph_tie_break_key"] = py::tuple(py::cast(graph_key));
+                            row["graph_tie_break_key"] = py::tuple(terms && terms->graph
+                                ? py::cast(*terms->graph) : py::cast(NoMetalCandidateGraphTieBreakKey(ligand)));
                             row["ligand_metrics"] = ranking_metrics(ligand.metadata);
                             if (winner)
                             {
@@ -1311,6 +1317,48 @@ namespace molgr
                             }
                             score_details->append(std::move(row));
                         }
+                        return data;
+                    };
+                    t_last_reconstruction_diagnostics.Reset();
+                    if (stream)
+                    {
+                        NextRank cursor;
+                        {
+                            py::gil_scoped_release release;
+                            Xyz2OmolMolData(xyz, charge, radicals, runtime_config,
+                                &t_last_reconstruction_diagnostics, nullptr, {}, score_details.has_value(), &cursor);
+                        }
+                        auto next = py::cpp_function([cursor = std::move(cursor), pack = std::move(pack), busy = false]()
+                                                     mutable -> py::object {
+                            molgr::EnsureCurrentProcess("molgr.xyz2omol_candidates.next");
+                            if (!cursor) return py::none();
+                            std::optional<molgr::utils::MoleculeData> data;
+                            if (busy) throw py::value_error("rank iterator already executing");
+                            busy = true;
+                            try
+                            {
+                                py::gil_scoped_release release;
+                                cursor([&](auto &&...args) {
+                                    data.emplace(pack(args...));
+                                    return true;
+                                });
+                            }
+                            catch (...)
+                            {
+                                busy = false;
+                                cursor = {};
+                                throw;
+                            }
+                            busy = false;
+                            if (data) return py::cast(std::move(*data));
+                            cursor = {};
+                            return py::none();
+                        });
+                        return py::reinterpret_steal<py::object>(PyCallIter_New(next.ptr(), Py_None));
+                    }
+                    std::vector<molgr::utils::MoleculeData> results;
+                    VisitRankWithTerms visit_rank = [&](auto &&...args) {
+                        auto data = pack(args...);
                         if (visit)
                         {
                             py::gil_scoped_acquire acquire;
@@ -1319,18 +1367,18 @@ namespace molgr
                         results.push_back(std::move(data));
                         return true;
                     };
-                    t_last_reconstruction_diagnostics.Reset();
-                    py::gil_scoped_release release;
-                    molgr::pipeline::reconstruct_with_metals::Xyz2OmolMolData(
-                        xyz, charge, radicals, runtime_config, &t_last_reconstruction_diagnostics,
-                        nullptr, visit_rank);
-                    return results;
+                    {
+                        py::gil_scoped_release release;
+                        Xyz2OmolMolData(xyz, charge, radicals, runtime_config, &t_last_reconstruction_diagnostics,
+                                        nullptr, visit_rank, score_details.has_value());
+                    }
+                    return py::cast(std::move(results));
                 },
-                "Return the selected graph and scored alternatives from the same search.",
+                "Search once. stream=True returns an iterator advancing one raw rank per next().",
                 py::arg("xyz_block"), py::arg("total_charge") = 0,
                 py::arg("total_radical_electrons") = 0, py::kw_only(),
                 py::arg("config") = py::none(), py::arg("score_details") = py::none(),
-                py::arg("visit") = py::none());
+                py::arg("visit") = py::none(), py::arg("stream") = false);
 
             m.def(
                 "get_last_reconstruction_diagnostics",

@@ -28,18 +28,24 @@ namespace molgr
 
         namespace
         {
-            /// @param mol Ligand graph carrying explicit unpaired and deferred two-electron labels.
-            /// @return True when two distinct atoms have unpaired electrons or unresolved two-electron
-            ///     centers.
-            bool HasTwoRadicalEndpoints(OBMol &mol)
+            // A pair of explicit radicals must have two electrons to spare.
+            // An unresolved endpoint allows a move even when that budget is exhausted.
+            bool HasEligibleRadicalPair(OBMol &mol, int given_charge, int target)
             {
-                unsigned sites = 0;
+                int sites = 0;
+                int electrons = 0;
+                bool deferred = false;
                 FOR_ATOMS_OF_MOL(atom, mol)
                 {
-                    if (molgr::utils::GetUnpairedElectronCount(*atom) > 0 ||
-                        molgr::utils::HasUnresolvedTwoElectronCenter(*atom))
+                    const int radicals = molgr::utils::GetUnpairedElectronCount(*atom);
+                    const bool unresolved = molgr::utils::HasUnresolvedTwoElectronCenter(*atom);
+                    if (radicals > 0 || unresolved)
                     {
-                        if (++sites == 2) return true;
+                        ++sites;
+                        electrons += radicals;
+                        deferred |= unresolved;
+                        if (sites >= 2 && (deferred || electrons - target - std::abs(given_charge) >= 2))
+                            return true;
                     }
                 }
                 return false;
@@ -337,7 +343,15 @@ namespace molgr
             int given_charge,
             int total_radical_electrons)
         {
-            if (!HasTwoRadicalEndpoints(mol))
+            bool eligible;
+            return Clean14RadicalsWithEligibility(mol, given_charge, total_radical_electrons, eligible);
+        }
+
+        bool Clean14RadicalsWithEligibility(
+            OBMol &mol, int given_charge, int total_radical_electrons, bool &eligible)
+        {
+            eligible = HasEligibleRadicalPair(mol, given_charge, total_radical_electrons);
+            if (!eligible)
             {
                 molgr::vendor::openbabel_threading::PrepareForSmartsMatching(mol);
                 return false;
@@ -428,7 +442,7 @@ namespace molgr
             int given_charge,
             int total_radical_electrons)
         {
-            if (!HasTwoRadicalEndpoints(mol))
+            if (!HasEligibleRadicalPair(mol, given_charge, total_radical_electrons))
             {
                 molgr::vendor::openbabel_threading::PrepareForSmartsMatching(mol);
                 return false;

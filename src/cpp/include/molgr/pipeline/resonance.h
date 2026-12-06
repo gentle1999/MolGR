@@ -1,5 +1,7 @@
 #pragma once
 
+#include "molgr/utils/resonance_cache.h"
+
 #include "molgr/config.h"
 #include "molgr/utils/resonance.h"
 
@@ -77,6 +79,7 @@ namespace molgr
             int max_depth = 2,
             ResonanceVisitCallback visit = {},
             const LimitedDiscrepancyTraversalConfig &traversal_config = {},
-            const molgr::config::MolGRConfig &config = molgr::config::GetDefaultConfig());
+            const molgr::config::MolGRConfig &config = molgr::config::GetDefaultConfig(),
+            molgr::resonance::TargetSearchCache *cache = nullptr);
     }
 }

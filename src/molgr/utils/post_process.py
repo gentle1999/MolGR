@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from itertools import product
 from math import sqrt
-from typing import Optional
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 from rdkit import Chem
@@ -41,6 +41,8 @@ from molgr.utils.rdkit_stereo import apply_3d_stereo_workarounds
 
 
 pt = Chem.GetPeriodicTable()
+
+_CoordinationCache = Dict[tuple, Tuple[np.ndarray, Dict[int, List[int]]]]
 
 
 def _has_limited_coordination_valence(atomic_num: int) -> bool:
@@ -598,6 +600,74 @@ def _is_edge_on_chelate_bond(
     return True
 
 
+def _coordination_neighborhood(
+    mol: Chem.Mol,
+    conformer: Chem.Conformer,
+    metal_atom_ids: list[int],
+    config: MolGRConfig,
+    extra_tolerance: float,
+) -> tuple[np.ndarray, dict[int, list[int]]]:
+    """Find visible neighbors using only the indexed elements and coordinates."""
+    distance_matrix = Chem.Get3DDistanceMatrix(mol)
+    blocker_arrays = _build_rdkit_coordination_blocker_arrays(
+        mol,
+        conformer,
+        access_radius_scale=config.metal_scoring.metal_access_radius_scale,
+        access_clearance_angstrom=config.metal_scoring.metal_access_clearance_angstrom,
+    )
+
+    visible_candidates: dict[int, list[int]] = {}
+    for metal_atom_id in metal_atom_ids:
+        metal_atom = mol.GetAtomWithIdx(metal_atom_id)
+        distance_to_metal_atoms = distance_matrix[metal_atom_id]
+        # Subtract the donor radius before sorting. The remaining threshold is
+        # the same scaled metal radius plus tolerance for every donor element.
+        close_non_metal_atom_ids = sorted(
+            (
+                i
+                for i in range(mol.GetNumAtoms())
+                if mol.GetAtomWithIdx(i).GetAtomicNum() in NON_METAL_DICT
+            ),
+            key=lambda i: (
+                coordination_surface_distance(
+                    distance_to_metal_atoms[i],
+                    mol.GetAtomWithIdx(i).GetAtomicNum(),
+                    radius_scale=config.metal_scoring.metal_access_radius_scale,
+                ),
+                i,
+            ),
+        )
+        close_candidate_atom_ids: list[int] = []
+
+        for close_non_metal_atom_id in close_non_metal_atom_ids:
+            non_metal_atom = mol.GetAtomWithIdx(int(close_non_metal_atom_id))
+            if non_metal_atom.GetAtomicNum() not in NON_METAL_DICT:
+                continue
+            coordination_cutoff = coordination_distance_cutoff(
+                int(metal_atom.GetAtomicNum()),
+                int(non_metal_atom.GetAtomicNum()),
+                radius_scale=config.metal_scoring.metal_access_radius_scale,
+                extra_tolerance_angstrom=extra_tolerance,
+            )
+            if distance_to_metal_atoms[close_non_metal_atom_id] > coordination_cutoff:
+                # Surface-distance ordering makes this early stop valid.
+                break
+            close_candidate_atom_ids.append(int(close_non_metal_atom_id))
+
+        visible_mask = _visible_atom_mask_to_metal(
+            close_candidate_atom_ids,
+            int(metal_atom_id),
+            conformer,
+            blocker_arrays,
+        )
+        visible_candidates[metal_atom_id] = [
+            atom_id
+            for atom_id, is_visible in zip(close_candidate_atom_ids, visible_mask)
+            if is_visible
+        ]
+    return distance_matrix, visible_candidates
+
+
 def make_dative_bond(
     rdmol: Chem.Mol,
     extra_tolerance: Optional[float] = None,
@@ -644,6 +714,16 @@ def make_dative_bond(
     acceptor. When several acceptors require single bonds, hydrogen's valence
     permits only a terminal contact to the nearest eligible metal.
     """
+    return _make_dative_bond(rdmol, extra_tolerance, config=config, geometry_cache=None)
+
+
+def _make_dative_bond(
+    rdmol: Chem.Mol,
+    extra_tolerance: float | None = None,
+    *,
+    config: MolGRConfig | None,
+    geometry_cache: _CoordinationCache | None,
+) -> Chem.Mol:
     resolved_config = CONFIG if config is None else config
     if extra_tolerance is None:
         extra_tolerance = resolved_config.metal_scoring.metal_coordination_extra_tolerance_angstrom
@@ -661,64 +741,27 @@ def make_dative_bond(
     rwmol = Chem.RWMol(rdmol)
     if rwmol.NeedsUpdatePropertyCache():
         rwmol.UpdatePropertyCache(strict=False)
-    distance_matrix = Chem.Get3DDistanceMatrix(rwmol)
     conformer = rwmol.GetConformer()
-    blocker_arrays = _build_rdkit_coordination_blocker_arrays(
-        rwmol,
-        conformer,
-        access_radius_scale=resolved_config.metal_scoring.metal_access_radius_scale,
-        access_clearance_angstrom=resolved_config.metal_scoring.metal_access_clearance_angstrom,
-    )
-
-    visible_candidates: dict[int, list[int]] = {}
-    for metal_atom_id in metal_atom_ids:
-        metal_atom = rwmol.GetAtomWithIdx(metal_atom_id)
-        distance_to_metal_atoms = distance_matrix[metal_atom_id]
-        # Subtract the donor radius before sorting. The remaining threshold is
-        # the same scaled metal radius plus tolerance for every donor element.
-        close_non_metal_atom_ids = sorted(
-            (
-                i
-                for i in range(rwmol.GetNumAtoms())
-                if rwmol.GetAtomWithIdx(i).GetAtomicNum() in NON_METAL_DICT
-            ),
-            key=lambda i: (
-                coordination_surface_distance(
-                    distance_to_metal_atoms[i],
-                    rwmol.GetAtomWithIdx(i).GetAtomicNum(),
-                    radius_scale=resolved_config.metal_scoring.metal_access_radius_scale,
-                ),
-                i,
-            ),
+    if geometry_cache is None:
+        distance_matrix, visible_candidates = _coordination_neighborhood(
+            rwmol, conformer, metal_atom_ids, resolved_config, extra_tolerance
         )
-        close_candidate_atom_ids: list[int] = []
-
-        for close_non_metal_atom_id in close_non_metal_atom_ids:
-            non_metal_atom = rwmol.GetAtomWithIdx(int(close_non_metal_atom_id))
-            if non_metal_atom.GetAtomicNum() not in NON_METAL_DICT:
-                continue
-            coordination_cutoff = coordination_distance_cutoff(
-                int(metal_atom.GetAtomicNum()),
-                int(non_metal_atom.GetAtomicNum()),
-                radius_scale=resolved_config.metal_scoring.metal_access_radius_scale,
-                extra_tolerance_angstrom=extra_tolerance,
+    else:
+        # Only distances and visibility depend exclusively on the frame. Donor
+        # eligibility, sigma directions and pi contacts use each candidate's graph.
+        key = (
+            tuple(rwmol.GetAtomWithIdx(i).GetAtomicNum() for i in range(rwmol.GetNumAtoms())),
+            conformer.GetPositions().tobytes(),
+            resolved_config.metal_scoring.metal_access_radius_scale,
+            resolved_config.metal_scoring.metal_access_clearance_angstrom,
+            extra_tolerance,
+        )
+        if key not in geometry_cache:
+            geometry_cache.clear()
+            geometry_cache[key] = _coordination_neighborhood(
+                rwmol, conformer, metal_atom_ids, resolved_config, extra_tolerance
             )
-            if distance_to_metal_atoms[close_non_metal_atom_id] > coordination_cutoff:
-                # Surface-distance ordering makes this early stop valid.
-                break
-            close_candidate_atom_ids.append(int(close_non_metal_atom_id))
-
-        visible_mask = _visible_atom_mask_to_metal(
-            close_candidate_atom_ids,
-            int(metal_atom_id),
-            conformer,
-            blocker_arrays,
-        )
-        visible_candidates[metal_atom_id] = [
-            atom_id
-            for atom_id, is_visible in zip(close_candidate_atom_ids, visible_mask)
-            if is_visible
-        ]
+        distance_matrix, visible_candidates = geometry_cache[key]
 
     sigma_acceptors = _sigma_acceptors(rwmol, visible_candidates)
     hydride_candidates: dict[int, list[int]] = {}

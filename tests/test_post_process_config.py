@@ -292,6 +292,35 @@ def test_pi_coordination_does_not_bypass_radical_donor_exclusion() -> None:
     assert result.GetBondBetweenAtoms(0, 2) is None
 
 
+def test_ranked_coordination_reuses_visibility_but_rechecks_electronic_state(monkeypatch):
+    from molgr.utils import post_process
+
+    calls = 0
+    original = post_process._coordination_neighborhood
+
+    def count_neighborhoods(*args):
+        nonlocal calls
+        calls += 1
+        return original(*args)
+
+    monkeypatch.setattr(post_process, "_coordination_neighborhood", count_neighborhoods)
+    cache = {}
+
+    def coordinate(mol):
+        return post_process._make_dative_bond(mol, config=None, geometry_cache=cache)
+
+    closed_shell = _iron_alkene_pair(1.8, 1.8)
+    radical = Chem.Mol(closed_shell)
+    radical.GetAtomWithIdx(1).SetNumRadicalElectrons(1)
+    assert coordinate(closed_shell).GetBondBetweenAtoms(0, 1) is not None
+    assert coordinate(radical).GetBondBetweenAtoms(0, 1) is None
+    assert calls == 1
+
+    distant = _iron_alkene_pair(5.0, 5.0)
+    assert coordinate(distant).GetBondBetweenAtoms(0, 1) is None
+    assert calls == 2
+
+
 def test_make_dative_bond_requires_visible_coordination_atom() -> None:
     mol = make_dative_bond(_blocked_zinc_nitrogen_pair())
 

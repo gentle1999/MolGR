@@ -26,7 +26,13 @@ from molgr.fallback.utils.electrons import (
     set_unpaired_electron_count,
     set_unresolved_two_electron_center,
 )
-from molgr.fallback.utils.ob_graph import atom_neighbors, mol_atoms, mol_bonds, neighbor_bond_order
+from molgr.fallback.utils.ob_graph import (
+    atom_neighbors,
+    indexed_atoms,
+    indexed_bonds,
+    mol_bonds,
+    neighbor_bond_order,
+)
 from molgr.fallback.utils.xyz import read_xyz_seed
 
 
@@ -39,7 +45,7 @@ def _normalize_seed_electronic_labels(omol: pybel.Molecule) -> pybel.Molecule:
     topology and the supplied global budgets.
     """
 
-    for atom in mol_atoms(cast(ob.OBMol, omol.OBMol)):
+    for atom in indexed_atoms(cast(ob.OBMol, omol.OBMol)):
         atom.SetFormalCharge(0)
         set_unpaired_electron_count(atom, 0)
         set_lone_pair_count(atom, 0)
@@ -256,7 +262,7 @@ def expand_geometry_electronic_seeds(state: ReconstructionState) -> list[Reconst
     """
     pool = [state]
     mol = cast(ob.OBMol, state.omol.OBMol)
-    for oxygen in mol_atoms(mol):
+    for oxygen in indexed_atoms(mol):
         if oxygen.GetAtomicNum() != 8 or oxygen.GetExplicitDegree() != 1:
             continue
         nitrogen = next(atom_neighbors(oxygen))
@@ -299,7 +305,7 @@ def expand_geometry_electronic_seeds(state: ReconstructionState) -> list[Reconst
                 )
                 if machine.run_omol_stage(phase, stage, site):
                     pool.append(machine.freeze_like(source))
-    for atom in mol_atoms(state.omol.OBMol):
+    for atom in indexed_atoms(state.omol.OBMol):
         if atom.GetFormalCharge() != 1 or not allows_seesaw_phosphoranide(atom):
             continue
         for source in tuple(pool):
@@ -313,7 +319,7 @@ def expand_geometry_electronic_seeds(state: ReconstructionState) -> list[Reconst
                 "explore_seesaw_phosphoranide", _explore_phosphoranide, atom.GetIdx()
             ):
                 pool.append(machine.freeze_like(source))
-    for bond in mol_bonds(state.omol.OBMol):
+    for bond in indexed_bonds(state.omol.OBMol):
         if not _is_anionic_diborene_bond(bond):
             continue
         for source in tuple(pool):

@@ -18,7 +18,7 @@ from molgr import (
     mol_from_smiles,
     validate_smiles_roundtrip,
 )
-from molgr.interface import xyz_to_rdmol
+from molgr.interface import xyz_to_rdmol, xyz_to_rdmol_candidates
 from molgr.utils.converter import _sanitize_preserving_explicit_bonds, refresh_rdkit_aromaticity
 from molgr.utils.smiles import _compare_mapped_graph, normalize_smiles_hydrogens
 from scripts.tmqmg_fixture_data import fixture
@@ -282,14 +282,25 @@ def test_enhanced_relative_stereo_is_not_silently_projected_as_absolute():
 
 
 @pytest.mark.parametrize("backend", ["cpp", "python"])
-def test_lossy_outputs_follow_failure_policy_and_preserve_opt_out(backend, monkeypatch):
+def test_lossy_outputs_are_accepted_by_default_and_checked_on_request(backend, monkeypatch):
     bad = Chem.AddHs(Chem.MolFromSmiles("CC"))
     bad.GetBondBetweenAtoms(0, 1).SetBondType(Chem.BondType.ZERO)
     monkeypatch.setattr(
         "molgr.interface.restore_stereochemistry", lambda mol, **kwargs: Chem.Mol(bad)
     )
     xyz = WATER_XYZ
+    mol = xyz_to_rdmol(xyz, backend=backend)
+    assert not mol.HasProp("_MolGRReconstructionStatus")
+    assert mol.GetBondBetweenAtoms(0, 1).GetBondType() == Chem.BondType.ZERO
+    with pytest.raises(SmilesRoundtripError):
+        validate_smiles_roundtrip(mol)
+
+    (candidate,) = xyz_to_rdmol_candidates(xyz, top_k=1, backend=backend)
+    assert candidate.GetBondBetweenAtoms(0, 1).GetBondType() == Chem.BondType.ZERO
+
     config = MolGRConfig()
+    config.interface.require_smiles_roundtrip = True
+    assert list(xyz_to_rdmol_candidates(xyz, top_k=1, backend=backend, config=config)) == []
     with pytest.raises(ReconstructionError) as raised:
         xyz_to_rdmol(xyz, 0, 1, backend=backend, config=config)
     assert raised.value.diagnostics.code == ReconstructionFailureCode.SMILES_ROUNDTRIP_FAILED
@@ -298,16 +309,11 @@ def test_lossy_outputs_follow_failure_policy_and_preserve_opt_out(backend, monke
     mol = xyz_to_rdmol(xyz, 0, 1, backend=backend, config=config)
     assert mol.GetProp("_MolGRReconstructionStatus") == "suspicious_fallback"
     assert mol.GetProp("_MolGRReconstructionFailureCode") == "SMILES_ROUNDTRIP_FAILED"
-    config.interface.require_smiles_roundtrip = False
-    mol = xyz_to_rdmol(xyz, 0, 1, backend=backend, config=config)
-    assert not mol.HasProp("_MolGRReconstructionStatus")
-    assert mol.GetBondBetweenAtoms(0, 1).GetBondType() == Chem.BondType.ZERO
-    with pytest.raises(SmilesRoundtripError):
-        validate_smiles_roundtrip(mol)
 
 
 @pytest.mark.parametrize("backend", ["cpp", "python"])
-def test_batch_reports_lossy_items_and_continues(backend, monkeypatch):
+@pytest.mark.parametrize("validate", [False, True])
+def test_batch_checks_lossy_items_only_on_request(backend, validate, monkeypatch):
     from molgr.utils.post_process import make_stereochemistry
 
     calls = iter([True, False])
@@ -321,9 +327,16 @@ def test_batch_reports_lossy_items_and_continues(backend, monkeypatch):
 
     monkeypatch.setattr("molgr.interface.restore_stereochemistry", perceive)
     requests = [ReconstructionBatchRequest(WATER_XYZ, 0, 1) for _ in range(2)]
-    results = list(iter_xyz_to_rdmol_batch(requests, backend=backend, max_workers=1))
-    assert results[0].result is None
-    assert results[0].status.code == ReconstructionFailureCode.SMILES_ROUNDTRIP_FAILED
+    config = MolGRConfig()
+    if validate:
+        config.interface.require_smiles_roundtrip = True
+    results = list(iter_xyz_to_rdmol_batch(requests, backend=backend, max_workers=1, config=config))
+    if validate:
+        assert results[0].result is None
+        assert results[0].status.code == ReconstructionFailureCode.SMILES_ROUNDTRIP_FAILED
+    else:
+        assert results[0].status is None
+        assert results[0].result.GetBondBetweenAtoms(0, 1).GetBondType() == Chem.BondType.ZERO
     assert results[1].result is not None
     assert results[1].status is None
 

@@ -33,7 +33,7 @@ def signature(mol):
 @pytest.mark.parametrize("backend", ["cpp", "python"])
 @pytest.mark.parametrize("xyz,charge", [(PALLADIUM, 0), (NITRATE, -1)])
 def test_candidates_preserve_winner_and_indexed_ligand_alternatives(backend, xyz, charge):
-    mols = xyz_to_rdmol_candidates(xyz, charge, backend=backend)
+    mols = list(xyz_to_rdmol_candidates(xyz, charge, backend=backend))
     keys = [signature(mol) for mol in mols]
     assert len(set(keys)) == len(keys) > 1
     assert keys[0] == signature(xyz_to_rdmol(xyz, charge, backend=backend))
@@ -45,6 +45,94 @@ def test_candidates_preserve_winner_and_indexed_ligand_alternatives(backend, xyz
         assert mol.GetNumConformers() == 1
         assert sum(a.GetFormalCharge() for a in mol.GetAtoms()) == charge
         assert sum(get_atom_unpaired_electrons(a) for a in mol.GetAtoms()) == 0
+
+
+@pytest.mark.parametrize("backend", ["cpp", "python"])
+def test_uncontested_ranks_preserve_every_raw_graph_without_diagnostics(backend):
+    from rdkit import Chem
+
+    from molgr import MolGRConfig, core
+    from molgr.fallback.pipeline.reconstruct_with_metals import xyz2omol_candidates
+    from molgr.utils.converter import mol_data_to_rdkit, pybel_to_rdmol
+    from scripts.tmqmg_fixture_data import fixture
+
+    case = fixture("ABATUT")
+    args = (case["xyz"], case["charge"], case["multiplicity"] - 1)
+    if backend == "cpp":
+        search, convert = (
+            core.pipeline.reconstruct_with_metals.xyz2omol_candidates,
+            mol_data_to_rdkit,
+        )
+    else:
+        search, convert = xyz2omol_candidates, pybel_to_rdmol
+    cfg = MolGRConfig()
+    snapshots = []
+    scored = search(*args, config=cfg, score_details=snapshots)
+    bare = search(*args, config=cfg)
+    groups = [row["metal_metrics"]["combination_index"] for row in snapshots]
+    # Several ranks remain after the last competing metal assignment is exhausted.
+    assert len(set(groups)) > 1 and groups[-3:] == [groups[-1]] * 3
+    flags = Chem.PropertyPickleOptions.AllProps | Chem.PropertyPickleOptions.CoordsAsDouble
+    assert [convert(record).ToBinary(flags) for record in bare] == [
+        convert(record).ToBinary(flags) for record in scored
+    ]
+
+
+def test_python_ranking_reuses_ligand_keys_for_score_export(monkeypatch):
+    from molgr.fallback.utils.metals import scoring
+
+    original = scoring.ligand_graph_keys
+    calls = []
+
+    def count(candidate, config):
+        calls.append(candidate.no_metal_state)
+        return original(candidate, config)
+
+    monkeypatch.setattr(scoring, "ligand_graph_keys", count)
+    rows = list(xyz_to_rdmol_candidates(PALLADIUM, backend="python", return_score_details=True))
+    assert len(rows) > 1 and calls
+    assert len(calls) == len({id(state) for state in calls})
+
+
+def test_python_rank_site_cache_is_per_candidate_and_keeps_empty_matches(monkeypatch):
+    from molgr import MolGRConfig
+    from molgr.fallback.pipeline.reconstruct_with_metals import xyz2omol_candidates
+    from molgr.fallback.state import MetalCandidateState
+    from molgr.fallback.utils.metals import conjugated_geometry as geometry
+
+    calls = Counter()
+    original = geometry.pyramidal_ps_sites
+
+    def identify(candidate):
+        calls[candidate.no_metal_state, candidate.metadata["combination_index"]] += 1
+        sites = original(candidate)
+        assert not sites
+        return sites
+
+    monkeypatch.setattr(geometry, "pyramidal_ps_sites", identify)
+    # Both the incremental eligibility check and the rule must use the probe.
+    from molgr.fallback.utils.metals import scoring
+
+    monkeypatch.setattr(
+        scoring,
+        "_REDOX_RULES",
+        tuple(
+            (rule, identify if getter is original else getter, key)
+            for rule, getter, key in scoring._REDOX_RULES
+        ),
+    )
+
+    def ranks():
+        snapshots = []
+        xyz2omol_candidates(PALLADIUM, 0, 0, config=MolGRConfig(), score_details=snapshots)
+        return snapshots
+
+    cached = ranks()
+    assert len(cached) > 1 and calls and max(calls.values()) == 1
+    calls.clear()
+    monkeypatch.setattr(MetalCandidateState, "rank_sites", lambda self, fn: fn(self))
+    assert ranks() == cached
+    assert max(calls.values()) > 1
 
 
 @pytest.mark.parametrize("k", [0, -1, 0.5, True])
@@ -68,8 +156,8 @@ def test_rejected_outputs_do_not_count_as_candidates(monkeypatch, policy):
     cfg = MolGRConfig()
     cfg.interface.reconstruction_failure_policy = policy
     monkeypatch.setattr("molgr.interface.restore_stereochemistry", reject)
-    assert xyz_to_rdmol_candidates(NITRATE, -1, config=cfg) == []
-    assert xyz_to_rdmol_candidates(NITRATE, -1, config=cfg, return_score_details=True) == []
+    assert list(xyz_to_rdmol_candidates(NITRATE, -1, config=cfg)) == []
+    assert list(xyz_to_rdmol_candidates(NITRATE, -1, config=cfg, return_score_details=True)) == []
 
 
 def test_metal_ranks_follow_repeated_selection_on_the_remaining_pool():
@@ -124,8 +212,10 @@ def test_metal_ranks_follow_repeated_selection_on_the_remaining_pool():
         graphs = xyz_to_rdmol_candidates(PALLADIUM, config=cfg, backend=backend)
         assert [_candidate_graph_key(graph) for graph in graphs] == expected
 
-        rows = xyz_to_rdmol_candidates(
-            PALLADIUM, config=cfg, backend=backend, return_score_details=True
+        rows = list(
+            xyz_to_rdmol_candidates(
+                PALLADIUM, config=cfg, backend=backend, return_score_details=True
+            )
         )
         assert [_candidate_graph_key(graph) for graph, _ in rows] == expected
         prefix = xyz_to_rdmol_candidates(
@@ -158,7 +248,7 @@ def test_metal_ranks_follow_repeated_selection_on_the_remaining_pool():
 def test_organic_scores_follow_graph_through_conversion_and_top_k(monkeypatch, backend, converter):
     from molgr import interface
 
-    rows = xyz_to_rdmol_candidates(NITRATE, -1, backend=backend, return_score_details=True)
+    rows = list(xyz_to_rdmol_candidates(NITRATE, -1, backend=backend, return_score_details=True))
     graphs = xyz_to_rdmol_candidates(NITRATE, -1, backend=backend)
     assert [signature(mol) for mol, _ in rows] == [signature(mol) for mol in graphs]
     assert len(rows) >= 2
@@ -198,31 +288,74 @@ def test_public_records_and_early_stop_count_valid_graphs(monkeypatch, backend):
 
     module = interface.core.pipeline.reconstruct_with_metals if backend == "cpp" else interface
     search = module.xyz2omol_candidates
-    visited = []
+    searches = []
+    finalized = []
+    finalize = interface._finalize_rdmol
 
-    def trace(*args, visit, **kwargs):
-        def visit_one(record):
-            keep_going = visit(record)
-            visited.append(keep_going)
-            return keep_going
+    def trace_search(*args, **kwargs):
+        records = search(*args, **kwargs)
+        searches.append(kwargs["score_details"])
+        return records
 
-        return search(*args, visit=visit_one, **kwargs)
+    def trace_finalization(mol, *args, **kwargs):
+        finalized.append(mol)
+        return finalize(mol, *args, **kwargs)
 
-    monkeypatch.setattr(module, "xyz2omol_candidates", trace)
-    rows = xyz_to_rdmol_candidates(PALLADIUM, backend=backend, top_k=3, return_score_details=True)
+    monkeypatch.setattr(module, "xyz2omol_candidates", trace_search)
+    monkeypatch.setattr(interface, "_finalize_rdmol", trace_finalization)
+    stream = xyz_to_rdmol_candidates(PALLADIUM, backend=backend, top_k=3, return_score_details=True)
+    assert searches == [[]] and finalized == []
+    assert iter(stream) is stream
+    first = next(stream)
+    assert len(finalized) == first.details.selection_round == 1
+    rows = [first, *stream]
     assert len(rows) == 3 and all(isinstance(row, RankedCandidate) for row in rows)
     assert rows[2].mol is rows[2][0] and rows[2].details is rows[2][1]
-    assert rows[2].details["rank"] == 3
-    # Several raw ligand assignments finalize to the same graph in ABAGAM.
-    rounds = rows[2].details["selection_round"]
-    assert rounds > len(rows)
-    assert visited == [True] * (rounds - 1) + [False]
+    assert rows[2].details.rank == 3
+    # ABAGAM's intermediate duplicates consume raw rounds, not output ranks.
+    assert len(rows) < len(finalized) == rows[2].details.selection_round == len(searches[0])
+    assert list(stream) == []
+
+
+@pytest.mark.parametrize(
+    "backend,converter", [("cpp", "mol_data_to_rdkit"), ("python", "pybel_to_rdmol")]
+)
+def test_partial_consumption_converts_only_requested_graphs(monkeypatch, backend, converter):
+    from unittest.mock import Mock
+
+    from molgr import MolGRConfig, interface
+
+    config = MolGRConfig()
+    convert = Mock(wraps=getattr(interface, converter))
+    monkeypatch.setattr(interface, converter, convert)
+    stream = xyz_to_rdmol_candidates(NITRATE, -1, backend=backend, config=config)
+    assert convert.call_count == 0
+
+    # Deferred checks must still use the settings supplied at call time.
+    config.interface.require_smiles_roundtrip = True
+    check = Mock(side_effect=AssertionError("unexpected roundtrip check"))
+    monkeypatch.setattr(interface, "validate_smiles_roundtrip", check)
+    assert next(stream).GetNumAtoms() == 4
+    assert convert.call_count == 1
+    check.assert_not_called()
+    stream.close()
+    assert list(stream) == [] and convert.call_count == 1
+
+
+def test_resuming_partially_consumed_stream_checks_process(monkeypatch):
+    from molgr import process_guard
+
+    stream = xyz_to_rdmol_candidates(NITRATE, -1)
+    next(stream)
+    monkeypatch.setattr(process_guard, "_INITIAL_PROCESS_ID", -1)
+    with pytest.raises(RuntimeError, match="forked child"):
+        next(stream)
 
 
 @pytest.mark.parametrize("backend", ["cpp", "python"])
 def test_each_copper_assignment_carries_its_own_typed_diagnostics(backend):
     xyz = "3\nCuCl2\nCl -2 0 0\nCu 0 0 0\nCl 2 0 0\n"
-    rows = xyz_to_rdmol_candidates(xyz, 0, 2, backend=backend, return_score_details=True)
+    rows = list(xyz_to_rdmol_candidates(xyz, 0, 2, backend=backend, return_score_details=True))
     assert len(rows) > 1
     assert RankedCandidate._fields == ("mol", "details")
     charges = set()
@@ -256,13 +389,15 @@ def test_nitrosyl_rank_and_charge_reference_are_independent(backend):
     from scripts.tmqmg_fixture_data import fixture
 
     case = fixture("DEYCUI")
-    rows = xyz_to_rdmol_candidates(
-        case["xyz"],
-        case["charge"],
-        case["multiplicity"],
-        backend=backend,
-        return_score_details=True,
-        top_k=4,
+    rows = list(
+        xyz_to_rdmol_candidates(
+            case["xyz"],
+            case["charge"],
+            case["multiplicity"],
+            backend=backend,
+            return_score_details=True,
+            top_k=4,
+        )
     )
     first, second, *_ = [row.details for row in rows]
     assert len(rows) == 4
@@ -289,13 +424,15 @@ def test_abatut_freezes_separate_charge_references_for_two_cobalt_assignments(ba
     from scripts.tmqmg_fixture_data import fixture
 
     case = fixture("ABATUT")
-    rows = xyz_to_rdmol_candidates(
-        case["xyz"],
-        case["charge"],
-        case["multiplicity"],
-        backend=backend,
-        return_score_details=True,
-        top_k=4,
+    rows = list(
+        xyz_to_rdmol_candidates(
+            case["xyz"],
+            case["charge"],
+            case["multiplicity"],
+            backend=backend,
+            return_score_details=True,
+            top_k=4,
+        )
     )
     assert [row.details.trace.metal_states[0].formal_charge for row in rows] == [3, 3, 1, 1]
     metrics = [row.details.metal_metrics for row in rows]
@@ -308,3 +445,139 @@ def test_abatut_freezes_separate_charge_references_for_two_cobalt_assignments(ba
     assert [m.organic_charge_localization_reference_penalty for m in metrics] == pytest.approx(
         [1.322857, 1.322857, 0.374286, 0.374286], abs=1e-6
     )
+
+
+@pytest.mark.parametrize("backend", ["cpp", "python"])
+@pytest.mark.parametrize("xyz,charge", [(PALLADIUM, 0), (NITRATE, -1)])
+def test_pull_ranks_interleave_and_match_eager_snapshots(backend, xyz, charge):
+    from molgr import MolGRConfig, interface
+
+    target = interface.core.pipeline.reconstruct_with_metals if backend == "cpp" else interface
+    search = target.xyz2omol_candidates
+    args = (xyz, charge, 0)
+    expected, a, b = [], [], []
+    search(*args, config=MolGRConfig(), score_details=expected)
+    first = search(*args, config=MolGRConfig(), score_details=a, stream=True)
+    second = search(*args, config=MolGRConfig(), score_details=b, stream=True)
+    assert len(expected) > 1 and a == b == []
+    next(first)
+    next(second)
+    del first
+    assert a == b == expected[:1]
+    assert len(list(second)) == len(expected) - 1
+    assert a == expected[:1] and b == expected
+    assert list(second) == []
+    with pytest.raises(ValueError):
+        search(*args, config=MolGRConfig(), stream=True, visit=lambda _: True)
+
+
+@pytest.mark.parametrize("backend", ["cpp", "python"])
+def test_first_valid_rank_after_rejection_stops_and_frees_cursor(monkeypatch, backend):
+    from molgr import interface
+
+    target = interface.core.pipeline.reconstruct_with_metals if backend == "cpp" else interface
+    search, finalize = target.xyz2omol_candidates, interface._finalize_rdmol
+    events = []
+
+    def trace(*args, **kwargs):
+        cursor = search(*args, **kwargs)
+
+        def records():
+            try:
+                for r in cursor:
+                    events.append("next")
+                    yield r
+            finally:
+                events.append("release")
+
+        return records()
+
+    def maybe_fail(*args, **kwargs):
+        if events == ["next"]:
+            raise ValueError("invalid first conversion")
+        return finalize(*args, **kwargs)
+
+    monkeypatch.setattr(target, "xyz2omol_candidates", trace)
+    monkeypatch.setattr(interface, "_finalize_rdmol", maybe_fail)
+    g = xyz_to_rdmol_candidates(NITRATE, -1, backend=backend, top_k=1, return_score_details=True)
+    assert events == []
+    best = next(g)
+    assert best.details.selection_round == 2 and best.details.rank == 1
+    assert events == ["next", "next", "release"]
+    g.close()
+
+
+@pytest.mark.parametrize("backend", ["cpp", "python"])
+def test_close_before_or_after_first_does_not_rank_tail(monkeypatch, backend):
+    from molgr import interface
+
+    target = interface.core.pipeline.reconstruct_with_metals if backend == "cpp" else interface
+    search = target.xyz2omol_candidates
+    scores = []
+
+    def trace(*args, **kwargs):
+        scores.append(kwargs["score_details"])
+        return search(*args, **kwargs)
+
+    monkeypatch.setattr(target, "xyz2omol_candidates", trace)
+    for pull in (False, True):
+        it = xyz_to_rdmol_candidates(PALLADIUM, backend=backend, return_score_details=True)
+        if pull:
+            next(it)
+        it.close()
+        assert len(scores[-1]) == int(pull)
+
+
+@pytest.mark.parametrize("refcode", ["BEBQIK", "AYEVEF", "BIXBUG", "BUSWOD", "RILVOX", "NISNIO"])
+def test_incremental_metal_votes_match_fresh_votes_on_geometry_fixtures(monkeypatch, refcode):
+    from molgr.fallback.pipeline import reconstruct_with_metals as metal
+    from molgr.fallback.utils.metals import scoring
+    from scripts.tmqmg_fixture_data import fixture
+
+    row = fixture(refcode)
+    select = scoring.select_best_candidate
+    rounds = []
+    incremental = True
+
+    def record(cs, **kwargs):
+        if not incremental:
+            kwargs.pop("updates", None)
+        winner = select(cs, **kwargs)
+        rounds.append(
+            (
+                repr(kwargs.get("ranking")),
+                cs.index(winner),
+                [
+                    {
+                        k: v
+                        for k, v in c.metadata.items()
+                        if isinstance(v, (str, int, float)) or k == "selection_key"
+                    }
+                    for c in cs
+                ],
+            )
+        )
+        return winner
+
+    def run():
+        rounds.clear()
+        scores = []
+        metal.xyz2omol_candidates(
+            row["xyz"],
+            row["charge"],
+            row["multiplicity"] - 1,
+            score_details=scores,
+            config=MolGRConfig(),
+        )
+        assert rounds and scores
+        return list(rounds), repr(scores)
+
+    from molgr.config import MolGRConfig
+
+    monkeypatch.setattr(scoring, "select_best_candidate", record)
+    actual = run()
+    incremental = False
+    monkeypatch.setattr(
+        scoring._PoolUpdates, "voter", lambda self, source, factory: factory(source)
+    )
+    assert actual == run()

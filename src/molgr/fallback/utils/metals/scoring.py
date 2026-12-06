@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import math
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from collections.abc import Sequence
 from dataclasses import astuple, dataclass, field
 from itertools import combinations
-from typing import AbstractSet, DefaultDict, List, Optional, Set, Tuple, cast
+from typing import AbstractSet, Any, Callable, DefaultDict, List, Optional, Set, Tuple, cast
 
 import numpy as np
 from openbabel import openbabel as ob
@@ -45,12 +45,13 @@ from molgr.fallback.utils.electrons import (
     has_unresolved_two_electron_center,
 )
 from molgr.fallback.utils.metals import conjugated_geometry, hydrazido_geometry, local_cc_geometry
+from molgr.fallback.utils.no_metals.selection import ligand_topology_metrics
 from molgr.fallback.utils.ob_graph import (
     atom_bonds,
     atom_neighbors,
+    indexed_atoms,
     indexed_bond_order,
-    mol_atoms,
-    mol_bonds,
+    indexed_bonds,
     mol_rings,
     neighbor_bond_order,
 )
@@ -142,7 +143,7 @@ def _bent_cumulated_ring_allene_indices(
 ) -> set[int]:
     """Find bent ring centers outside the supplied metal-visible atom set."""
     indices: set[int] = set()
-    for center in mol_atoms(obmol):
+    for center in indexed_atoms(obmol):
         if not bool(center.IsInRing()):
             continue
         if int(center.GetIdx()) in visible_atom_indices and _is_neutral_carbon_cumulene_center(
@@ -232,7 +233,7 @@ def _is_inner_sphere_atom(
 
 def _non_metal_atom_entries(obmol: ob.OBMol) -> tuple[ob.OBAtom, ...]:
     atoms: list[ob.OBAtom] = []
-    for atom in mol_atoms(obmol):
+    for atom in indexed_atoms(obmol):
         if atom.IsMetal():
             continue
         atoms.append(atom)
@@ -276,13 +277,16 @@ def _component_connectivity_signature(
         atom_idx: int(cast(ob.OBAtom, obmol.GetAtom(atom_idx)).GetAtomicNum())
         for atom_idx in atom_indices
     }
+    # Only labels change during refinement. Keep the original neighbor indices
+    # local to this component, in the order supplied by Open Babel.
+    adjacency = {
+        idx: tuple(n.GetIdx() for n in atom_neighbors(cast(ob.OBAtom, obmol.GetAtom(idx))))
+        for idx in atom_indices
+    }
     for _ in range(4):
         next_labels: dict[int, int] = {}
         for atom_idx in atom_indices:
-            atom = cast(ob.OBAtom, obmol.GetAtom(atom_idx))
-            neighbor_labels = sorted(
-                labels[int(neighbor_iter.GetIdx())] for neighbor_iter in atom_neighbors(atom)
-            )
+            neighbor_labels = sorted(labels[idx] for idx in adjacency[atom_idx])
             next_labels[atom_idx] = _connectivity_hash(
                 (labels[atom_idx], len(neighbor_labels), *neighbor_labels)
             )
@@ -627,7 +631,7 @@ def _inner_visible_conjugated_charged_carbon_pair_count(
     metal_states: Sequence[dataclasses.MetalAtomPosition],
 ) -> int:
     charged_carbons: List[ob.OBAtom] = []
-    for atom in mol_atoms(obmol):
+    for atom in indexed_atoms(obmol):
         if int(atom.GetIdx()) not in visible_inner_atom_indices:
             continue
         if atom.GetAtomicNum() != 6 or int(atom.GetFormalCharge()) == 0:
@@ -661,7 +665,7 @@ def _has_outer_sphere_proton(
     *,
     metal_scoring_config: MetalScoringConfig,
 ) -> bool:
-    for atom in mol_atoms(obmol):
+    for atom in indexed_atoms(obmol):
         if atom.IsMetal() or int(atom.GetAtomicNum()) != 1 or int(atom.GetFormalCharge()) <= 0:
             continue
         if any(
@@ -694,7 +698,7 @@ def _negative_metal_discordance_count(
                 and a.GetFormalCharge() == 0
                 and a.GetTotalValence() == 3
                 and _is_inner_sphere_atom(a, metal_state, metal_scoring_config=metal_scoring_config)
-                for a in mol_atoms(obmol)
+                for a in indexed_atoms(obmol)
             )
             >= 2
         )
@@ -722,7 +726,7 @@ def _uncompensated_organic_cation_indices(
     config: MolGRConfig | None = None,
 ) -> set[int]:
     uncompensated: set[int] = set()
-    for atom in mol_atoms(obmol):
+    for atom in indexed_atoms(obmol):
         if atom.IsMetal() or int(atom.GetFormalCharge()) <= 0:
             continue
         if int(atom.GetIdx()) in coordinated_nitrosonium_indices:
@@ -859,7 +863,7 @@ def _oxygen_bond_geometry_discordance(
     """
     short_carbonyl = 0
     long_dioxygen = 0
-    for bond in mol_bonds(obmol):
+    for bond in indexed_bonds(obmol):
         first, second = cast(ob.OBAtom, bond.GetBeginAtom()), cast(ob.OBAtom, bond.GetEndAtom())
         if first.GetAtomicNum() > second.GetAtomicNum():
             first, second = second, first
@@ -904,7 +908,7 @@ def _long_carbonyl_multiple_bond_count(
             bond.GetBeginAtomIdx() in indices and bond.GetEndAtomIdx() in indices
             for indices in sites
         )
-        for bond in mol_bonds(obmol)
+        for bond in indexed_bonds(obmol)
     )
 
 
@@ -916,39 +920,52 @@ def _sulfur_bond_geometry_discordance(
     These are local selection safeguards, not a metal oxidation-state prior.
     Isolated thiones, thioamides and charge-separated ring C=S are excluded.
     """
+    # The two rules below require sulfur or selenium. Avoid scanning bonds
+    # and neighborhoods on ligands with neither element.
+    if not any(a.GetAtomicNum() in (16, 34) for a in indexed_atoms(obmol)):
+        return 0
+
+    # Each qualifying C-C bond can revisit the same carbon. Its ordered
+    # terminal sites are fixed for this read-only geometry calculation.
+    terminals: dict[int, tuple[int, ...]] = {}
+
+    def terminal_indices(carbon: ob.OBAtom) -> tuple[int, ...]:
+        idx = carbon.GetIdx()
+        if idx not in terminals:
+            terminals[idx] = tuple(
+                a.GetIdx()
+                for a in atom_neighbors(carbon)
+                if a.GetAtomicNum() in (16, 34)
+                and a.GetExplicitDegree() == 1
+                and a.GetImplicitHCount() == 0
+                and a.GetFormalCharge() == 0
+                and neighbor_bond_order(carbon, a) == 2
+                and 1.72
+                <= carbon.GetDistance(a)
+                - (ob.GetCovalentRad(a.GetAtomicNum()) - ob.GetCovalentRad(16))
+                <= 1.90
+            )
+        return terminals[idx]
+
     sites = [{int(a.GetIdx()) for a in atoms} for atoms in visible_atoms_by_metal]
     count = 0
-    for bond in mol_bonds(obmol):
+    for bond in indexed_bonds(obmol):
         left, right = cast(ob.OBAtom, bond.GetBeginAtom()), cast(ob.OBAtom, bond.GetEndAtom())
         if (
             left.GetAtomicNum() == right.GetAtomicNum() == 6
             and bond.GetBondOrder() == 1
             and 1.25 <= left.GetDistance(right) <= 1.44
         ):
+            first = terminal_indices(left)
+            if not first:
+                continue
+            second = terminal_indices(right)
+            if not second:
+                continue
             if has_conjugated_thioamide_donor(left) and has_conjugated_thioamide_donor(right):
                 continue
-            ends = []
-            for carbon in (left, right):
-                ends.append(
-                    [
-                        a
-                        for a in atom_neighbors(carbon)
-                        if a.GetAtomicNum() in (16, 34)
-                        and a.GetExplicitDegree() == 1
-                        and a.GetImplicitHCount() == 0
-                        and a.GetFormalCharge() == 0
-                        and neighbor_bond_order(carbon, a) == 2
-                        and 1.72
-                        <= carbon.GetDistance(a)
-                        - (ob.GetCovalentRad(a.GetAtomicNum()) - ob.GetCovalentRad(16))
-                        <= 1.90
-                    ]
-                )
             if any(
-                a.GetIdx() in indices and b.GetIdx() in indices
-                for a in ends[0]
-                for b in ends[1]
-                for indices in sites
+                a in indices and b in indices for a in first for b in second for indices in sites
             ):
                 count += 1
         if left.GetAtomicNum() == 16:
@@ -1236,7 +1253,7 @@ def _is_locally_charge_compensated_nonmetal_cation(atom: ob.OBAtom) -> bool:
 def _unsaturated_organic_cation_discordance_count(
     obmol: ob.OBMol,
 ) -> int:
-    for atom in mol_atoms(obmol):
+    for atom in indexed_atoms(obmol):
         if (
             _is_unsaturated_organic_cation(atom)
             and not bool(atom.IsAromatic())
@@ -1408,14 +1425,18 @@ def _is_closed_shell_cn_ylide_bond(bond: ob.OBBond) -> bool:
 
 
 def _compute_organic_electronic_state_metrics(
-    omol: pybel.Molecule,
+    omol: pybel.Molecule | ReconstructionState,
     config: MolGRConfig | None = None,
 ) -> _OrganicElectronicStateMetrics:
     try:
-        topology_metrics = compute_organic_topology_metrics(
-            omol,
-            (CONFIG if config is None else config).organic_topology,
-        )
+        if isinstance(omol, ReconstructionState):
+            topology_metrics = ligand_topology_metrics(omol, config=config)
+            omol = omol.omol
+        else:
+            topology_metrics = compute_organic_topology_metrics(
+                omol,
+                (CONFIG if config is None else config).organic_topology,
+            )
         obmol = cast(ob.OBMol, omol.OBMol)
         conjugated_atom_indices = set(topology_metrics.conjugated_atom_indices)
         radical_localization_penalty = 0.0
@@ -1424,7 +1445,7 @@ def _compute_organic_electronic_state_metrics(
         signed_charge_penalties_by_atom_idx: dict[int, float] = {}
         neighbor_indices_by_atom_idx: DefaultDict[int, list[int]] = defaultdict(list)
         atoms_by_idx: dict[int, ob.OBAtom] = {}
-        for atom in mol_atoms(obmol):
+        for atom in indexed_atoms(obmol):
             atom_idx = atom.GetIdx() - 1
             atoms_by_idx[atom_idx] = atom
             singlet_two_electron_center_count += _is_explicit_singlet_two_electron_center(atom)
@@ -1447,7 +1468,7 @@ def _compute_organic_electronic_state_metrics(
             )
 
         polarity_inversion_penalty = 0.0
-        for bond in mol_bonds(obmol):
+        for bond in indexed_bonds(obmol):
             begin_idx = int(bond.GetBeginAtomIdx()) - 1
             end_idx = int(bond.GetEndAtomIdx()) - 1
             begin_penalty = signed_charge_penalties_by_atom_idx[begin_idx]
@@ -1691,7 +1712,7 @@ def _annotate_candidate_discordance_features(
     unsaturated_organic_cation_discordance_count = _unsaturated_organic_cation_discordance_count(
         obmol
     )
-    for bond in mol_bonds(obmol):
+    for bond in indexed_bonds(obmol):
         begin_atom = cast(ob.OBAtom, bond.GetBeginAtom())
         end_atom = cast(ob.OBAtom, bond.GetEndAtom())
         begin_charge = int(begin_atom.GetFormalCharge())
@@ -1897,10 +1918,7 @@ def _annotate_organic_electronic_state_consistency(
         no_metal_state.metadata.get(cache_key),
     )
     if cached_metrics is None:
-        cached_metrics = no_metal_state.get_cached_omol_value(
-            cache_key,
-            lambda omol: _compute_organic_electronic_state_metrics(omol, config=config),
-        )
+        cached_metrics = _compute_organic_electronic_state_metrics(no_metal_state, config=config)
         no_metal_state.metadata[cache_key] = cached_metrics
         no_metal_state.metadata["organic_electronic_state_metrics"] = cached_metrics
 
@@ -2013,7 +2031,7 @@ def _non_nitrosyl_signature(mol: ob.OBMol, excluded: Set[int]) -> tuple:
             get_lone_pair_count(a),
             has_unresolved_two_electron_center(a),
         )
-        for a in mol_atoms(mol)
+        for a in indexed_atoms(mol)
         if a.GetIdx() not in excluded
     )
     bonds = tuple(
@@ -2023,7 +2041,7 @@ def _non_nitrosyl_signature(mol: ob.OBMol, excluded: Set[int]) -> tuple:
                 max(b.GetBeginAtomIdx(), b.GetEndAtomIdx()),
                 b.GetBondOrder(),
             )
-            for b in mol_bonds(mol)
+            for b in indexed_bonds(mol)
             if b.GetBeginAtomIdx() not in excluded and b.GetEndAtomIdx() not in excluded
         )
     )
@@ -2153,7 +2171,38 @@ def _aromatic_allene_witness(source: ob.OBMol, center_idx: int, initial_bent: se
 
 def _fresh_aromatic_atom_indices(source: ob.OBMol) -> set[int]:
     mol = _fresh_aromatic_copy(source)
-    return {int(atom.GetIdx()) for atom in mol_atoms(mol) if atom.IsAromatic()}
+    return {int(atom.GetIdx()) for atom in indexed_atoms(mol) if atom.IsAromatic()}
+
+
+def _aromatic_indices(candidate: MetalCandidateState) -> set[int]:
+    assert candidate.no_metal_state is not None
+    return _fresh_aromatic_atom_indices(candidate.no_metal_state.omol.OBMol)
+
+
+def _bent_components(candidate: MetalCandidateState) -> dict[int, set[int]]:
+    indices = {
+        int(index)
+        for index in str(candidate.metadata.get("metal_visible_bent_allene_indices", "")).split(",")
+        if index
+    }
+    assert candidate.no_metal_state is not None
+    source = cast(ob.OBMol, candidate.no_metal_state.omol.OBMol)
+    components: dict[int, set[int]] = {}
+    for index in indices:
+        component: set[int] = set()
+        pending = [index]
+        while pending:
+            current = pending.pop()
+            if current in component:
+                continue
+            component.add(current)
+            pending.extend(
+                int(atom.GetIdx())
+                for atom in atom_neighbors(source.GetAtom(current))
+                if int(atom.GetIdx()) not in component
+            )
+        components[index] = component
+    return components
 
 
 def _annotate_bent_allene_aromatic_alternatives(
@@ -2182,38 +2231,15 @@ def _annotate_bent_allene_aromatic_alternatives(
             - int(candidate.metadata.get("nitrosonium_redistribution_exception", 0))
         )
     for candidate, independent_count in zip(candidates, independent_counts):
-        indices = {
-            int(index)
-            for index in str(candidate.metadata.get("metal_visible_bent_allene_indices", "")).split(
-                ","
-            )
-            if index
-        }
-        if not indices:
+        if not candidate.metadata.get("metal_visible_bent_allene_indices"):
             continue
-        assert candidate.no_metal_state is not None
-        source = cast(ob.OBMol, candidate.no_metal_state.omol.OBMol)
-        components: dict[int, set[int]] = {}
-        for index in indices:
-            component: set[int] = set()
-            pending = [index]
-            while pending:
-                current = pending.pop()
-                if current in component:
-                    continue
-                component.add(current)
-                pending.extend(
-                    int(atom.GetIdx())
-                    for atom in atom_neighbors(source.GetAtom(current))
-                    if int(atom.GetIdx()) not in component
-                )
-            components[index] = component
-        own_aromatic = _fresh_aromatic_atom_indices(source)
+        components = candidate.rank_sites(_bent_components)
+        own_aromatic = candidate.rank_sites(_aromatic_indices)
         protected: set[int] = set()
         for partner, partner_count in zip(candidates, independent_counts):
             if partner.no_metal_state is None or partner_count > independent_count:
                 continue
-            aromatic = _fresh_aromatic_atom_indices(partner.no_metal_state.omol.OBMol)
+            aromatic = partner.rank_sites(_aromatic_indices)
             for index, component in components.items():
                 if index in aromatic or len(aromatic & component) > len(own_aromatic & component):
                     protected.add(index)
@@ -2264,7 +2290,9 @@ def _annotate_equalized_carbon_alternatives(candidates: Sequence[MetalCandidateS
     must be visible to one metal. Ring alkynes and isolated eta2 alkynes are not
     covered. Restore previous adjustments so repeated annotation is idempotent.
     """
-    features = [_equalized_carbon_electronic_sites(candidate) for candidate in candidates]
+    features = [
+        candidate.rank_sites(_equalized_carbon_electronic_sites) for candidate in candidates
+    ]
     supported = {site for reduced, _ in features for site in reduced}
     for candidate, (reduced, localized) in zip(candidates, features):
         previous = int(
@@ -2301,7 +2329,7 @@ def _alkoxy_allylic_electronic_sites(
     ]
     mol = cast(ob.OBMol, candidate.no_metal_state.omol.OBMol)
     aromatic = _fresh_aromatic_atom_indices(mol)
-    for middle in mol_atoms(mol):
+    for middle in indexed_atoms(mol):
         if middle.GetAtomicNum() != 6:
             continue
         neighbors = [a for a in atom_neighbors(middle) if a.GetAtomicNum() == 6]
@@ -2379,7 +2407,7 @@ def _annotate_alkoxy_allylic_alternatives(candidates: Sequence[MetalCandidateSta
     Snapshot counts before updating any candidate so order cannot affect eligibility.
     """
     _clear_alkoxy_allylic_geometry_conflicts(candidates)
-    features = [_alkoxy_allylic_electronic_sites(c) for c in candidates]
+    features = [c.rank_sites(_alkoxy_allylic_electronic_sites) for c in candidates]
     counts = [float(c.metadata.get("metal_discordance_structural_count", 0)) for c in candidates]
     for candidate, (_, inverted), own_count in zip(candidates, features, counts):
         supported = set()
@@ -2483,7 +2511,7 @@ def _annotate_formazan_alternatives(cs: Sequence[MetalCandidateState]) -> None:
     lower a global charge penalty, or exclude an intermediate search state.
     """
     _clear_formazan_geometry_conflicts(cs)
-    features = [_formazan_electronic_sites(c) for c in cs]
+    features = [c.rank_sites(_formazan_electronic_sites) for c in cs]
     counts = [c.metadata.get("metal_discordance_structural_count", 0) for c in cs]
     for c, sites, count in zip(cs, features, counts):
         conflicts = set()
@@ -2567,7 +2595,7 @@ def _annotate_folded_ring_alternatives(candidates: Sequence[MetalCandidateState]
     their sum; unchanged sites, NO geometry and independent conflicts are kept.
     """
     _clear_folded_ring_geometry_conflicts(candidates)
-    features = [_folded_ring_electronic_sites(candidate) for candidate in candidates]
+    features = [candidate.rank_sites(_folded_ring_electronic_sites) for candidate in candidates]
     counts = [float(c.metadata.get("metal_discordance_structural_count", 0)) for c in candidates]
     for candidate, (reduced, neutral), count in zip(candidates, features, counts):
         conflicts = set()
@@ -2674,7 +2702,7 @@ def _annotate_macrocycle_alternatives(candidates: Sequence[MetalCandidateState])
     a metal state or reject a lone candidate on electron count alone.
     """
     _clear_macrocycle_electron_conflicts(candidates)
-    features = [_macrocycle_electron_sites(candidate) for candidate in candidates]
+    features = [candidate.rank_sites(_macrocycle_electron_sites) for candidate in candidates]
     counts = [float(c.metadata.get("metal_discordance_structural_count", 0)) for c in candidates]
     for candidate, sites, count in zip(candidates, features, counts):
         conflicts = set()
@@ -2707,14 +2735,326 @@ def _annotate_macrocycle_alternatives(candidates: Sequence[MetalCandidateState])
         candidate.metadata["metal_discordance_count"] += count
 
 
-def _annotate_candidate_set_discordance_features(
-    candidates: Sequence[MetalCandidateState],
-    *,
-    config: MolGRConfig | None = None,
-) -> None:
-    if not candidates:
-        return
+_REDOX_RULES = (
+    (
+        _annotate_alkoxy_allylic_alternatives,
+        _alkoxy_allylic_electronic_sites,
+        "metal_alkoxy_allylic_geometry_conflict_count",
+    ),
+    (
+        _annotate_macrocycle_alternatives,
+        _macrocycle_electron_sites,
+        "metal_macrocycle_electron_conflict_count",
+    ),
+    (
+        _annotate_folded_ring_alternatives,
+        _folded_ring_electronic_sites,
+        "metal_folded_ring_geometry_conflict_count",
+    ),
+    (hydrazido_geometry.annotate, hydrazido_geometry._features, hydrazido_geometry.KEY),
+    (
+        _annotate_formazan_alternatives,
+        _formazan_electronic_sites,
+        "metal_formazan_geometry_conflict_count",
+    ),
+    (
+        conjugated_geometry.annotate_quinodiimine,
+        conjugated_geometry.quinodiimine_sites,
+        conjugated_geometry.QUINODIIMINE_KEY,
+    ),
+    (
+        conjugated_geometry.annotate_polyenamine,
+        conjugated_geometry.polyenamine_sites,
+        conjugated_geometry.POLYENAMINE_KEY,
+    ),
+    (
+        conjugated_geometry.annotate_paired_diimine,
+        conjugated_geometry.paired_diimine_sites,
+        conjugated_geometry.PAIRED_DIIMINE_KEY,
+    ),
+    (
+        conjugated_geometry.annotate_pyridyl,
+        conjugated_geometry.pyridyl_sites,
+        conjugated_geometry.PYRIDYL_KEY,
+    ),
+    (local_cc_geometry.annotate, local_cc_geometry._local_cc_sites, local_cc_geometry.KEY),
+    (
+        local_cc_geometry.annotate_aryl_carbenoid,
+        local_cc_geometry.aryl_carbenoid_sites,
+        local_cc_geometry.ARYL_CARBENOID_KEY,
+    ),
+    (
+        conjugated_geometry.annotate_pyramidal_ps,
+        conjugated_geometry.pyramidal_ps_sites,
+        conjugated_geometry.PYRAMIDAL_PS_KEY,
+    ),
+    (
+        conjugated_geometry.annotate_pyramidal_pn,
+        conjugated_geometry.pyramidal_pn_sites,
+        conjugated_geometry.PYRAMIDAL_PN_KEY,
+    ),
+    (
+        conjugated_geometry.annotate_ortho_dioxygen,
+        conjugated_geometry.ortho_dioxygen_sites,
+        conjugated_geometry.ORTHO_DIOXYGEN_KEY,
+    ),
+    (
+        conjugated_geometry.annotate_aryl_amido_nhc,
+        conjugated_geometry.aryl_amido_nhc_sites,
+        conjugated_geometry.ARYL_AMIDO_NHC_KEY,
+    ),
+    (
+        conjugated_geometry.annotate_aryl_phenoxide_nhc,
+        conjugated_geometry.aryl_phenoxide_nhc_sites,
+        conjugated_geometry.ARYL_PHENOXIDE_NHC_KEY,
+    ),
+    (
+        conjugated_geometry.annotate_aryl_thiolate_nhc,
+        conjugated_geometry._aryl_thiolate_nhc_sites,
+        conjugated_geometry.ARYL_THIOLATE_NHC_KEY,
+    ),
+    (
+        conjugated_geometry.annotate_aryl_benzyl_nhc,
+        conjugated_geometry._aryl_benzyl_nhc_sites,
+        conjugated_geometry.ARYL_BENZYL_NHC_KEY,
+    ),
+    (
+        conjugated_geometry.annotate_amino_c5,
+        conjugated_geometry.amino_c5_sites,
+        conjugated_geometry.AMINO_C5_KEY,
+    ),
+)
 
+_POOL_METRICS = (
+    (
+        "organic_conjugated_atom_count",
+        "metal_discordance_max_conjugated_atom_count",
+        "metal_discordance_conjugated_atom_deficit_count",
+    ),
+    (
+        "organic_conjugated_bond_count",
+        "metal_discordance_max_conjugated_bond_count",
+        "metal_discordance_conjugated_bond_deficit_count",
+    ),
+    (
+        "organic_aromatic_atom_count",
+        "metal_discordance_max_aromatic_atom_count",
+        "metal_discordance_aromatic_atom_deficit_count",
+    ),
+    (
+        "organic_aromatic_ring_count",
+        "metal_discordance_max_aromatic_ring_count",
+        "metal_discordance_aromatic_ring_deficit_count",
+    ),
+    (
+        "organic_aromatic_stability_score",
+        "metal_discordance_max_aromatic_stability_score",
+        "metal_discordance_aromatic_stability_deficit",
+    ),
+    (
+        "organic_hyperconjugation_score",
+        "organic_hyperconjugation_max_score",
+        "organic_hyperconjugation_deficit",
+    ),
+)
+
+_ZEROS = (0, 0, 0, 0, 0.0, 0)
+_STRUCT = "metal_discordance_structural_count"
+_TOTAL = "metal_discordance_count"
+_NO = "nitrosonium_redistribution_exception"
+_EQUAL = (
+    "metal_equalized_carbon_reduction_exemption_count",
+    "metal_equalized_carbon_localization_count",
+)
+_BENT = (
+    "metal_visible_bent_allene_aromatic_alternative_count",
+    "metal_discordance_bent_cumulated_ring_allene_count",
+)
+_DYNAMIC = (_STRUCT, _TOTAL, _NO, *_EQUAL, *_BENT, *(field for _, _, field in _REDOX_RULES))
+
+
+def _pool_values(c: MetalCandidateState) -> tuple:
+    return tuple(type(z)(c.metadata.get(key, z)) for (key, _, _), z in zip(_POOL_METRICS, _ZEROS))
+
+
+def _set_deficits(c: MetalCandidateState, maxima: tuple, *, incremental: bool = False) -> None:
+    for (key, ceiling, deficit), value, zero in zip(_POOL_METRICS, maxima, _ZEROS):
+        if not incremental or c.metadata.get(ceiling) != value:
+            c.metadata[ceiling] = value
+            c.metadata[deficit] = max(zero, value - type(zero)(c.metadata.get(key, zero)))
+
+
+def _set_base_conflict(c: MetalCandidateState) -> None:
+    value = float(c.metadata.get(_STRUCT, c.metadata.get(_TOTAL, 0))) - float(
+        c.metadata.get(_NO, 0)
+    )
+    c.metadata[_STRUCT] = c.metadata[_TOTAL] = value
+
+
+def _participants(
+    cs: Sequence[MetalCandidateState], identify: Callable[[MetalCandidateState], Any]
+) -> list[MetalCandidateState]:
+    """Every partner rule needs sites on two heads. Defer the last unknown if all others are empty."""
+    present = []
+    missing = []
+    for c in cs:
+        cache = c.key_cache["rank_site_features"]
+        if identify not in cache:
+            missing.append(c)
+        elif _has_sites(cache[identify]):
+            present.append(c)
+    # If two heads are still unknown, inspect the longer-lived one first.
+    # A newly arrived head can leave again without any site scan if all
+    # potential partners prove empty. Comparison order is restored below.
+    if not present and len(missing) > 1:
+        missing.sort(key=lambda c: c.key_cache["vote_token"])
+    for j, c in enumerate(missing):
+        if not present and j == len(missing) - 1:
+            return []
+        if _has_sites(c.rank_sites(identify)):
+            present.append(c)
+    if len(present) < 2:
+        return []
+    # Retain input order even when known and newly discovered sites interleave.
+    ids = {id(c) for c in present}
+    return [c for c in cs if id(c) in ids]
+
+
+def _has_sites(features: Any) -> bool:
+    return any(features) if isinstance(features, tuple) else bool(features)
+
+
+class _PoolUpdates:
+    """One ranked stream of frozen ligand contributors. Retain only its current voters.
+
+    Each voter has a private metadata copy. Rebuild structural counts from local
+    terms in the original rule order, reusing each rule on an unchanged subset.
+    Rules see the entering conflict counts, so a change propagates downstream.
+    """
+
+    def __init__(self) -> None:
+        self.next_token = 0
+        self.heads: dict[int, tuple[MetalCandidateState, MetalCandidateState]] = {}
+        self.values: dict[int, tuple] = {}
+        self.columns: list[Counter] = [Counter() for _ in _ZEROS]
+        self.maxima = list(_ZEROS)
+        self.results: dict[tuple, tuple] = {}
+
+    def voter(
+        self,
+        source: MetalCandidateState,
+        factory: Callable[[MetalCandidateState], MetalCandidateState],
+    ) -> MetalCandidateState:
+        group = int(source.metadata["combination_index"])
+        saved = self.heads.get(group)
+        if saved is not None and saved[0] is source:
+            return saved[1]
+        voter = factory(source)
+        _clear_redox_counts([voter])
+        voter.key_cache["vote_token"] = self.next_token
+        self.next_token += 1
+        voter.key_cache["local_conflicts"] = {k: voter.metadata.get(k, 0) for k in _DYNAMIC}
+        self.heads[group] = source, voter
+        return voter
+
+    def _update_maxima(self, cs: Sequence[MetalCandidateState]) -> tuple:
+        live = {c.key_cache["vote_token"] for c in cs}
+        for c in cs:
+            token = c.key_cache["vote_token"]
+            if token in self.values:
+                continue
+            values = self.values[token] = _pool_values(c)
+            for j, v in enumerate(values):
+                self.columns[j][v] += 1
+                self.maxima[j] = max(self.maxima[j], v)
+        for token in self.values.keys() - live:
+            for j, v in enumerate(self.values.pop(token)):
+                col = self.columns[j]
+                col[v] -= 1
+                if not col[v]:
+                    del col[v]
+                    if v == self.maxima[j]:
+                        self.maxima[j] = max(_ZEROS[j], max(col, default=_ZEROS[j]))
+        return tuple(self.maxima)
+
+    def _apply(
+        self,
+        cs: Sequence[MetalCandidateState],
+        rule: Callable[[Sequence[MetalCandidateState]], None],
+        fields: tuple[str, ...],
+        group: tuple = (),
+    ) -> None:
+        if not cs:
+            return
+        inputs = tuple(
+            (c.key_cache["vote_token"], c.metadata[_STRUCT], c.metadata[_TOTAL], c.metadata[_NO])
+            for c in cs
+        )
+        entry = (rule, group)
+        saved = self.results.get(entry)
+        if saved is not None and saved[0] == inputs:
+            for c, m in zip(cs, saved[1]):
+                c.metadata.update(m)
+        else:
+            rule(cs)
+            changed = (_STRUCT, _TOTAL, *fields)
+            self.results[entry] = inputs, tuple({k: c.metadata[k] for k in changed} for c in cs)
+
+    def annotate(self, cs: Sequence[MetalCandidateState], config: MolGRConfig | None) -> None:
+        groups: dict[tuple, list[MetalCandidateState]] = defaultdict(list)
+        equal = []
+        nitrosyl = []
+        bent = False
+        live = set()
+        for c in cs:
+            live.add(int(c.metadata["combination_index"]))
+            c.metadata.update(c.key_cache["local_conflicts"])
+            if any(c.rank_sites(_equalized_carbon_electronic_sites)):
+                equal.append(c)
+            if c.metadata.get("nitrosyl_geometry_site_count") == 1:
+                nitrosyl.append(c)
+            bent |= bool(c.metadata.get("metal_visible_bent_allene_indices"))
+            if len(c.metal_states) == 1:
+                m = c.metal_states[0]
+                groups[m.idx, m.radical_num, c.no_metal_radical_target].append(c)
+        for key in self.heads.keys() - live:
+            del self.heads[key]
+        self._apply(equal, _annotate_equalized_carbon_alternatives, _EQUAL)
+        self._apply(nitrosyl, _annotate_nitrosonium_redistribution_exceptions, (_NO,))
+        if bent:
+            self._apply(cs, _annotate_bent_allene_aromatic_alternatives, _BENT)
+        for c in cs:
+            _ensure_candidate_organic_metrics(c, config=config)
+            _set_base_conflict(c)
+        maxima = self._update_maxima(cs)
+        for c in cs:
+            _set_deficits(c, maxima, incremental=True)
+
+        for group, heads in groups.items():
+            if len({c.metal_states[0].valence for c in heads}) < 2:
+                continue
+            # Paired diimines can differ by an odd charge. Other partner
+            # rules exchange pairs of electrons at the same site/spin.
+            parities = (
+                [c for c in heads if c.metal_states[0].valence % 2 == 0],
+                [c for c in heads if c.metal_states[0].valence % 2],
+            )
+            eligible = [
+                (j, subset)
+                for j, subset in enumerate(parities)
+                if len({c.metal_states[0].valence for c in subset}) > 1
+            ]
+            for rule, identify, output in _REDOX_RULES:
+                partitions = (
+                    [(-1, heads)] if output == conjugated_geometry.PAIRED_DIIMINE_KEY else eligible
+                )
+                for j, subset in partitions:
+                    partners = _participants(subset, identify)
+                    if partners:
+                        self._apply(partners, rule, (output,), (*group, j))
+
+
+def _clear_redox_counts(candidates: Sequence[MetalCandidateState]) -> None:
     conjugated_geometry.clear_pyramidal_ps(candidates)
     conjugated_geometry.clear_pyramidal_pn(candidates)
     conjugated_geometry.clear_ortho_dioxygen(candidates)
@@ -2734,130 +3074,76 @@ def _annotate_candidate_set_discordance_features(
     hydrazido_geometry.clear(candidates)
     _clear_macrocycle_electron_conflicts(candidates)
     _clear_alkoxy_allylic_geometry_conflicts(candidates)
+
+
+def _annotate_candidate_set_discordance_features(
+    candidates: Sequence[MetalCandidateState],
+    *,
+    config: MolGRConfig | None = None,
+) -> None:
+    if not candidates:
+        return
+
+    _clear_redox_counts(candidates)
     _annotate_equalized_carbon_alternatives(candidates)
     _annotate_nitrosonium_redistribution_exceptions(candidates)
     _annotate_bent_allene_aromatic_alternatives(candidates)
-    max_aromatic_atom_count = 0
-    max_aromatic_ring_count = 0
-    max_aromatic_stability_score = 0.0
-    max_conjugated_atom_count = 0
-    max_conjugated_bond_count = 0
-    max_hyperconjugation_score = 0
     for candidate in candidates:
         _ensure_candidate_organic_metrics(candidate, config=config)
-        max_conjugated_atom_count = max(
-            max_conjugated_atom_count,
-            int(candidate.metadata.get("organic_conjugated_atom_count", 0)),
-        )
-        max_conjugated_bond_count = max(
-            max_conjugated_bond_count,
-            int(candidate.metadata.get("organic_conjugated_bond_count", 0)),
-        )
-        max_hyperconjugation_score = max(
-            max_hyperconjugation_score,
-            int(candidate.metadata.get("organic_hyperconjugation_score", 0)),
-        )
-        max_aromatic_atom_count = max(
-            max_aromatic_atom_count,
-            int(candidate.metadata.get("organic_aromatic_atom_count", 0)),
-        )
-        max_aromatic_ring_count = max(
-            max_aromatic_ring_count,
-            int(candidate.metadata.get("organic_aromatic_ring_count", 0)),
-        )
-        max_aromatic_stability_score = max(
-            max_aromatic_stability_score,
-            float(candidate.metadata.get("organic_aromatic_stability_score", 0.0)),
-        )
+    maxima = tuple(
+        max(zero, max(col)) for zero, col in zip(_ZEROS, zip(*map(_pool_values, candidates)))
+    )
+    for c in candidates:
+        _set_deficits(c, maxima)
+        _set_base_conflict(c)
 
+    # The remaining rules need two monometallic assignments at the same site
+    # and spin budgets with different valences. Their counts were cleared above.
+    valences: dict[tuple[int, int, int], int] = {}
     for candidate in candidates:
-        structural_discordance_count = float(
-            candidate.metadata.get(
-                "metal_discordance_structural_count",
-                candidate.metadata.get("metal_discordance_count", 0),
-            )
-        )
-        structural_discordance_count -= float(
-            candidate.metadata.get("nitrosonium_redistribution_exception", 0)
-        )
-        conjugated_atom_deficit_count = max(
-            0,
-            max_conjugated_atom_count
-            - int(candidate.metadata.get("organic_conjugated_atom_count", 0)),
-        )
-        conjugated_bond_deficit_count = max(
-            0,
-            max_conjugated_bond_count
-            - int(candidate.metadata.get("organic_conjugated_bond_count", 0)),
-        )
-        aromatic_atom_deficit_count = max(
-            0,
-            max_aromatic_atom_count - int(candidate.metadata.get("organic_aromatic_atom_count", 0)),
-        )
-        aromatic_ring_deficit_count = max(
-            0,
-            max_aromatic_ring_count - int(candidate.metadata.get("organic_aromatic_ring_count", 0)),
-        )
-        aromatic_stability_deficit = max(
-            0.0,
-            max_aromatic_stability_score
-            - float(candidate.metadata.get("organic_aromatic_stability_score", 0.0)),
-        )
-        hyperconjugation_deficit = max(
-            0,
-            max_hyperconjugation_score
-            - int(candidate.metadata.get("organic_hyperconjugation_score", 0)),
-        )
-        candidate.metadata["metal_discordance_structural_count"] = structural_discordance_count
-        candidate.metadata["metal_discordance_max_conjugated_atom_count"] = (
-            max_conjugated_atom_count
-        )
-        candidate.metadata["metal_discordance_conjugated_atom_deficit_count"] = (
-            conjugated_atom_deficit_count
-        )
-        candidate.metadata["metal_discordance_max_conjugated_bond_count"] = (
-            max_conjugated_bond_count
-        )
-        candidate.metadata["metal_discordance_conjugated_bond_deficit_count"] = (
-            conjugated_bond_deficit_count
-        )
-        candidate.metadata["metal_discordance_max_aromatic_atom_count"] = max_aromatic_atom_count
-        candidate.metadata["metal_discordance_aromatic_atom_deficit_count"] = (
-            aromatic_atom_deficit_count
-        )
-        candidate.metadata["metal_discordance_max_aromatic_ring_count"] = max_aromatic_ring_count
-        candidate.metadata["metal_discordance_max_aromatic_stability_score"] = (
-            max_aromatic_stability_score
-        )
-        candidate.metadata["metal_discordance_aromatic_ring_deficit_count"] = (
-            aromatic_ring_deficit_count
-        )
-        candidate.metadata["metal_discordance_aromatic_stability_deficit"] = (
-            aromatic_stability_deficit
-        )
-        candidate.metadata["organic_hyperconjugation_max_score"] = max_hyperconjugation_score
-        candidate.metadata["organic_hyperconjugation_deficit"] = hyperconjugation_deficit
-        candidate.metadata["metal_discordance_count"] = structural_discordance_count
+        if len(candidate.metal_states) == 1:
+            metal = candidate.metal_states[0]
+            site = (metal.idx, metal.radical_num, candidate.no_metal_radical_target)
+            if valences.setdefault(site, metal.valence) != metal.valence:
+                break
+    else:
+        return
 
-    _annotate_alkoxy_allylic_alternatives(candidates)
-    _annotate_macrocycle_alternatives(candidates)
-    _annotate_folded_ring_alternatives(candidates)
-    hydrazido_geometry.annotate(candidates)
-    _annotate_formazan_alternatives(candidates)
-    conjugated_geometry.annotate_quinodiimine(candidates)
-    conjugated_geometry.annotate_polyenamine(candidates)
-    conjugated_geometry.annotate_paired_diimine(candidates)
-    conjugated_geometry.annotate_pyridyl(candidates)
-    local_cc_geometry.annotate(candidates)
-    local_cc_geometry.annotate_aryl_carbenoid(candidates)
-    conjugated_geometry.annotate_pyramidal_ps(candidates)
-    conjugated_geometry.annotate_pyramidal_pn(candidates)
-    conjugated_geometry.annotate_ortho_dioxygen(candidates)
-    conjugated_geometry.annotate_aryl_amido_nhc(candidates)
-    conjugated_geometry.annotate_aryl_phenoxide_nhc(candidates)
-    conjugated_geometry.annotate_aryl_thiolate_nhc(candidates)
-    conjugated_geometry.annotate_aryl_benzyl_nhc(candidates)
-    conjugated_geometry.annotate_amino_c5(candidates)
+    for annotate, _, _ in _REDOX_RULES:
+        annotate(candidates)
+
+
+def ligand_contributor_key(candidate: MetalCandidateState, organic_keys: tuple) -> tuple:
+    """Compare fixed local terms within one metal assignment, resolving ties by indexed graph."""
+    organic_key, graph_key = organic_keys
+    return (
+        float(candidate.metadata.get("nitrosyl_geometry_penalty", 0.0)),
+        organic_key[:3],
+        int(candidate.metadata.get("metal_discordance_sulfur_bond_geometry_count", 0)),
+        int(candidate.metadata.get("metal_discordance_unsaturated_organic_cation_count", 0)),
+        organic_key,
+        float(candidate.metadata.get("metal_discordance_structural_count", 0)),
+        graph_key,
+    )
+
+
+def ligand_graph_keys(candidate: MetalCandidateState, config: MolGRConfig | None) -> tuple:
+    """Read the organic selection and indexed graph keys for a finalized ligand."""
+    from molgr.fallback.utils.no_metals.selection import (
+        _no_metal_candidate_graph_tie_break_key,
+        _no_metal_candidate_selection_key,
+    )
+
+    state = cast(ReconstructionState, candidate.no_metal_state)
+    return _no_metal_candidate_selection_key(
+        state, config=config
+    ), _no_metal_candidate_graph_tie_break_key(state)
+
+
+def _ligand_rank_keys(candidate: MetalCandidateState, config: MolGRConfig | None) -> tuple:
+    from molgr.fallback.utils.no_metals.selection import _deferred_ligand_keys
+
+    return _deferred_ligand_keys(cast(ReconstructionState, candidate.no_metal_state), config)
 
 
 def select_ligand_alternatives(
@@ -2870,36 +3156,14 @@ def select_ligand_alternatives(
     before isolated-ligand aromaticity can hide that contributor. Other structural
     penalties break exact isolated-ligand score ties before atom-index ordering.
     """
-    from molgr.fallback.utils.no_metals.selection import (
-        _no_metal_candidate_graph_tie_break_key,
-        _no_metal_candidate_selection_key,
-    )
-
     groups: dict[int, list[MetalCandidateState]] = {}
     for candidate in candidates:
         groups.setdefault(int(candidate.metadata["combination_index"]), []).append(candidate)
-    retained = []
-    for group in groups.values():
 
-        def contributor_key(
-            candidate: MetalCandidateState,
-        ) -> tuple[float, tuple[int, ...], int, int, tuple[float, ...], float, tuple[int, ...]]:
-            state = cast(ReconstructionState, candidate.no_metal_state)
-            organic_key = _no_metal_candidate_selection_key(state, config=config)
-            return (
-                float(candidate.metadata.get("nitrosyl_geometry_penalty", 0.0)),
-                organic_key[:3],
-                int(candidate.metadata.get("metal_discordance_sulfur_bond_geometry_count", 0)),
-                int(
-                    candidate.metadata.get("metal_discordance_unsaturated_organic_cation_count", 0)
-                ),
-                organic_key,
-                float(candidate.metadata.get("metal_discordance_structural_count", 0)),
-                _no_metal_candidate_graph_tie_break_key(state),
-            )
+    def contributor_key(candidate: MetalCandidateState) -> tuple:
+        return ligand_contributor_key(candidate, _ligand_rank_keys(candidate, config))
 
-        retained.append(min(group, key=contributor_key))
-    return retained
+    return [min(group, key=contributor_key) for group in groups.values()]
 
 
 @dataclass(frozen=True)
@@ -2973,16 +3237,75 @@ class MetalRankingContext:
         return self.references[index]
 
 
+def _annotate_charge_comparison(
+    scored_candidate: MetalCandidateState,
+    reference: _ChargeReference,
+    charge_localization_margin: float,
+) -> None:
+    charge_localization_penalty = float(
+        scored_candidate.metadata.get("organic_charge_localization_penalty", 0.0)
+    )
+    charge_localization_difference = max(
+        0.0,
+        charge_localization_penalty - reference.penalty,
+    )
+    reference_valence_deltas = [
+        abs(int(state.valence) - reference.valences[int(state.idx)])
+        for state in scored_candidate.metal_states
+        if int(state.idx) in reference.valences
+    ]
+    reference_valence_max_delta = max(reference_valence_deltas, default=0)
+    oxidation_state_jump_exceeded = (
+        charge_localization_difference > 0.0
+        and reference_valence_max_delta > _MAX_CHARGE_LOCALIZATION_REFERENCE_OXIDATION_STATE_DELTA
+    )
+    charge_localization_margin_exceeded = oxidation_state_jump_exceeded or (
+        charge_localization_difference > 0.0
+        and (
+            charge_localization_difference > charge_localization_margin
+            or math.isclose(
+                charge_localization_difference,
+                charge_localization_margin,
+                rel_tol=0.0,
+                abs_tol=1e-12,
+            )
+        )
+    )
+    scored_candidate.metadata["organic_charge_localization_reference_combination_index"] = (
+        reference.combination_index
+    )
+    scored_candidate.metadata["organic_charge_localization_reference_penalty"] = reference.penalty
+    scored_candidate.metadata["organic_charge_localization_selection_margin"] = (
+        charge_localization_margin
+    )
+    scored_candidate.metadata["organic_charge_localization_margin_difference"] = (
+        charge_localization_difference
+    )
+    scored_candidate.metadata["organic_charge_localization_margin_exceeded"] = (
+        charge_localization_margin_exceeded
+    )
+    scored_candidate.metadata["organic_charge_localization_reference_metal_valence_max_delta"] = (
+        reference_valence_max_delta
+    )
+    scored_candidate.metadata["organic_charge_localization_metal_valence_jump_exceeded"] = (
+        oxidation_state_jump_exceeded
+    )
+
+
 def select_best_candidate(
     scored_candidates: Sequence[MetalCandidateState],
     *,
     config: MolGRConfig | None = None,
     ranking: MetalRankingContext | None = None,
+    updates: _PoolUpdates | None = None,
 ) -> Optional[MetalCandidateState]:
     if not scored_candidates:
         return None
 
-    _annotate_candidate_set_discordance_features(scored_candidates, config=config)
+    if updates is None:
+        _annotate_candidate_set_discordance_features(scored_candidates, config=config)
+    else:
+        updates.annotate(scored_candidates, config)
     min_discordance_count = min(
         float(candidate.metadata.get("metal_discordance_count", 0))
         for candidate in scored_candidates
@@ -3004,7 +3327,6 @@ def select_best_candidate(
         Tuple[float, float, int, int, int, int, int, float, float, int, int, float, int]
     ] = None
     for scored_candidate in scored_candidates:
-        reference = ranking.reference_for(scored_candidate)
         discordance = float(scored_candidate.metadata.get("metal_discordance_count", 0.0))
         scored_candidate.metadata["passes_metal_discordance_filter"] = (
             discordance == min_discordance_count
@@ -3014,57 +3336,20 @@ def select_best_candidate(
             if scored_candidate.score is not None
             else scored_candidate.combined_score(config=config)
         )
-        charge_localization_penalty = float(
-            scored_candidate.metadata.get("organic_charge_localization_penalty", 0.0)
-        )
-        charge_localization_difference = max(
-            0.0,
-            charge_localization_penalty - reference.penalty,
-        )
-        reference_valence_deltas = [
-            abs(int(state.valence) - reference.valences[int(state.idx)])
-            for state in scored_candidate.metal_states
-            if int(state.idx) in reference.valences
-        ]
-        reference_valence_max_delta = max(reference_valence_deltas, default=0)
-        oxidation_state_jump_exceeded = (
-            charge_localization_difference > 0.0
-            and reference_valence_max_delta
-            > _MAX_CHARGE_LOCALIZATION_REFERENCE_OXIDATION_STATE_DELTA
-        )
-        charge_localization_margin_exceeded = oxidation_state_jump_exceeded or (
-            charge_localization_difference > 0.0
-            and (
-                charge_localization_difference > charge_localization_margin
-                or math.isclose(
-                    charge_localization_difference,
-                    charge_localization_margin,
-                    rel_tol=0.0,
-                    abs_tol=1e-12,
-                )
+        if (
+            updates is None
+            or "organic_charge_localization_margin_exceeded" not in scored_candidate.metadata
+            or scored_candidate.metadata.get("organic_charge_localization_selection_margin")
+            != charge_localization_margin
+        ):
+            _annotate_charge_comparison(
+                scored_candidate,
+                ranking.reference_for(scored_candidate),
+                charge_localization_margin,
             )
-        )
-        scored_candidate.metadata["organic_charge_localization_reference_combination_index"] = (
-            reference.combination_index
-        )
-        scored_candidate.metadata["organic_charge_localization_reference_penalty"] = (
-            reference.penalty
-        )
-        scored_candidate.metadata["organic_charge_localization_selection_margin"] = (
-            charge_localization_margin
-        )
-        scored_candidate.metadata["organic_charge_localization_margin_difference"] = (
-            charge_localization_difference
-        )
-        scored_candidate.metadata["organic_charge_localization_margin_exceeded"] = (
-            charge_localization_margin_exceeded
-        )
-        scored_candidate.metadata[
-            "organic_charge_localization_reference_metal_valence_max_delta"
-        ] = reference_valence_max_delta
-        scored_candidate.metadata["organic_charge_localization_metal_valence_jump_exceeded"] = (
-            oxidation_state_jump_exceeded
-        )
+        charge_localization_margin_exceeded = scored_candidate.metadata[
+            "organic_charge_localization_margin_exceeded"
+        ]
         selection_key = (
             discordance,
             float(scored_candidate.metadata.get("nitrosyl_geometry_penalty", 0.0)),

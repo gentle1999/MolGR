@@ -1,3 +1,4 @@
+#include "molgr/utils/metals/ranking_sites.h"
 #include "molgr/utils/metals/conjugated_geometry.h"
 #include "molgr/utils/metals/scoring.h"
 #include "molgr/utils/electrons.h"
@@ -562,14 +563,14 @@ namespace molgr::metal::geometry
         Clear(candidates, QuinodiimineKey);
     }
 
-    void AnnotateQuinodiimineAlternatives(std::vector<Candidate> &candidates)
+    void AnnotateQuinodiimineAlternatives(std::vector<Candidate> &candidates, RankingSites *site_cache)
     {
         Clear(candidates, QuinodiimineKey);
         std::vector<std::pair<Sites, Sites>> features;
         std::vector<double> counts;
         for (const auto &candidate : candidates)
         {
-            features.push_back(QuinodiimineSites(candidate));
+            features.push_back(RankingSites::Describe<QuinodiimineSites>(site_cache, candidate));
             counts.push_back(MetadataDouble(candidate, "metal_discordance_structural_count"));
         }
         std::map<std::pair<std::size_t, Sites>, std::set<Signature>> cache;
@@ -600,14 +601,14 @@ namespace molgr::metal::geometry
         }
     }
 
-    void AnnotatePolyenamineAlternatives(std::vector<Candidate> &candidates)
+    void AnnotatePolyenamineAlternatives(std::vector<Candidate> &candidates, RankingSites *site_cache)
     {
         Clear(candidates, PolyenamineKey);
         std::vector<std::map<Site, bool>> features;
         std::vector<double> counts;
         for (const auto &candidate : candidates)
         {
-            features.push_back(PolyenamineSites(candidate));
+            features.push_back(RankingSites::Describe<PolyenamineSites>(site_cache, candidate));
             counts.push_back(MetadataDouble(candidate, "metal_discordance_structural_count"));
         }
         for (std::size_t i = 0; i < candidates.size(); ++i)
@@ -747,14 +748,14 @@ namespace molgr::metal::geometry
         Clear(candidates, PairedDiimineKey);
     }
 
-    void AnnotatePairedDiimineAlternatives(std::vector<Candidate> &candidates)
+    void AnnotatePairedDiimineAlternatives(std::vector<Candidate> &candidates, RankingSites *site_cache)
     {
         ClearPairedDiimineConflicts(candidates);
         std::vector<std::map<Site, int>> features;
         std::vector<double> counts;
         for (const auto &candidate : candidates)
         {
-            features.push_back(PairedDiimineSites(candidate));
+            features.push_back(RankingSites::Describe<PairedDiimineSites>(site_cache, candidate));
             counts.push_back(MetadataDouble(candidate, "metal_discordance_structural_count"));
         }
         std::set<DiimineGroup> supported;
@@ -996,14 +997,15 @@ namespace molgr::metal::geometry
     void ClearPyramidalPyridylConflicts(std::vector<Candidate> &candidates) { Clear(candidates, PyridylKey); }
 
     void AnnotatePyramidalPyridylAlternatives(std::vector<Candidate> &candidates,
-                                           std::size_t maxPathStates, std::size_t maxVariants)
+                                           std::size_t maxPathStates, std::size_t maxVariants,
+                                           RankingSites *site_cache)
     {
         ClearPyramidalPyridylConflicts(candidates);
         std::vector<std::map<PyridylSite, bool>> features;
         std::vector<double> counts;
         for (const auto &candidate : candidates)
         {
-            features.push_back(PyramidalPyridylSites(candidate));
+            features.push_back(RankingSites::Describe<PyramidalPyridylSites>(site_cache, candidate));
             counts.push_back(MetadataDouble(candidate, "metal_discordance_structural_count"));
         }
         std::map<std::pair<std::size_t, PyridylSite>, std::set<Signature>> normalized;
@@ -1300,11 +1302,20 @@ namespace {
 }
 namespace molgr::metal::geometry {
     void ClearLocalCCRedoxConflicts(std::vector<Candidate> &candidates) {Clear(candidates,LocalCCKey);}
-    void AnnotateLocalCCRedoxAlternatives(std::vector<Candidate> &candidates) {
+    static CCFeatures LocalCCSites(const Candidate &candidate)
+    {
+        auto sites = PyrroleLinkSites(candidate);
+        const auto allyl = AllylCarbeneSites(candidate);
+        const auto ortho = OrthoArylAmidoCarbanionSites(candidate);
+        sites.insert(allyl.begin(), allyl.end());
+        sites.insert(ortho.begin(), ortho.end());
+        return sites;
+    }
+
+    void AnnotateLocalCCRedoxAlternatives(std::vector<Candidate> &candidates, RankingSites *site_cache) {
         std::vector<CCFeatures> features;std::vector<double> counts;
         for(const auto &c:candidates) {
-            auto f=PyrroleLinkSites(c),g=AllylCarbeneSites(c),h=OrthoArylAmidoCarbanionSites(c);
-            f.insert(g.begin(),g.end());f.insert(h.begin(),h.end());features.push_back(std::move(f));
+            features.push_back(RankingSites::Describe<LocalCCSites>(site_cache, c));
             counts.push_back(MetadataDouble(c,"metal_discordance_structural_count"));
         }
         std::map<std::pair<std::size_t,CCSite>,std::set<Signature>> cache;
@@ -1416,13 +1427,13 @@ namespace molgr::metal::geometry
         Clear(candidates, ArylCarbenoidKey);
     }
 
-    void AnnotateArylCarbenoidAlternatives(std::vector<Candidate> &candidates)
+    void AnnotateArylCarbenoidAlternatives(std::vector<Candidate> &candidates, RankingSites *site_cache)
     {
         std::vector<ArylFeatures> features;
         std::vector<double> independent;
         for (const auto &candidate : candidates)
         {
-            features.push_back(ArylCarbenoidSites(candidate));
+            features.push_back(RankingSites::Describe<ArylCarbenoidSites>(site_cache, candidate));
             independent.push_back(MetadataDouble(candidate, "metal_discordance_structural_count") -
                 MetadataDouble(candidate, "metal_discordance_inner_visible_same_sign_charge_penalty"));
         }
@@ -1468,9 +1479,10 @@ namespace molgr::metal::geometry
     /// geometry.
     /// @param candidates Metal-ligand candidates whose motif conflicts are updated in place.
     /// @param key Lookup key for the recorded state or property.
-    /// @param getSites Extractor for the redox sites to compare across candidates.
+    /// @tparam getSites Extractor for the redox sites to compare across candidates.
+    template<auto getSites>
     static void AnnotateLocalRedoxAlternatives(std::vector<Candidate> &candidates,
-        const char *key, std::map<Site, bool> (*getSites)(const Candidate &))
+        const char *key, RankingSites *site_cache)
     {
         // Keep the normal cation-donor penalties. Geometry adds a preference
         // only between complete local redox partners with identical outside graphs.
@@ -1479,7 +1491,7 @@ namespace molgr::metal::geometry
         std::vector<double> counts;
         for (const auto &candidate : candidates)
         {
-            features.push_back(getSites(candidate));
+            features.push_back(RankingSites::Describe<getSites>(site_cache, candidate));
             counts.push_back(MetadataDouble(candidate, "metal_discordance_structural_count"));
         }
         for (std::size_t i = 0; i < candidates.size(); ++i)
@@ -1504,9 +1516,9 @@ namespace molgr::metal::geometry
         }
     }
 
-    void AnnotatePyramidalPSAlternatives(std::vector<Candidate> &candidates)
+    void AnnotatePyramidalPSAlternatives(std::vector<Candidate> &candidates, RankingSites *site_cache)
     {
-        AnnotateLocalRedoxAlternatives(candidates, PyramidalPSKey, PyramidalPSSites);
+        AnnotateLocalRedoxAlternatives<PyramidalPSSites>(candidates, PyramidalPSKey, site_cache);
     }
 
     void ClearPyramidalPNConflicts(std::vector<Candidate> &candidates)
@@ -1514,9 +1526,9 @@ namespace molgr::metal::geometry
         Clear(candidates, PyramidalPNKey);
     }
 
-    void AnnotatePyramidalPNAlternatives(std::vector<Candidate> &candidates)
+    void AnnotatePyramidalPNAlternatives(std::vector<Candidate> &candidates, RankingSites *site_cache)
     {
-        AnnotateLocalRedoxAlternatives(candidates, PyramidalPNKey, PyramidalPNSites);
+        AnnotateLocalRedoxAlternatives<PyramidalPNSites>(candidates, PyramidalPNKey, site_cache);
     }
 }
 
@@ -1615,9 +1627,9 @@ namespace molgr::metal::geometry
         Clear(candidates, OrthoDioxygenKey);
     }
 
-    void AnnotateOrthoDioxygenAlternatives(std::vector<Candidate> &candidates)
+    void AnnotateOrthoDioxygenAlternatives(std::vector<Candidate> &candidates, RankingSites *site_cache)
     {
-        AnnotateLocalRedoxAlternatives(candidates, OrthoDioxygenKey, OrthoDioxygenSites);
+        AnnotateLocalRedoxAlternatives<OrthoDioxygenSites>(candidates, OrthoDioxygenKey, site_cache);
     }
 }
 
@@ -1897,9 +1909,9 @@ namespace molgr::metal::geometry
         Clear(candidates, ArylAmidoNHCKey);
     }
 
-    void AnnotateArylAmidoNHCAlternatives(std::vector<Candidate> &candidates)
+    void AnnotateArylAmidoNHCAlternatives(std::vector<Candidate> &candidates, RankingSites *site_cache)
     {
-        AnnotateLocalRedoxAlternatives(candidates, ArylAmidoNHCKey, ArylAmidoNHCSites);
+        AnnotateLocalRedoxAlternatives<ArylAmidoNHCSites>(candidates, ArylAmidoNHCKey, site_cache);
     }
 
     void ClearArylPhenoxideNHCConflicts(std::vector<Candidate> &candidates)
@@ -1907,9 +1919,10 @@ namespace molgr::metal::geometry
         Clear(candidates, ArylPhenoxideNHCKey);
     }
 
-    void AnnotateArylPhenoxideNHCAlternatives(std::vector<Candidate> &candidates)
+    void AnnotateArylPhenoxideNHCAlternatives(
+        std::vector<Candidate> &candidates, RankingSites *site_cache)
     {
-        AnnotateLocalRedoxAlternatives(candidates, ArylPhenoxideNHCKey, ArylPhenoxideNHCSites);
+        AnnotateLocalRedoxAlternatives<ArylPhenoxideNHCSites>(candidates, ArylPhenoxideNHCKey, site_cache);
     }
 
     void ClearArylThiolateNHCConflicts(std::vector<Candidate> &candidates)
@@ -1917,9 +1930,10 @@ namespace molgr::metal::geometry
         Clear(candidates, ArylThiolateNHCKey);
     }
 
-    void AnnotateArylThiolateNHCAlternatives(std::vector<Candidate> &candidates)
+    void AnnotateArylThiolateNHCAlternatives(
+        std::vector<Candidate> &candidates, RankingSites *site_cache)
     {
-        AnnotateLocalRedoxAlternatives(candidates, ArylThiolateNHCKey, ArylThiolateNHCSites);
+        AnnotateLocalRedoxAlternatives<ArylThiolateNHCSites>(candidates, ArylThiolateNHCKey, site_cache);
     }
 
     void ClearArylBenzylNHCConflicts(std::vector<Candidate> &candidates)
@@ -1927,9 +1941,9 @@ namespace molgr::metal::geometry
         Clear(candidates, ArylBenzylNHCKey);
     }
 
-    void AnnotateArylBenzylNHCAlternatives(std::vector<Candidate> &candidates)
+    void AnnotateArylBenzylNHCAlternatives(std::vector<Candidate> &candidates, RankingSites *site_cache)
     {
-        AnnotateLocalRedoxAlternatives(candidates, ArylBenzylNHCKey, ArylBenzylNHCSites);
+        AnnotateLocalRedoxAlternatives<ArylBenzylNHCSites>(candidates, ArylBenzylNHCKey, site_cache);
     }
 }
 
@@ -2061,8 +2075,8 @@ namespace molgr::metal::geometry
         Clear(candidates, AminoC5Key);
     }
 
-    void AnnotateAminoC5Alternatives(std::vector<Candidate> &candidates)
+    void AnnotateAminoC5Alternatives(std::vector<Candidate> &candidates, RankingSites *site_cache)
     {
-        AnnotateLocalRedoxAlternatives(candidates, AminoC5Key, AminoC5Sites);
+        AnnotateLocalRedoxAlternatives<AminoC5Sites>(candidates, AminoC5Key, site_cache);
     }
 }

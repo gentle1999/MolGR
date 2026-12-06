@@ -88,6 +88,7 @@ def _invalidate_candidate_derived_state(
     key_cache.pop("combined_score", None)
     key_cache.pop("force_field_energy", None)
     key_cache.pop("combined_omol", None)
+    key_cache.pop("rank_site_features", None)
 
 
 @dataclass(eq=False)
@@ -364,11 +365,14 @@ class OmolStateMachine:
         phase: Optional[str],
         stage: Callable[..., Tuple[pybel.Molecule, int, bool]],
         *args: object,
+        already_at_fixed_point: bool = False,
     ) -> bool:
-        """Run an `omol, charge -> omol, charge` stage with mutation tracking."""
+        """Run a charge stage, recording the same no-op trace if its fixed point is known."""
 
         previous_charge = self.given_charge
-        self.omol, self.given_charge, hit = stage(self.omol, self.given_charge, *args)
+        hit = False
+        if not already_at_fixed_point:
+            self.omol, self.given_charge, hit = stage(self.omol, self.given_charge, *args)
         if hit:
             self.omol_revision += 1
             _invalidate_omol_derived_metadata(self.metadata)
@@ -494,6 +498,15 @@ class MetalCandidateState:
     combined_omol: Optional[pybel.Molecule] = None
     score: Optional[float] = None
     key_cache: Dict[str, Any] = field(default_factory=dict)
+
+    def rank_sites(self, identify: Callable[[MetalCandidateState], T]) -> T:
+        """Read fixed site descriptors for this finalized graph and metal assignment."""
+        cache = self.key_cache.get("rank_site_features")
+        if cache is None:
+            return identify(self)
+        if identify not in cache:
+            cache[identify] = identify(self)
+        return cast(T, cache[identify])
 
     def get_cached_candidate_value(
         self,

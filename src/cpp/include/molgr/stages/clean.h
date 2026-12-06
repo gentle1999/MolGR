@@ -28,6 +28,11 @@ namespace molgr
             OpenBabel::OBMol &mol,
             int given_charge,
             int total_radical_electrons);
+        /// Run Clean14Radicals and expose its initial budget/endpoint precheck.
+        /// A false eligibility result excludes adjacent and 1,6 pairing on the
+        /// unchanged graph with the same budget. The return value reports edits.
+        bool Clean14RadicalsWithEligibility(
+            OpenBabel::OBMol &mol, int given_charge, int total_radical_electrons, bool &eligible);
         /// Resolve terminal electron states across an alternating six-atom path.
         /// @param mol Ligand graph updated in place when the motif matches.
         /// @param given_charge Signed charge still to assign to the ligand.

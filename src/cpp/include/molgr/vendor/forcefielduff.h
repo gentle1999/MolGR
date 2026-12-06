@@ -175,7 +175,22 @@ namespace OpenBabel
     std::vector<MolgrFFAngleCalculationUFF>         _anglecalculations;
     std::vector<MolgrFFTorsionCalculationUFF>       _torsioncalculations;
     std::vector<MolgrFFOOPCalculationUFF>           _oopcalculations;
-    std::vector<MolgrFFVDWCalculationUFF>           _vdwcalculations;
+    // Pair parameters persist across evaluations. Force vectors are temporary.
+    struct VdwPair
+    {
+      OBAtom *a, *b;
+      double *pos_a, *pos_b;
+      double kab, kaSquared;
+
+      void SetupPointers()
+      {
+        pos_a = a->GetCoordinate();
+        pos_b = b->GetCoordinate();
+      }
+    };
+    std::vector<VdwPair> _vdwcalculations;
+    double VdwRankingEnergy();
+    double EvaluateEnergy(bool gradients, bool ranking);
     std::vector<MolgrFFElectrostaticCalculationUFF> _electrostaticcalculations;
 
     OBFFConstraints constraints_;
@@ -286,6 +301,9 @@ namespace OpenBabel
     /// @param gradients Whether the evaluation should also accumulate coordinate gradients.
     /// @return The sum of enabled UFF energy terms in kJ/mol.
     double Energy(bool gradients = true);
+    /// Single-point ranking with the distance convention of Energy(true).
+    /// Only the energy is a valid result. Call Energy(true) before reading gradients.
+    double EnergyForRanking();
     /// @return The UFF bond stretching energy in kJ/mol.
     template<bool> double E_Bond();
     /// @param gradients Whether the evaluation should also accumulate coordinate gradients.

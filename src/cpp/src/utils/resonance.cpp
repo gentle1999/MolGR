@@ -56,7 +56,19 @@ namespace
                std::max(0, typical_valence - post_target_valence) == 2;
     }
 
-    using BondOrderOverrides = std::map<std::pair<int, int>, int>;
+    // A trial shift changes precisely two bonds on an otherwise immutable parent.
+    struct BondOrderOverrides
+    {
+        int first = -1, second = -1;
+        int first_order = 0, second_order = 0;
+
+        int Lookup(int bond, int fallback) const
+        {
+            if (bond == first) return first_order;
+            if (bond == second) return second_order;
+            return fallback;
+        }
+    };
 
     /// @param atom_idx_a One-based atom index in the ligand graph.
     /// @param atom_idx_b One-based atom index in the ligand graph.
@@ -70,37 +82,12 @@ namespace
         return {atom_idx_b, atom_idx_a};
     }
 
-    /// @param bond Bond whose endpoints and order define the local environment.
-    /// @param bond_order_overrides Proposed local bond orders keyed by sorted endpoint indices.
-    /// @return The proposed integer bond order, falling back to the molecular bond order.
-    int GetBondOrderWithOverrides(
-        const OpenBabel::OBBond &bond,
-        const BondOrderOverrides &bond_order_overrides)
-    {
-        const int begin_idx = bond.GetBeginAtom()->GetIdx();
-        const int end_idx = bond.GetEndAtom()->GetIdx();
-        const auto it = bond_order_overrides.find(BondPair(begin_idx, end_idx));
-        if (it != bond_order_overrides.end())
-        {
-            return it->second;
-        }
-        return bond.GetBondOrder();
-    }
-
-    /// @param bond Bond whose endpoints and order define the local environment.
-    /// @param bond_order_overrides Proposed local bond orders keyed by sorted endpoint indices.
-    /// @return The effective fractional bond order used in the local strain estimate.
     double NormalizedBondOrderWithOverrides(
         const OpenBabel::OBBond &bond,
-        const BondOrderOverrides &bond_order_overrides)
+        const BondOrderOverrides &overrides)
     {
-        const int begin_idx = bond.GetBeginAtom()->GetIdx();
-        const int end_idx = bond.GetEndAtom()->GetIdx();
-        const auto it = bond_order_overrides.find(BondPair(begin_idx, end_idx));
-        if (it != bond_order_overrides.end())
-        {
-            return static_cast<double>(std::max(it->second, 1));
-        }
+        const int proposed = overrides.Lookup(bond.GetIdx(), -1);
+        if (proposed >= 0) return std::max(proposed, 1);
         if (molgr::vendor::openbabel_threading::BondIsAromatic(
                 const_cast<OpenBabel::OBBond &>(bond)))
         {
@@ -216,135 +203,88 @@ namespace
         return energy;
     }
 
-    /// Infer an ideal coordination angle in radians from the proposed local bond orders.
-    /// @param atom Atom whose local chemical environment is examined.
-    /// @param bond_order_overrides Proposed local bond orders keyed by sorted endpoint indices.
-    /// @return Ideal bond angle in radians.
-    double IdealAngleRadiansForAtom(
-        const OpenBabel::OBAtom &atom,
-        const BondOrderOverrides &bond_order_overrides)
+    struct AngleBond
     {
+        int index;
+        int element;
+        double parent_order;
+    };
+
+    struct MeasuredAngle
+    {
+        std::size_t left, right;
+        double cosine;
+    };
+
+    struct AngleCenter
+    {
+        int element;
         int heavy_degree = 0;
-        int multiple_bond_count = 0;
-        double max_bond_order = 1.0;
-        FOR_BONDS_OF_ATOM(bond_iter, const_cast<OpenBabel::OBAtom *>(&atom))
-        {
-            const OpenBabel::OBAtom *other =
-                bond_iter->GetNbrAtom(const_cast<OpenBabel::OBAtom *>(&atom));
-            if (other != nullptr && other->GetAtomicNum() != 1)
-            {
-                ++heavy_degree;
-            }
-            const double bond_order =
-                NormalizedBondOrderWithOverrides(*bond_iter, bond_order_overrides);
-            max_bond_order = std::max(max_bond_order, bond_order);
-            if (bond_order >= 1.5)
-            {
-                ++multiple_bond_count;
-            }
-        }
+        std::vector<AngleBond> bonds;
+        std::vector<MeasuredAngle> angles;
 
-        if (max_bond_order >= 2.5 || multiple_bond_count >= 2)
+        AngleCenter(OpenBabel::OBMol &mol, OpenBabel::OBAtom &center)
+            : element(center.GetAtomicNum())
         {
-            return 180.0 * kDegreesToRadians;
-        }
-        if (max_bond_order >= 1.5 || heavy_degree == 3)
-        {
-            return 120.0 * kDegreesToRadians;
-        }
-        return 109.5 * kDegreesToRadians;
-    }
-
-    /// Estimate bending strain for the specified three-atom angle under the proposed bond orders.
-    /// @param mol Molecular graph supplying the coordinates, connectivity and atom labels.
-    /// @param left First atom.
-    /// @param center Atom or site occupying this position in the local chemical motif.
-    /// @param right Second atom.
-    /// @param bond_order_overrides Proposed local bond orders keyed by sorted endpoint indices.
-    /// @return Estimated angle-bending energy under the proposed bond-order changes.
-    double UffLiteAngleEnergy(
-        const OpenBabel::OBMol &mol,
-        const OpenBabel::OBAtom &left,
-        const OpenBabel::OBAtom &center,
-        const OpenBabel::OBAtom &right,
-        const BondOrderOverrides &bond_order_overrides)
-    {
-        auto &mutable_mol = const_cast<OpenBabel::OBMol &>(mol);
-        OpenBabel::OBBond *left_bond = mutable_mol.GetBond(left.GetIdx(), center.GetIdx());
-        OpenBabel::OBBond *right_bond = mutable_mol.GetBond(center.GetIdx(), right.GetIdx());
-        if (left_bond == nullptr || right_bond == nullptr)
-        {
-            return 0.0;
-        }
-
-        const double theta_degrees = mutable_mol.GetAngle(
-            const_cast<OpenBabel::OBAtom *>(&left),
-            const_cast<OpenBabel::OBAtom *>(&center),
-            const_cast<OpenBabel::OBAtom *>(&right));
-        if (!std::isfinite(theta_degrees))
-        {
-            return 0.0;
-        }
-
-        const double theta = theta_degrees * kDegreesToRadians;
-        const double theta0 = IdealAngleRadiansForAtom(center, bond_order_overrides);
-        const double left_order = NormalizedBondOrderWithOverrides(*left_bond, bond_order_overrides);
-        const double right_order = NormalizedBondOrderWithOverrides(*right_bond, bond_order_overrides);
-        const double left_r0 = EstimateUffEquilibriumBondLength(
-            left.GetAtomicNum(),
-            center.GetAtomicNum(),
-            left_order);
-        const double right_r0 = EstimateUffEquilibriumBondLength(
-            center.GetAtomicNum(),
-            right.GetAtomicNum(),
-            right_order);
-        const double stiffness =
-            25.0 * (1.0 + 0.15 * std::max(0.0, left_order + right_order - 2.0)) /
-            std::max(std::sqrt(left_r0 * right_r0), 0.5);
-        const double cos_delta = std::cos(theta) - std::cos(theta0);
-        return stiffness * cos_delta * cos_delta;
-    }
-
-    /// Sum local bending strain around the centers affected by a resonance move.
-    /// @param mol Molecular graph supplying the coordinates, connectivity and atom labels.
-    /// @param affected_center_indices Centers whose local bending terms must be recomputed.
-    /// @param bond_order_overrides Proposed local bond orders keyed by sorted endpoint indices.
-    /// @return Estimated angle-bending energy under the proposed bond-order changes.
-    double LocalAngleStrainEnergy(
-        const OpenBabel::OBMol &mol,
-        const std::set<int> &affected_center_indices,
-        const BondOrderOverrides &bond_order_overrides)
-    {
-        double energy = 0.0;
-        auto &mutable_mol = const_cast<OpenBabel::OBMol &>(mol);
-        for (int center_idx : affected_center_indices)
-        {
-            OpenBabel::OBAtom *center = mutable_mol.GetAtom(center_idx);
-            if (center == nullptr)
-            {
-                continue;
-            }
-
             std::vector<OpenBabel::OBAtom *> neighbors;
-            FOR_NB_OF_ATOM(neighbor_iter, center)
+            FOR_NB_OF_ATOM(neighbor, &center)
             {
-                neighbors.push_back(&(*neighbor_iter));
+                auto *atom = &*neighbor;
+                const auto *bond = mol.GetBond(center.GetIdx(), atom->GetIdx());
+                bonds.push_back({static_cast<int>(bond->GetIdx()), static_cast<int>(atom->GetAtomicNum()),
+                                 NormalizedBondOrderWithOverrides(*bond, {})});
+                neighbors.push_back(atom);
+                heavy_degree += atom->GetAtomicNum() != 1;
             }
             for (std::size_t i = 0; i < neighbors.size(); ++i)
             {
                 for (std::size_t j = i + 1; j < neighbors.size(); ++j)
                 {
-                    energy += UffLiteAngleEnergy(
-                        mol,
-                        *neighbors[i],
-                        *center,
-                        *neighbors[j],
-                        bond_order_overrides);
+                    const double degrees = mol.GetAngle(neighbors[i], &center, neighbors[j]);
+                    if (std::isfinite(degrees))
+                        angles.push_back({i, j, std::cos(degrees * kDegreesToRadians)});
                 }
             }
         }
-        return energy;
-    }
+
+        // Add the angles in their original order, including across centers. Grouping
+        // partial sums differently can break ties at the discrepancy cutoff.
+        void AddStrain(double &total, const BondOrderOverrides &overrides) const
+        {
+            if (angles.empty()) return;
+            const auto order = [&](const AngleBond &bond)
+            {
+                const int proposed = overrides.Lookup(bond.index, -1);
+                return proposed < 0 ? bond.parent_order : static_cast<double>(std::max(proposed, 1));
+            };
+            int multiple = 0;
+            double highest = 1.0;
+            for (const auto &bond : bonds)
+            {
+                const double value = order(bond);
+                highest = std::max(highest, value);
+                multiple += value >= 1.5;
+            }
+            double ideal = 109.5;
+            if (highest >= 2.5 || multiple >= 2) ideal = 180.0;
+            else if (highest >= 1.5 || heavy_degree == 3) ideal = 120.0;
+            const double ideal_cos = std::cos(ideal * kDegreesToRadians);
+            for (const auto &angle : angles)
+            {
+                const auto &left = bonds[angle.left];
+                const auto &right = bonds[angle.right];
+                const double left_order = order(left);
+                const double right_order = order(right);
+                const double left_r0 = EstimateUffEquilibriumBondLength(left.element, element, left_order);
+                const double right_r0 = EstimateUffEquilibriumBondLength(element, right.element, right_order);
+                const double stiffness =
+                    25.0 * (1.0 + 0.15 * std::max(0.0, left_order + right_order - 2.0)) /
+                    std::max(std::sqrt(left_r0 * right_r0), 0.5);
+                const double delta = angle.cosine - ideal_cos;
+                total += stiffness * delta * delta;
+            }
+        }
+    };
 
     /// Estimate the penalty for radical localization from element, unpaired count and heavy-atom degree.
     /// @param atomic_num Atomic number of the element.
@@ -365,90 +305,91 @@ namespace
                std::max(0.0, 3.0 - static_cast<double>(heavy_degree)) * 1.5;
     }
 
-    /// Classify a bond for traversing the alternating pi system under the proposed bond orders.
-    /// @param bond Bond whose endpoints and order define the local environment.
-    /// @param bond_order_overrides Proposed local bond orders keyed by sorted endpoint indices.
-    /// @return 0 for an absent bond order, 1 for a single bond and 2 for a multiple or aromatic bond.
-    int ConjugatedBondKind(
-        const OpenBabel::OBBond &bond,
-        const BondOrderOverrides &bond_order_overrides)
+    struct ConjugationEdge
     {
-        if (molgr::vendor::openbabel_threading::BondIsAromatic(
-                const_cast<OpenBabel::OBBond &>(bond)))
-        {
-            return 2;
-        }
-        const int bond_order = GetBondOrderWithOverrides(bond, bond_order_overrides);
-        if (bond_order <= 0)
-        {
-            return 0;
-        }
-        if (bond_order == 1)
-        {
-            return 1;
-        }
-        return 2;
-    }
+        int neighbor, bond, order;
+        bool aromatic;
+    };
 
-    /// Count atoms reachable by conjugation from the proposed radical site.
-    /// @param mol Molecular graph supplying the coordinates, connectivity and atom labels.
-    /// @param radical_atom_idx One-based atom index in the ligand graph.
-    /// @param bond_order_overrides Proposed local bond orders keyed by sorted endpoint indices.
-    /// @return Size of the conjugated region accessible from the radical site.
-    int EstimateRadicalConjugationSize(
-        const OpenBabel::OBMol &mol,
-        int radical_atom_idx,
-        const BondOrderOverrides &bond_order_overrides = {})
+    // Each instance belongs to the siblings of a single parent graph. A move
+    // never changes the adjacency or coordinates cached by another sibling.
+    class FrontierGeometry
     {
-        std::set<std::pair<int, int>> visited_states{{radical_atom_idx, 0}};
-        std::set<int> visited_atoms{radical_atom_idx};
-        std::vector<std::pair<int, int>> frontier{{radical_atom_idx, 0}};
+        OpenBabel::OBMol &mol;
+        std::map<int, AngleCenter> centers;
+        std::vector<std::optional<std::vector<ConjugationEdge>>> edges;
+        std::vector<int> parent_sizes;
 
-        while (!frontier.empty())
+        const std::vector<ConjugationEdge> &Neighbors(int idx)
         {
-            const auto [atom_idx, previous_bond_kind] = frontier.back();
-            frontier.pop_back();
-            OpenBabel::OBAtom *atom = const_cast<OpenBabel::OBMol &>(mol).GetAtom(atom_idx);
-            if (atom == nullptr)
+            if (!edges[idx])
             {
-                continue;
+                auto &result = edges[idx].emplace();
+                auto *atom = mol.GetAtom(idx);
+                FOR_BONDS_OF_ATOM(iter, atom)
+                {
+                    auto &bond = *iter;
+                    result.push_back({static_cast<int>(bond.GetNbrAtom(atom)->GetIdx()),
+                                      static_cast<int>(bond.GetIdx()), static_cast<int>(bond.GetBondOrder()),
+                                      molgr::vendor::openbabel_threading::BondIsAromatic(bond)});
+                }
             }
-
-            FOR_BONDS_OF_ATOM(bond_iter, atom)
-            {
-                const int bond_kind = ConjugatedBondKind(*bond_iter, bond_order_overrides);
-                if (bond_kind == 0)
-                {
-                    continue;
-                }
-                if (previous_bond_kind != 0 && bond_kind == previous_bond_kind)
-                {
-                    continue;
-                }
-
-                const int begin_idx = bond_iter->GetBeginAtom()->GetIdx();
-                const int end_idx = bond_iter->GetEndAtom()->GetIdx();
-                const int neighbor_idx = begin_idx == atom_idx ? end_idx : begin_idx;
-                const std::pair<int, int> state{neighbor_idx, bond_kind};
-                if (visited_states.find(state) != visited_states.end())
-                {
-                    continue;
-                }
-                visited_states.insert(state);
-                visited_atoms.insert(neighbor_idx);
-                frontier.push_back(state);
-            }
+            return *edges[idx];
         }
 
-        return static_cast<int>(visited_atoms.size());
-    }
+    public:
+        explicit FrontierGeometry(const OpenBabel::OBMol &parent)
+            : mol(const_cast<OpenBabel::OBMol &>(parent)), edges(parent.NumAtoms() + 1),
+              parent_sizes(parent.NumAtoms() + 1, -1)
+        {
+        }
+
+        const AngleCenter &Center(int idx)
+        {
+            return centers.try_emplace(idx, mol, *mol.GetAtom(idx)).first->second;
+        }
+
+        int ConjugationSize(int root, const BondOrderOverrides &overrides)
+        {
+            std::vector<unsigned char> visited(edges.size(), 0);
+            std::vector<std::pair<int, int>> pending{{root, 0}};
+            visited[root] = 1;
+            int count = 1;
+            while (!pending.empty())
+            {
+                const auto [idx, previous] = pending.back();
+                pending.pop_back();
+                for (const auto &edge : Neighbors(idx))
+                {
+                    const int kind = edge.aromatic ? 2 : std::min(2, overrides.Lookup(edge.bond, edge.order));
+                    if (kind <= 0 || kind == previous) continue;
+                    auto &mask = visited[edge.neighbor];
+                    if (mask & (1 << kind)) continue;
+                    if (!mask) ++count;
+                    mask |= 1 << kind;
+                    pending.emplace_back(edge.neighbor, kind);
+                }
+            }
+            return count;
+        }
+
+        int ParentConjugationSize(int root)
+        {
+            if (parent_sizes[root] < 0)
+                parent_sizes[root] = ConjugationSize(root, {});
+            return parent_sizes[root];
+        }
+    };
+
     /// Estimate changes in local stretching, bending, radical and conjugation terms for one move.
     /// @param mol Molecular graph supplying the coordinates, connectivity and atom labels.
     /// @param move_path Atom indices along the proposed electron-shift path.
+    /// @param geometry Read-only parent environments shared by sibling moves.
     /// @return Local gain vector for the proposed move.
     molgr::resonance::UffLiteGainMetrics ComputeUffLiteGainResonanceMetrics(
         const OpenBabel::OBMol &mol,
-        const std::tuple<int, int, int> &move_path)
+        const std::tuple<int, int, int> &move_path,
+        FrontierGeometry &geometry)
     {
         const int old_radical_idx = std::get<0>(move_path);
         const int center_idx = std::get<1>(move_path);
@@ -467,8 +408,9 @@ namespace
         }
 
         const BondOrderOverrides bond_order_overrides = {
-            {BondPair(old_radical_idx, center_idx), bond_old_center->GetBondOrder() + 1},
-            {BondPair(center_idx, new_radical_idx), bond_center_new->GetBondOrder() - 1},
+            static_cast<int>(bond_old_center->GetIdx()), static_cast<int>(bond_center_new->GetIdx()),
+            static_cast<int>(bond_old_center->GetBondOrder()) + 1,
+            static_cast<int>(bond_center_new->GetBondOrder()) - 1,
         };
 
         const std::set<std::pair<int, int>> affected_bonds{
@@ -484,9 +426,14 @@ namespace
         const double bond_strain_gain =
             LocalBondStretchEnergy(mol, affected_bonds, {}) -
             LocalBondStretchEnergy(mol, affected_bonds, bond_order_overrides);
-        const double angle_strain_gain =
-            LocalAngleStrainEnergy(mol, affected_angle_centers, {}) -
-            LocalAngleStrainEnergy(mol, affected_angle_centers, bond_order_overrides);
+        double before = 0.0, after = 0.0;
+        for (int idx : affected_angle_centers)
+        {
+            const auto &center = geometry.Center(idx);
+            center.AddStrain(before, {});
+            center.AddStrain(after, bond_order_overrides);
+        }
+        const double angle_strain_gain = before - after;
         const double radical_penalty_before =
             RadicalPenaltyForAtom(
                 old_atom->GetAtomicNum(),
@@ -508,8 +455,8 @@ namespace
         const double radical_penalty_gain = radical_penalty_before - radical_penalty_after;
         const double conjugation_gain =
             static_cast<double>(
-                EstimateRadicalConjugationSize(mol, new_radical_idx, bond_order_overrides) -
-                EstimateRadicalConjugationSize(mol, old_radical_idx));
+                geometry.ConjugationSize(new_radical_idx, bond_order_overrides) -
+                geometry.ParentConjugationSize(old_radical_idx));
         return {
             bond_strain_gain,
             angle_strain_gain,
@@ -585,9 +532,10 @@ namespace
         const auto bond_index_map = molgr::resonance::BuildBondIndexMapFromStateKey(state_key);
         const auto moves =
             molgr::resonance::EnumerateOneStepResonanceMoves(mol, state_key, bond_index_map);
+        FrontierGeometry geometry(mol);
         for (const auto &move : moves)
         {
-            const auto uff_lite_metrics = ComputeUffLiteGainResonanceMetrics(mol, move.idxs);
+            const auto uff_lite_metrics = ComputeUffLiteGainResonanceMetrics(mol, move.idxs, geometry);
             if (!HasPositiveUffLiteGain(uff_lite_metrics))
             {
                 continue;
@@ -755,8 +703,9 @@ namespace molgr
         std::pair<ResonanceStateKey, ResonanceBondIndexMap> BuildResonanceSearchContext(
             const OpenBabel::OBMol &mol)
         {
-            const auto state_key = BuildResonanceStateKey(mol);
-            return {state_key, BuildBondIndexMapFromStateKey(state_key)};
+            auto state_key = BuildResonanceStateKey(mol);
+            auto bond_index_map = BuildBondIndexMapFromStateKey(state_key);
+            return {std::move(state_key), std::move(bond_index_map)};
         }
 
         ResonanceBondIndexMap BuildBondIndexMapFromStateKey(
@@ -986,11 +935,12 @@ namespace molgr
         {
             std::vector<std::pair<IndexedResonanceTraversalMove, double>> ordered_moves;
             ordered_moves.reserve(moves.size());
+            FrontierGeometry geometry(mol);
             for (const auto &move : moves)
             {
                 ordered_moves.emplace_back(
                     move,
-                    UffLiteGainMoveScore(ComputeUffLiteGainResonanceMetrics(mol, move.idxs)));
+                    UffLiteGainMoveScore(ComputeUffLiteGainResonanceMetrics(mol, move.idxs, geometry)));
             }
             std::sort(
                 ordered_moves.begin(),
@@ -1116,24 +1066,15 @@ namespace molgr
                               mol, charge, total_radical_electrons);
                       }) ||
                   hit;
-            hit = machine.RunOmolChargeStage(
-                      std::nullopt,
-                      [total_radical_electrons](OpenBabel::OBMol &mol, int &charge)
-                      {
-                          return molgr::reconstruct::EliminateNegativeCharges(
-                              mol,
-                              charge,
-                              total_radical_electrons);
-                      }) ||
-                  hit;
-            hit = machine.RunOmolChargeStage(
-                      std::nullopt,
-                      [total_radical_electrons](OpenBabel::OBMol &mol, int &charge)
-                      {
-                          return molgr::reconstruct::EliminatePositiveChargesWithTarget(
-                              mol, charge, total_radical_electrons);
-                      }) ||
-                  hit;
+            const bool negative_hit = machine.RunOmolChargeStage(
+                std::nullopt, molgr::reconstruct::EliminateNegativeCharges,
+                total_radical_electrons, std::vector<int>{});
+            if (negative_hit)
+            {
+                machine.RunOmolChargeStage(std::nullopt, molgr::reconstruct::EliminatePositiveChargesWithTarget,
+                                           total_radical_electrons);
+                hit = true;
+            }
             hit = machine.RunOmolStage(std::nullopt, molgr::reconstruct::CleanResonances) || hit;
             const auto result = molgr::utils::CloneMolTopologyOnly(*machine.omol);
             std::lock_guard<std::recursive_mutex> lock(

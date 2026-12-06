@@ -8,6 +8,8 @@ status alongside each request.
 
 from __future__ import annotations  # noqa: I001
 
+from collections.abc import Generator
+from copy import deepcopy
 from typing import Literal, overload
 
 # Keep RDKit ahead of Open Babel: importing pybel first segfaults on cp313 manylinux.
@@ -27,6 +29,8 @@ from molgr.fallback import xyz2omol
 from molgr.fallback.pipeline.reconstruct_with_metals import xyz2omol_candidates
 from molgr.process_guard import ensure_current_process
 from molgr.utils.converter import (
+    _RankedAtomTemplate,
+    _refresh_localized_candidate,
     get_atom_lone_pair_count,
     get_atom_unpaired_electrons,
     has_atom_unresolved_two_electron_center,
@@ -34,7 +38,7 @@ from molgr.utils.converter import (
     pybel_to_rdmol,
     refresh_rdkit_aromaticity,
 )
-from molgr.utils.post_process import make_dative_bond
+from molgr.utils.post_process import _CoordinationCache, _make_dative_bond, make_dative_bond
 from molgr.utils.post_process import make_stereochemistry as restore_stereochemistry
 from molgr.utils.smiles import (
     SmilesRoundtripError,
@@ -380,6 +384,8 @@ def _finalize_rdmol(
     make_stereochemistry: bool,
     config: MolGRConfig,
     kekulize: bool = True,
+    geometry_cache: _CoordinationCache | None = None,
+    localized_radicals: dict[int, int] | None = None,
 ) -> Chem.Mol:
     r"""Apply coordination, stereo and output validation to a reconstructed graph.
 
@@ -399,6 +405,13 @@ def _finalize_rdmol(
         Controls coordination, SMILES round-trip validation and failure handling.
     kekulize : bool, default True
         Retain localized integer bond orders. False allows RDKit aromatic bonds.
+    geometry_cache : dict, optional
+        Reuse geometry-only coordination neighborhoods within a ranked call.
+    localized_radicals : dict of int to int, optional
+        Nonzero RDKit radical counts by atom index from the pristine template.
+        Missing indices have zero radicals. An empty mapping is valid.
+        Only supplied for a fresh localized candidate with stereo and
+        coordination disabled.
 
     Returns
     -------
@@ -439,16 +452,23 @@ def _finalize_rdmol(
     """
     try:
         if make_dative_bonds:
-            rdmol = make_dative_bond(rdmol, config=config)
+            if geometry_cache is None:
+                rdmol = make_dative_bond(rdmol, config=config)
+            else:
+                rdmol = _make_dative_bond(rdmol, config=config, geometry_cache=geometry_cache)
 
-        for atom_idx in range(rdmol.GetNumAtoms()):
-            rd_atom = rdmol.GetAtomWithIdx(atom_idx)
-            rd_atom.SetNoImplicit(True)
-        if make_stereochemistry:
-            rdmol = restore_stereochemistry(rdmol, kekulize=kekulize)
+        if localized_radicals is not None and not make_stereochemistry:
+            # Template conversion already supplied smilesSymbol and disabled implicit H.
+            _refresh_localized_candidate(rdmol, localized_radicals)
         else:
-            refresh_rdkit_aromaticity(rdmol, kekulize=kekulize)
-        normalize_smiles_hydrogens(rdmol)
+            for atom_idx in range(rdmol.GetNumAtoms()):
+                rd_atom = rdmol.GetAtomWithIdx(atom_idx)
+                rd_atom.SetNoImplicit(True)
+            if make_stereochemistry:
+                rdmol = restore_stereochemistry(rdmol, kekulize=kekulize)
+            else:
+                refresh_rdkit_aromaticity(rdmol, kekulize=kekulize)
+            normalize_smiles_hydrogens(rdmol)
         if config.interface.require_smiles_roundtrip:
             # Stereo belongs to the input coordinates. Toolkit SMILES stereo
             # limitations must not reject or rewrite those assignments.
@@ -524,9 +544,9 @@ def xyz_to_rdmol(
         None uses the package-level ``molgr.CONFIG``. Pass a fresh
         ``MolGRConfig()`` for per-call settings. Set
         ``config.interface.reconstruction_failure_policy = "return_suspicious"``
-        to inspect failed reconstructions. The default
-        ``config.interface.require_smiles_roundtrip = True`` validates that
-        atom and bond labels survive writing and reading explicit-H SMILES.
+        to inspect failed reconstructions. To check atom and bond labels after
+        writing and reading explicit-H SMILES, set
+        ``config.interface.require_smiles_roundtrip = True`` (default False).
 
     Returns
     -------
@@ -700,6 +720,11 @@ def _candidate_graph_key(mol: Chem.Mol) -> tuple:
     >>> _candidate_graph_key(a) == _candidate_graph_key(b)
     False
     """
+    return _candidate_atom_key(mol), _candidate_bond_key(mol)
+
+
+def _candidate_atom_key(mol: Chem.Mol) -> tuple:
+    """Read indexed electronic labels from the delivered RDKit graph."""
     atoms = []
     for index in range(mol.GetNumAtoms()):
         atom = mol.GetAtomWithIdx(index)
@@ -712,6 +737,11 @@ def _candidate_graph_key(mol: Chem.Mol) -> tuple:
                 has_atom_unresolved_two_electron_center(atom),
             )
         )
+    return tuple(atoms)
+
+
+def _candidate_bond_key(mol: Chem.Mol) -> tuple:
+    """Read all final bond labels, keeping dative edges directed."""
     bonds = []
     for index in range(mol.GetNumBonds()):
         bond = mol.GetBondWithIdx(index)
@@ -720,7 +750,41 @@ def _candidate_graph_key(mol: Chem.Mol) -> tuple:
         if kind != Chem.BondType.DATIVE and a > b:
             a, b = b, a
         bonds.append((a, b, int(kind)))
-    return tuple(atoms), tuple(sorted(bonds))
+    return tuple(sorted(bonds))
+
+
+# One-edge queries return endpoint pairs without creating a Python Bond for
+# every edge. Only use the result when the four queries cover the entire graph.
+_INTEGER_BOND_QUERIES = tuple(Chem.MolFromSmarts(f"*{symbol}*") for symbol in "-=#$")
+
+
+def _integer_bond_key(mol: Chem.Mol) -> tuple:
+    """Read finalized integer bond types in batches and order by atom index.
+
+    Each query has two wildcard atoms and one exact bond type. Unique
+    matches collapse reverse orientations. The number of bonds bounds the
+    matches without relying on RDKit's default match limit. For any other
+    type, use the original bond reader, including its dative direction.
+    """
+    n = mol.GetNumBonds()
+    bonds: list[tuple[int, int, int]] = []
+    for kind, query in enumerate(_INTEGER_BOND_QUERIES, 1):
+        if len(bonds) == n:
+            break
+        for a, b in mol.GetSubstructMatches(query, uniquify=True, maxMatches=n):
+            bonds.append((a, b, kind) if a < b else (b, a, kind))
+    if len(bonds) != n:
+        return _candidate_bond_key(mol)
+    bonds.sort()
+    return tuple(bonds)
+
+
+def _ranked_graph_key(mol: Chem.Mol, template: _RankedAtomTemplate | None) -> tuple:
+    """Return the indexed final graph key before exposing the candidate to the caller."""
+    if template is None:
+        return _candidate_graph_key(mol)
+    bonds = template.final_bond_key(mol)
+    return template.final_atom_key(mol), _integer_bond_key(mol) if bonds is None else bonds
 
 
 @overload
@@ -736,7 +800,7 @@ def xyz_to_rdmol_candidates(
     make_stereochemistry: bool = True,
     kekulize: bool = True,
     config: MolGRConfig | None = None,
-) -> list[Chem.Mol]:
+) -> Generator[Chem.Mol, None, None]:
     """Return finalized RDKit molecules when score details are omitted or False."""
     ...
 
@@ -754,7 +818,7 @@ def xyz_to_rdmol_candidates(
     make_stereochemistry: bool = True,
     kekulize: bool = True,
     config: MolGRConfig | None = None,
-) -> list[RankedCandidate]:
+) -> Generator[RankedCandidate, None, None]:
     """Return a molecule and its selection diagnostics for each rank when True."""
     ...
 
@@ -772,7 +836,7 @@ def xyz_to_rdmol_candidates(
     make_stereochemistry: bool = True,
     kekulize: bool = True,
     config: MolGRConfig | None = None,
-) -> list[Chem.Mol] | list[RankedCandidate]:
+) -> Generator[Chem.Mol, None, None] | Generator[RankedCandidate, None, None]:
     """Use the runtime value of ``return_score_details`` to select the result type."""
     ...
 
@@ -789,7 +853,7 @@ def xyz_to_rdmol_candidates(
     make_stereochemistry: bool = True,
     kekulize: bool = True,
     config: MolGRConfig | None = None,
-) -> list[Chem.Mol] | list[RankedCandidate]:
+) -> Generator[Chem.Mol | RankedCandidate, None, None]:
     r"""Return ranked, distinct molecular graphs reconstructed from one XYZ frame.
 
     Parameters
@@ -822,17 +886,18 @@ def xyz_to_rdmol_candidates(
         Localize aromatic bond orders. Set False to retain RDKit aromatic bonds.
     config : MolGRConfig, optional
         None uses ``molgr.CONFIG``. Pass a ``MolGRConfig()`` to set per-call search
-        limits and output checks, including ``interface.require_smiles_roundtrip``.
+        limits and output checks. Set ``interface.require_smiles_roundtrip = True``
+        to skip candidates that fail explicit-H SMILES readback (default False).
 
     Returns
     -------
-    list of Chem.Mol or list of RankedCandidate
+    Generator of Chem.Mol or RankedCandidate
         In rank order, finalized graphs with explicit H atoms, input atom order
         and a conformer. With ``return_score_details=True``, each named tuple
         unpacks as ``(mol, details)``. In the ``CandidateScoreDetails`` dataclass,
         ``rank`` counts distinct accepted graphs from 1. ``selection_round`` also counts
         earlier duplicates and rejected graphs. Suspicious fallbacks are skipped
-        under either failure policy. An empty list means no graph was accepted.
+        under either failure policy. If no graph passes, iteration yields nothing.
 
     Raises
     ------
@@ -848,6 +913,11 @@ def xyz_to_rdmol_candidates(
 
     Notes
     -----
+    The backend searches the pool and selects the initial winner before returning.
+    Iteration advances the raw ranking, exports and finalizes graphs until it yields
+    ``top_k`` distinct valid graphs or exhausts the pool. The generator can
+    be consumed once. Close it to release pending rank state early. Use ``list(...)`` for indexing or repeated traversal.
+
     For metals, the search keeps ligand alternatives in the first successful
     search layer. In each round, MolGR selects a ligand graph for each remaining
     metal assignment and compares the representatives using its metal selection
@@ -878,7 +948,7 @@ def xyz_to_rdmol_candidates(
     atoms are sufficient.
 
     >>> graphs = xyz_to_rdmol_candidates(xyz, spin_multiplicity=2, top_k=1)
-    >>> graphs[0].GetAtomWithIdx(1).GetFormalCharge()
+    >>> next(graphs).GetAtomWithIdx(1).GetFormalCharge()
     2
     """
     ensure_current_process("molgr.xyz_to_rdmol_candidates")
@@ -887,67 +957,97 @@ def xyz_to_rdmol_candidates(
     if backend not in ("cpp", "python"):
         raise ValueError(f"Unknown backend: {backend}")
     _validate_request(xyz_block, total_charge, spin_multiplicity, backend)
-    cfg = CONFIG if config is None else config
-    radicals = spin_multiplicity - 1
+    # Finalization can happen after the caller changes its config (or CONFIG).
+    cfg = deepcopy(CONFIG if config is None else config)
     snapshots: list[dict] | None = [] if return_score_details else None
-    results: list[Chem.Mol] = []
-    scored: list[RankedCandidate] = []
-    seen = set()
-    selection_round = 0
-    convert = mol_data_to_rdkit if backend == "cpp" else pybel_to_rdmol
-
-    def accept(record) -> bool:
-        """Finalize one raw selection and append its first accepted graph.
-
-        Parameters
-        ----------
-        record : core.utils.MoleculeData or pybel.Molecule
-            Native or Python graph for the current selection round. When
-            scoring is enabled, the backend has just appended the corresponding
-            snapshot. Consume it even if this graph is rejected or duplicated.
-
-        Returns
-        -------
-        bool
-            True to visit the next raw selection. False once the accepted
-            graph count reaches the requested ``top_k``.
-        """
-        nonlocal selection_round
-        selection_round += 1
-        snapshot = snapshots.pop() if snapshots is not None else None
-        try:
-            mol = _finalize_rdmol(
-                convert(record),
-                xyz_block,
-                backend=backend,
-                config=cfg,
-                make_dative_bonds=make_dative_bonds,
-                make_stereochemistry=make_stereochemistry,
-                kekulize=kekulize,
-            )
-        except (ReconstructionError, ValueError, RuntimeError):
-            return True
-        if mol.HasProp("_MolGRReconstructionStatus"):
-            return True
-        key = _candidate_graph_key(mol)
-        if key not in seen:
-            seen.add(key)
-            if snapshot is None:
-                results.append(mol)
-            else:
-                details = CandidateScoreDetails._from_snapshot(
-                    snapshot, len(seen), selection_round, backend
-                )
-                scored.append(RankedCandidate(mol, details))
-        return len(seen) != top_k
-
     search = (
         core.pipeline.reconstruct_with_metals.xyz2omol_candidates
         if backend == "cpp"
         else xyz2omol_candidates
     )
     try:
-        search(xyz_block, total_charge, radicals, config=cfg, score_details=snapshots, visit=accept)
+        records = search(
+            xyz_block,
+            total_charge,
+            spin_multiplicity - 1,
+            config=cfg,
+            score_details=snapshots,
+            stream=True,
+        )
     except Exception as exc:
         raise ReconstructionError(_diagnostics_from_exception(exc, backend=backend)) from exc
-    return results if snapshots is None else scored
+
+    def finalized() -> Generator[Chem.Mol | RankedCandidate, None, None]:
+        convert = mol_data_to_rdkit if backend == "cpp" else pybel_to_rdmol
+        geometry_cache: _CoordinationCache | None = {} if make_dative_bonds and top_k != 1 else None
+        template = (
+            _RankedAtomTemplate()
+            if backend == "cpp" and kekulize and not make_stereochemistry and not make_dative_bonds
+            else None
+        )
+        seen = set()
+        rank = 0
+        nonlocal records
+        raw = iter(records)
+        del records
+        selection_round = 0
+        while True:
+            ensure_current_process("molgr.xyz_to_rdmol_candidates")
+            try:
+                record = next(raw)
+            except StopIteration:
+                return
+            except Exception as exc:
+                raise ReconstructionError(
+                    _diagnostics_from_exception(exc, backend=backend)
+                ) from exc
+            selection_round += 1
+            try:
+                prepared = template.convert(record) if template is not None else None
+                if prepared is False:
+                    continue
+                graph, radicals = prepared if prepared is not None else (convert(record), None)
+                mol = _finalize_rdmol(
+                    graph,
+                    xyz_block,
+                    backend=backend,
+                    config=cfg,
+                    make_dative_bonds=make_dative_bonds,
+                    make_stereochemistry=make_stereochemistry,
+                    kekulize=kekulize,
+                    geometry_cache=geometry_cache,
+                    localized_radicals=radicals,
+                )
+            except (ReconstructionError, ValueError, RuntimeError):
+                continue
+            if mol.HasProp("_MolGRReconstructionStatus"):
+                continue
+            if top_k != 1:
+                if backend == "python" and kekulize and not make_dative_bonds:
+                    key = _candidate_atom_key(mol), _integer_bond_key(mol)
+                else:
+                    key = _ranked_graph_key(mol, template if prepared is not None else None)
+                if (
+                    template is not None
+                    and prepared is not None
+                    and not cfg.interface.require_smiles_roundtrip
+                ):
+                    template.mark_finalized()
+                if key in seen:
+                    continue
+                seen.add(key)
+            rank += 1
+            if rank == top_k:
+                # Release the pending backend pool before suspending at the final yield.
+                raw = iter(())
+            if snapshots is None:
+                yield mol
+            else:
+                details = CandidateScoreDetails._from_snapshot(
+                    snapshots[selection_round - 1], rank, selection_round, backend
+                )
+                yield RankedCandidate(mol, details)
+            if rank == top_k:
+                return
+
+    return finalized()

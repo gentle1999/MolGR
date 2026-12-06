@@ -26,9 +26,9 @@ from molgr.fallback.utils.electrons import (
 from molgr.fallback.utils.ob_graph import (
     atom_bonds,
     atom_neighbors,
+    indexed_atoms,
     indexed_bond_order,
-    mol_atoms,
-    mol_bonds,
+    indexed_bonds,
     neighbor_bond_order,
     ring_paths,
 )
@@ -74,7 +74,7 @@ def pyramidal_pn_sites(candidate: MetalCandidateState) -> dict[tuple[int, ...], 
         if i
     }
     sites: dict[tuple[int, ...], bool] = {}
-    for p in mol_atoms(mol):
+    for p in indexed_atoms(mol):
         if (
             p.GetAtomicNum() != 15
             or p.GetExplicitDegree() != 3
@@ -145,7 +145,7 @@ def pyramidal_ps_sites(candidate: MetalCandidateState) -> dict[tuple[int, ...], 
         for i in str(candidate.metadata.get("metal_visible_atom_indices", "")).split(",")
         if i
     }
-    for p in mol_atoms(mol):
+    for p in indexed_atoms(mol):
         if p.GetAtomicNum() != 15 or p.GetExplicitDegree() != 3 or p.GetIdx() not in visible:
             continue
         neighbors = list(atom_neighbors(p))
@@ -214,7 +214,7 @@ def _annotate_local_redox_pair(
 ) -> None:
     """Compare assignments at the same ligand site when a two-unit metal charge change balances reduction."""
     _clear_local_redox_pair(candidates, key)
-    features = [site_getter(c) for c in candidates]
+    features = [c.rank_sites(site_getter) for c in candidates]
     counts = [c.metadata.get("metal_discordance_structural_count", 0) for c in candidates]
     for c, own, count in zip(candidates, features, counts):
         conflicts = set()
@@ -257,7 +257,7 @@ def outside_signature(c: MetalCandidateState, site: Iterable[int]) -> OutsideSig
             has_unresolved_two_electron_center(a),
             a.GetImplicitHCount(),
         )
-        for a in mol_atoms(m)
+        for a in indexed_atoms(m)
         if a.GetIdx() not in s
     )
     bonds = tuple(
@@ -267,7 +267,7 @@ def outside_signature(c: MetalCandidateState, site: Iterable[int]) -> OutsideSig
                 max(b.GetBeginAtomIdx(), b.GetEndAtomIdx()),
                 b.GetBondOrder(),
             )
-            for b in mol_bonds(m)
+            for b in indexed_bonds(m)
             if b.GetBeginAtomIdx() not in s or b.GetEndAtomIdx() not in s
         )
     )
@@ -453,7 +453,7 @@ def normalized_outside_signatures(
 def annotate_quinodiimine(cs: Sequence[MetalCandidateState]) -> None:
     """Flag a diimine assignment when the metal charge balances reduction at every changed site."""
     clear_quinodiimine(cs)
-    fs = [quinodiimine_sites(c) for c in cs]
+    fs = [c.rank_sites(quinodiimine_sites) for c in cs]
     counts = [c.metadata.get("metal_discordance_structural_count", 0) for c in cs]
     cache = {}
     for c, (red, neutral), count in zip(cs, fs, counts):
@@ -510,7 +510,7 @@ def polyenamine_sites(c: MetalCandidateState) -> dict[tuple[int, ...], str]:
             and resolved(a)
         )
 
-    for n in mol_atoms(m):
+    for n in indexed_atoms(m):
         if n.GetAtomicNum() != 7 or n.GetExplicitDegree() != 3 or n.IsInRing() or not resolved(n):
             continue
         neighbors = list(atom_neighbors(n))
@@ -585,7 +585,7 @@ def clear_polyenamine(cs: Sequence[MetalCandidateState]) -> None:
 def annotate_polyenamine(cs: Sequence[MetalCandidateState]) -> None:
     """Count iminium assignments whose reduced partner preserves the graph outside the chain."""
     clear_polyenamine(cs)
-    fs = [polyenamine_sites(c) for c in cs]
+    fs = [c.rank_sites(polyenamine_sites) for c in cs]
     counts = [c.metadata.get("metal_discordance_structural_count", 0) for c in cs]
     for c, own, count in zip(cs, fs, counts):
         conflicts = set()
@@ -732,7 +732,7 @@ def _paired_diimine_group(
 def annotate_paired_diimine(candidates: Sequence[MetalCandidateState]) -> None:
     """Prefer a total donor charge of −2 when matched cis-diimine units have a compensating metal state."""
     clear_paired_diimine(candidates)
-    features = [paired_diimine_sites(c) for c in candidates]
+    features = [c.rank_sites(paired_diimine_sites) for c in candidates]
     counts = [c.metadata.get("metal_discordance_structural_count", 0) for c in candidates]
     supported = set()
     for i, c in enumerate(candidates):
@@ -884,7 +884,7 @@ def pyridyl_sites(candidate: MetalCandidateState) -> dict[PyridylSite, str]:
                 continue
             orders = [
                 b.GetBondOrder()
-                for b in mol_bonds(mol)
+                for b in indexed_bonds(mol)
                 if b.GetBeginAtomIdx() in ids and b.GetEndAtomIdx() in ids
             ]
             if len(orders) != 6 or any(order not in (1, 2) for order in orders):
@@ -979,7 +979,7 @@ def _pyridyl_outside_normalizations(
 def annotate_pyridyl(candidates: Sequence[MetalCandidateState]) -> None:
     """Compare ring reduction only when oxidation of the same metal accounts for the electron pair."""
     clear_pyridyl(candidates)
-    features = [pyridyl_sites(c) for c in candidates]
+    features = [c.rank_sites(pyridyl_sites) for c in candidates]
     counts = [c.metadata.get("metal_discordance_structural_count", 0) for c in candidates]
     normalized = {}
     for index, (candidate, own, count) in enumerate(zip(candidates, features, counts)):
@@ -1335,6 +1335,10 @@ def annotate_aryl_phenoxide_nhc(candidates: Sequence[MetalCandidateState]) -> No
     _annotate_local_redox_pair(candidates, aryl_phenoxide_nhc_sites, ARYL_PHENOXIDE_NHC_KEY)
 
 
+def _aryl_thiolate_nhc_sites(candidate: MetalCandidateState) -> dict[tuple[int, ...], bool]:
+    return _aryl_donor_nhc_sites(candidate, 16)
+
+
 def clear_aryl_thiolate_nhc(candidates: Sequence[MetalCandidateState]) -> None:
     """Subtract the previous thiolate–carbene chelate conflict from both metal scores."""
     _clear_local_redox_pair(candidates, ARYL_THIOLATE_NHC_KEY)
@@ -1342,9 +1346,11 @@ def clear_aryl_thiolate_nhc(candidates: Sequence[MetalCandidateState]) -> None:
 
 def annotate_aryl_thiolate_nhc(candidates: Sequence[MetalCandidateState]) -> None:
     """Score the quinonoid form against the matched aromatic thiolate–carbene chelate."""
-    _annotate_local_redox_pair(
-        candidates, lambda c: _aryl_donor_nhc_sites(c, 16), ARYL_THIOLATE_NHC_KEY
-    )
+    _annotate_local_redox_pair(candidates, _aryl_thiolate_nhc_sites, ARYL_THIOLATE_NHC_KEY)
+
+
+def _aryl_benzyl_nhc_sites(candidate: MetalCandidateState) -> dict[tuple[int, ...], bool]:
+    return _aryl_donor_nhc_sites(candidate, 6)
 
 
 def clear_aryl_benzyl_nhc(candidates: Sequence[MetalCandidateState]) -> None:
@@ -1354,9 +1360,7 @@ def clear_aryl_benzyl_nhc(candidates: Sequence[MetalCandidateState]) -> None:
 
 def annotate_aryl_benzyl_nhc(candidates: Sequence[MetalCandidateState]) -> None:
     """Compare an exocyclic C=C assignment with a metal-facing pyramidal benzyl anion."""
-    _annotate_local_redox_pair(
-        candidates, lambda c: _aryl_donor_nhc_sites(c, 6), ARYL_BENZYL_NHC_KEY
-    )
+    _annotate_local_redox_pair(candidates, _aryl_benzyl_nhc_sites, ARYL_BENZYL_NHC_KEY)
 
 
 def amino_c5_sites(candidate: MetalCandidateState) -> dict[tuple[int, ...], bool]:
@@ -1425,7 +1429,7 @@ def amino_c5_sites(candidate: MetalCandidateState) -> dict[tuple[int, ...], bool
             core.update(r)
         if any(
             b.GetBondOrder() not in (1, 2)
-            for b in mol_bonds(mol)
+            for b in indexed_bonds(mol)
             if b.GetBeginAtomIdx() in core and b.GetEndAtomIdx() in core
         ):
             continue

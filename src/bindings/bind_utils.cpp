@@ -6,6 +6,7 @@
  * @Description: 请填写简介
  */
 #include "bindings.h"
+#include <cstring>
 #include "molgr/python_config.h"
 #include "molgr/utils/consts.h"
 #include "molgr/utils/force_field.h"
@@ -233,6 +234,52 @@ void molgr::bind::bind_utils(py::module_ &m)
                        "Sparse, ordered stereo frames for specified or explicitly unknown centers and bonds.")
         .def_readwrite("stereo_groups", &molgr::utils::MoleculeData::stereo_groups,
                        "Enhanced stereo relations between atom centers.");
+
+    // Export only the changes to an atom template. Bond order and insertion
+    // order are supplied in full for each graph. Other graph types use the
+    // general converter, including its stereo and aromatic bond handling.
+    m.def("_ranked_atom_edits", [](const molgr::utils::MoleculeData &data,
+                                   const molgr::utils::MoleculeData *base) -> py::object
+    {
+        if (!data.stereo.empty() || !data.stereo_groups.empty()) return py::none();
+        py::list bonds;
+        for (const auto &bond : data.bonds)
+        {
+            if (bond.kind != molgr::utils::BondKind::Covalent || bond.order < 1 || bond.order > 4)
+                return py::none();
+            bonds.append(py::make_tuple(bond.begin_atom_idx - 1, bond.end_atom_idx - 1, bond.order));
+        }
+        bool reuse = base && base->atoms.size() == data.atoms.size();
+        for (size_t i = 0; reuse && i < data.atoms.size(); ++i)
+        {
+            const auto &a = data.atoms[i];
+            const auto &b = base->atoms[i];
+            reuse = a.atomic_num == b.atomic_num && a.isotope == b.isotope &&
+                    a.electron_property_presence == b.electron_property_presence &&
+                    std::memcmp(&a.x, &b.x, sizeof(double)) == 0 &&
+                    std::memcmp(&a.y, &b.y, sizeof(double)) == 0 &&
+                    std::memcmp(&a.z, &b.z, sizeof(double)) == 0;
+        }
+        py::list geometry, edits;
+        for (size_t i = 0; i < data.atoms.size(); ++i)
+        {
+            const auto &a = data.atoms[i];
+            if (!reuse)
+                geometry.append(py::make_tuple(a.atomic_num, a.isotope, a.x, a.y, a.z));
+            else
+            {
+                const auto &b = base->atoms[i];
+                if (a.formal_charge == b.formal_charge && a.radical_num == b.radical_num &&
+                    a.lone_pair_count == b.lone_pair_count &&
+                    a.unresolved_two_electron_center == b.unresolved_two_electron_center)
+                    continue;
+            }
+            edits.append(py::make_tuple(i, a.formal_charge, a.radical_num, a.lone_pair_count,
+                                        a.unresolved_two_electron_center, a.electron_property_presence));
+        }
+        return py::make_tuple(reuse, geometry, edits, bonds);
+    }, py::arg("data"), py::arg("base").none(true),
+       "Return template compatibility, replacement geometry, electronic edits and ordered bonds for an integer covalent graph, or None for general conversion.");
 
     // Transfer primitive rows once instead of allocating Python AtomData /
     // BondData wrappers and crossing the binding for every field assignment.

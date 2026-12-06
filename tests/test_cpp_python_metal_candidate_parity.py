@@ -1464,6 +1464,65 @@ def test_equalized_three_carbon_candidate_selection_matches_backends():
             assert cpp[key] == python.metadata[key]
 
 
+@pytest.mark.parametrize(
+    "first_cc_length,ring,conflict,winner",
+    [(1.47, False, 1, 2), (1.42, False, 0, 0), (1.47, True, 0, 2)],
+    ids=["inverted-bond-lengths", "similar-bond-lengths", "aromatic-terminal-carbon"],
+)
+def test_alkoxy_allylic_geometry_in_minimal_mo_complex(first_cc_length, ring, conflict, winner):
+    """A synthetic Mo complex isolates the C–C–C–O motif and its two assignments."""
+    # Complete the terminal carbon with two H atoms or a five-membered ring.
+    # In the latter case the reduced assignment contains an aromatic Cp anion.
+    terminus = (
+        """C -2.292899 1.132624 0
+H -1.959161 2.159765 0
+C -3.624378 0.700000 0
+H -4.498117 1.334808 0
+C -3.624378 -0.700000 0
+H -4.498117 -1.334808 0
+C -2.292899 -1.132624 0
+H -1.959161 -2.159765 0"""
+        if ring
+        else "H -2.01 0.94 0\nH -2.01 -0.94 0"
+    )
+    xyz = f"""{19 if ring else 13}
+
+Mo -0.30 0.40 2.0
+C -{first_cc_length} 0 0
+C 0 0 0
+C 0.70 1.22 0
+O 2.03 1.22 0
+C 2.80 2.46 0
+H 0.54 -0.94 0
+H 0.16 2.16 0
+H 3.87 2.21 0
+H 2.55 3.04 0.89
+H 2.55 3.04 -0.89
+{terminus}
+"""
+    summaries = _core.dev.pipeline.reconstruct_with_metals.debug_scored_candidate_summaries(
+        xyz, 1, 0, config=MolGRConfig()
+    )["candidates"]
+    by_valence = {s["metal_states"][0]["valence"]: s for s in summaries}
+    key = "metal_alkoxy_allylic_geometry_conflict_count"
+    for valence, orders, charges, expected in (
+        (0, (2, 1, 2), (0, 0, 0, 1), conflict),
+        (2, (1, 2, 1), (-1, 0, 0, 0), 0),
+    ):
+        candidate = by_valence[valence]
+        bonds = {(i, j): n for i, j, n, _ in candidate["no_metal_bond_signature"]}
+        assert tuple(bonds[i, i + 1] for i in (1, 2, 3)) == orders
+        assert tuple(a[1] for a in candidate["no_metal_atom_signature"][:4]) == charges
+        assert candidate[key] == expected
+    assert by_valence[winner]["selected"]
+
+    details = []
+    _core.pipeline.reconstruct_with_metals.xyz2omol_candidates(
+        xyz, 1, 0, config=MolGRConfig(), score_details=details
+    )
+    assert details[0]["metal_states"][0][2] == winner
+
+
 @pytest.mark.parametrize("case_id", ["GILPUQ", "GIMGOC"])
 def test_alkoxy_allylic_candidate_counts_and_selection_match_backends(case_id):
 
@@ -1725,3 +1784,40 @@ def test_nitrosonium_formal_charge_scoring_matches_backends(case_id, symbol, val
         assert cpp["score"] == pytest.approx(python.score)
     assert scoring.select_best_candidate(list(reversed(candidates))) is best
     assert scoring.select_best_candidate(candidates) is best
+
+
+@pytest.mark.parametrize("case_id", ["ICIHUX", "NICRUP", "GILPUQ"])
+def test_ranked_ligand_topology_matches_fresh_perception(case_id):
+    """Compare every electronic assignment sharing a skeleton to a fresh ligand graph."""
+    from molgr.utils.converter import mol_data_to_pybel
+
+    case = fixture(case_id)
+    config = MolGRConfig()
+    details = []
+    candidates = _core.pipeline.reconstruct_with_metals.xyz2omol_candidates(
+        case["xyz"], case["charge"], case["multiplicity"] - 1, config=config, score_details=details
+    )
+    assert len(candidates) == len(details) > 1
+    for data, detail in zip(candidates, details):
+        molecule = mol_data_to_pybel(data)
+        ligand = molecule.OBMol
+        for index in range(ligand.NumAtoms(), 0, -1):
+            atom = ligand.GetAtom(index)
+            if atom.IsMetal():
+                ligand.DeleteAtom(atom)
+        ligand.SetHybridizationPerceived(False)
+        ligand.SetAromaticPerceived(False)
+        fresh = _core.dev.utils.compute_organic_topology_metrics_ptr(
+            _get_ptr(ligand), config=config
+        )
+        for term in (
+            "aromatic_atom_count",
+            "aromatic_ring_count",
+            "aromatic_stability_score",
+            "conjugated_atom_count",
+            "conjugated_bond_count",
+            "max_conjugated_component_size",
+            "hyperconjugative_donor_count",
+            "hyperconjugation_score",
+        ):
+            assert detail["ligand_metrics"][f"organic_{term}"] == fresh[term]

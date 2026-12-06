@@ -1573,6 +1573,7 @@ namespace
                     }
 
                     int new_root = -1;
+                    if (!mol.HasSSSRPerceived()) EnsureSSSRLocal(mol);
                     for (OpenBabel::OBRing *ring : mol.GetSSSR())
                     {
                         if (!ring || !ring->IsInRing(root_atom_idx))
@@ -1692,13 +1693,16 @@ namespace
 
     /// Compute aromatic atom and bond flags on the molecule with locally owned traversal state.
     /// @param mol Molecular graph on which the operation acts.
-    void AssignAromaticFlagsLocal(OpenBabel::OBMol &mol)
+    void AssignAromaticFlagsLocal(OpenBabel::OBMol &mol, bool eager_sssr = true)
     {
         if (mol.HasAromaticPerceived())
         {
             return;
         }
-        EnsureSSSRLocal(mol);
+        if (eager_sssr)
+            EnsureSSSRLocal(mol);
+        else if (!mol.HasClosureBondsPerceived())
+            FindRingAtomsAndBondsLocal(mol);
         mol.SetAromaticPerceived();
         LocalAromaticityState state(mol);
         state.Assign();
@@ -2066,6 +2070,43 @@ namespace molgr
                 {
                     ResetAndAssignAromaticFlags(mol);
                 }
+            }
+
+            void PrepareForceFieldAromaticity(OpenBabel::OBMol &mol)
+            {
+                if (mol.HasAromaticPerceived()) return;
+                FindRingAtomsAndBonds(mol);
+                AssignAromaticFlagsLocal(mol, false);
+            }
+
+            void PrepareSharedRingPaths(OpenBabel::OBMol &mol, RingPaths &paths)
+            {
+                if (mol.HasSSSRPerceived() || !mol.HasClosureBondsPerceived())
+                    return;
+
+                if (!paths)
+                {
+                    EnsureSSSRLocal(mol);
+                    auto &captured = paths.emplace();
+                    for (const auto *ring : GetSssrRingData(mol)->GetData())
+                        captured.push_back(ring->_path);
+                    return;
+                }
+
+                auto data = std::make_unique<OpenBabel::OBRingData>();
+                data->SetOrigin(OpenBabel::perceived);
+                data->SetAttribute("SSSR");
+                for (auto &path : *paths)
+                {
+                    auto ring = std::make_unique<OpenBabel::OBRing>(
+                        path, static_cast<int>(mol.NumAtoms()) + 1);
+                    ring->SetParent(&mol);
+                    data->PushBack(ring.get());
+                    ring.release();
+                }
+                mol.DeleteData("SSSR");
+                mol.SetData(data.release());
+                mol.SetSSSRPerceived();
             }
 
             void EnsureHybridizationPerceived(OpenBabel::OBMol &mol)

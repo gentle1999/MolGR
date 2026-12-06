@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Dict, List, Optional, Protocol, Sequence, Tuple, cast
 
@@ -40,6 +40,11 @@ from . import smarts
 ResonanceAtomKey = Tuple[int, int, int, int, bool, bool]
 ResonanceBondKey = Tuple[int, int, int, bool]
 ResonanceStateKey = Tuple[Tuple[ResonanceAtomKey, ...], Tuple[ResonanceBondKey, ...]]
+# Each cache belongs to one XYZ, so coordinates and atom indexing are fixed.
+_MoveOrderKey = Tuple[ResonanceStateKey, bytes, Tuple[Tuple[int, int, int], ...]]
+_MoveOrderCache = Dict[_MoveOrderKey, Tuple[int, ...]]
+_MOVE_ORDER_CAPACITY = 1024
+
 ProcessedResonanceKey = str
 ResonanceBondIndexMap = Dict[Tuple[int, int], int]
 _UFF_LITE_BOND_STRAIN_SCORE_WEIGHT = 1.0
@@ -102,6 +107,7 @@ class LimitedDiscrepancyResonanceTraversalPolicy(ResonanceTraversalPolicy, Proto
 @dataclass(frozen=True)
 class _LimitedDiscrepancyUffLiteGainTraversalPolicy:
     max_discrepancy: int
+    move_order_cache: Optional[_MoveOrderCache] = field(default=None, compare=False, repr=False)
 
     def __call__(
         self,
@@ -222,20 +228,21 @@ def _run_process_resonance(
         )
         or hit
     )
-    hit = (
-        machine.run_omol_charge_stage(
-            "process_resonance_eliminate_negative_charges",
-            eliminate_negative_charges,
-            machine.total_radical_electrons,
-            machine.metadata.get("metal_contact_distances", ()),
-        )
-        or hit
+    negative_hit = machine.run_omol_charge_stage(
+        "process_resonance_eliminate_negative_charges",
+        eliminate_negative_charges,
+        machine.total_radical_electrons,
+        machine.metadata.get("metal_contact_distances", ()),
     )
+    hit = negative_hit or hit
+    # The first positive pass runs to exhaustion. Only a negative assignment
+    # can make the second pass see a different graph or charge budget.
     hit = (
         machine.run_omol_charge_stage(
             "process_resonance_eliminate_positive_charges_2",
             eliminate_positive_charges,
             machine.total_radical_electrons,
+            already_at_fixed_point=not negative_hit,
         )
         or hit
     )
@@ -251,19 +258,37 @@ def _run_process_resonance(
     return machine.omol, machine.given_charge, hit
 
 
+class _SeedGraphKeys(Dict[pybel.Molecule, ResonanceStateKey]):
+    """One search layer's handoff between producers and the next read-only consumer.
+
+    Keys are attached only to surviving seed graphs. Pop before traversal, which
+    may change perception on its root. Never carry the map into another layer,
+    a user callback, normalization, or validation.
+    """
+
+    def take(self, omol: pybel.Molecule) -> ResonanceStateKey | None:
+        key = self.pop(omol, None)
+        if key is not None and omol.OBMol.HasAromaticPerceived():
+            return key
+        return None
+
+
 def build_resonance_state_key(omol: pybel.Molecule) -> ResonanceStateKey:
     """Build the structural key used to deduplicate raw resonance states."""
 
     obmol = cast(ob.OBMol, omol.OBMol)
     atom_keys: List[ResonanceAtomKey] = []
     for atom in indexed_atoms(obmol):
+        # A live empty generic-data collection implies all three labels are absent.
+        # Any attached data (including direct OBPairData edits) takes the normal path.
+        has_data = atom.DataSize() != 0
         atom_keys.append(
             (
                 atom.GetAtomicNum(),
                 atom.GetFormalCharge(),
-                get_unpaired_electron_count(atom),
-                get_lone_pair_count(atom),
-                has_unresolved_two_electron_center(atom),
+                get_unpaired_electron_count(atom) if has_data else 0,
+                get_lone_pair_count(atom) if has_data else 0,
+                has_unresolved_two_electron_center(atom) if has_data else False,
                 bool(atom.IsAromatic()),
             )
         )
@@ -281,7 +306,11 @@ def build_resonance_state_key(omol: pybel.Molecule) -> ResonanceStateKey:
 def build_processed_resonance_key(omol: pybel.Molecule) -> ProcessedResonanceKey:
     """Build the dedup key after `process_resonance` has normalized the candidate."""
 
-    atom_keys, bond_keys = build_resonance_state_key(omol)
+    return _format_processed_resonance_key(build_resonance_state_key(omol))
+
+
+def _format_processed_resonance_key(key: ResonanceStateKey) -> ProcessedResonanceKey:
+    atom_keys, bond_keys = key
     atom_part = "".join(
         f"{atomic_num},{formal_charge},{radical_num},{lone_pair_count},"
         f"{int(unresolved_center)},{int(is_aromatic)};"
@@ -296,10 +325,11 @@ def build_processed_resonance_key(omol: pybel.Molecule) -> ProcessedResonanceKey
 
 def _build_resonance_search_context(
     omol: pybel.Molecule,
+    root_key: ResonanceStateKey | None = None,
 ) -> Tuple[ResonanceStateKey, ResonanceBondIndexMap]:
     """Index the bond entries that radical shifts can update in the initial state key."""
 
-    key = build_resonance_state_key(omol)
+    key = build_resonance_state_key(omol) if root_key is None else root_key
     bond_index_map = {(begin, end): i for i, (begin, end, _, _) in enumerate(key[1])}
     return key, bond_index_map
 
@@ -453,21 +483,6 @@ def _bond_pair(atom_idx_a: int, atom_idx_b: int) -> Tuple[int, int]:
     return atom_idx_b, atom_idx_a
 
 
-def _get_bond_order_with_overrides(
-    bond: ob.OBBond,
-    bond_order_overrides: _BondOrderOverrides,
-) -> int:
-    override = bond_order_overrides.get(
-        _bond_pair(
-            cast(int, bond.GetBeginAtomIdx()),
-            cast(int, bond.GetEndAtomIdx()),
-        )
-    )
-    if override is not None:
-        return override
-    return cast(int, bond.GetBondOrder())
-
-
 def _normalized_bond_order_with_overrides(
     bond: ob.OBBond,
     bond_order_overrides: _BondOrderOverrides,
@@ -559,96 +574,68 @@ def _local_bond_stretch_energy(
     return total
 
 
-def _ideal_angle_radians_for_atom(
-    atom: ob.OBAtom,
-    bond_order_overrides: _BondOrderOverrides,
-) -> float:
-    heavy_degree = 0
-    multiple_bond_count = 0
-    max_bond_order = 1.0
-    for bond in atom_bonds(atom):
-        other = cast(ob.OBAtom, bond.GetNbrAtom(atom))
-        if other is not None and cast(int, other.GetAtomicNum()) != 1:
-            heavy_degree += 1
-        bond_order = _normalized_bond_order_with_overrides(bond, bond_order_overrides)
-        max_bond_order = max(max_bond_order, bond_order)
-        if bond_order >= 1.5:
-            multiple_bond_count += 1
+@dataclass(frozen=True)
+class _AngleCenter:
+    """Geometry and parent bond orders shared by the moves from one frontier node."""
 
-    if max_bond_order >= 2.5 or multiple_bond_count >= 2:
-        return math.pi
-    if max_bond_order >= 1.5 or heavy_degree == 3:
-        return 2.0 * math.pi / 3.0
-    return math.radians(109.5)
+    element: int
+    heavy_degree: int
+    bonds: Tuple[Tuple[Tuple[int, int], int, float], ...]
+    angles: Tuple[Tuple[int, int, float], ...]
 
-
-def _uff_lite_angle_energy(
-    obmol: ob.OBMol,
-    left_atom: ob.OBAtom,
-    center_atom: ob.OBAtom,
-    right_atom: ob.OBAtom,
-    bond_order_overrides: _BondOrderOverrides,
-    ideal_angle: float,
-) -> float:
-    left_bond = cast(ob.OBBond, obmol.GetBond(left_atom.GetIdx(), center_atom.GetIdx()))
-    right_bond = cast(ob.OBBond, obmol.GetBond(center_atom.GetIdx(), right_atom.GetIdx()))
-    if left_bond is None or right_bond is None:
-        return 0.0
-
-    theta_degrees = float(obmol.GetAngle(left_atom, center_atom, right_atom))
-    if not math.isfinite(theta_degrees):
-        return 0.0
-
-    theta = math.radians(theta_degrees)
-    left_order = _normalized_bond_order_with_overrides(left_bond, bond_order_overrides)
-    right_order = _normalized_bond_order_with_overrides(right_bond, bond_order_overrides)
-    left_r0 = _estimate_uff_equilibrium_bond_length(
-        cast(int, left_atom.GetAtomicNum()),
-        cast(int, center_atom.GetAtomicNum()),
-        left_order,
-    )
-    right_r0 = _estimate_uff_equilibrium_bond_length(
-        cast(int, center_atom.GetAtomicNum()),
-        cast(int, right_atom.GetAtomicNum()),
-        right_order,
-    )
-    stiffness = (
-        25.0
-        * (1.0 + 0.15 * max(0.0, left_order + right_order - 2.0))
-        / max(
-            math.sqrt(left_r0 * right_r0),
-            0.5,
+    @classmethod
+    def from_atom(cls, mol: ob.OBMol, center: ob.OBAtom) -> _AngleCenter:
+        neighbors = list(atom_neighbors(center))
+        center_idx = center.GetIdx()
+        bonds = []
+        for neighbor in neighbors:
+            pair = _bond_pair(center_idx, neighbor.GetIdx())
+            bond = cast(ob.OBBond, mol.GetBond(*pair))
+            bonds.append(
+                (pair, neighbor.GetAtomicNum(), _normalized_bond_order_with_overrides(bond, {}))
+            )
+        angles = []
+        for i, left in enumerate(neighbors):
+            for j in range(i + 1, len(neighbors)):
+                degrees = mol.GetAngle(left, center, neighbors[j])
+                if math.isfinite(degrees):
+                    angles.append((i, j, math.cos(math.radians(degrees))))
+        return cls(
+            center.GetAtomicNum(), sum(z != 1 for _, z, _ in bonds), tuple(bonds), tuple(angles)
         )
-    )
-    cos_delta = math.cos(theta) - math.cos(ideal_angle)
-    return stiffness * cos_delta * cos_delta
 
-
-def _local_angle_strain_energy(
-    obmol: ob.OBMol,
-    affected_center_indices: Sequence[int],
-    bond_order_overrides: _BondOrderOverrides,
-) -> float:
-    total = 0.0
-    for center_idx in affected_center_indices:
-        center_atom = cast(ob.OBAtom, obmol.GetAtom(center_idx))
-        if center_atom is None:
-            continue
-        neighbors = list(atom_neighbors(center_atom))
-        if len(neighbors) < 2:
-            continue
-        ideal_angle = _ideal_angle_radians_for_atom(center_atom, bond_order_overrides)
-        for left_index in range(len(neighbors)):
-            for right_index in range(left_index + 1, len(neighbors)):
-                total += _uff_lite_angle_energy(
-                    obmol,
-                    neighbors[left_index],
-                    center_atom,
-                    neighbors[right_index],
-                    bond_order_overrides,
-                    ideal_angle,
-                )
-    return total
+    def add_strain(self, total: float, overrides: _BondOrderOverrides) -> float:
+        if not self.angles:
+            return total
+        orders = [
+            max(overrides[pair], 1) if pair in overrides else order for pair, _, order in self.bonds
+        ]
+        if max(orders) >= 2.5 or sum(order >= 1.5 for order in orders) >= 2:
+            ideal = math.pi
+        elif max(orders) >= 1.5 or self.heavy_degree == 3:
+            ideal = 2.0 * math.pi / 3.0
+        else:
+            ideal = math.radians(109.5)
+        ideal_cos = math.cos(ideal)
+        lengths = [
+            _estimate_uff_equilibrium_bond_length(z, self.element, order)
+            for (_, z, _), order in zip(self.bonds, orders)
+        ]
+        # Preserve left/right element order in the UFF calculation and the
+        # original angle-by-angle summation across centers for exact score ties.
+        right_lengths = [
+            _estimate_uff_equilibrium_bond_length(self.element, z, order)
+            for (_, z, _), order in zip(self.bonds, orders)
+        ]
+        for i, j, cosine in self.angles:
+            stiffness = (
+                25.0
+                * (1.0 + 0.15 * max(0.0, orders[i] + orders[j] - 2.0))
+                / max(math.sqrt(lengths[i] * right_lengths[j]), 0.5)
+            )
+            delta = cosine - ideal_cos
+            total += stiffness * delta * delta
+        return total
 
 
 def _radical_penalty_for_atom(atomic_num: int, radical_num: int, heavy_degree: int) -> float:
@@ -659,56 +646,57 @@ def _radical_penalty_for_atom(atomic_num: int, radical_num: int, heavy_degree: i
     return float(radical_num) * max(0.0, 3.0 - float(heavy_degree)) * 1.5
 
 
-def _conjugated_bond_kind(
-    bond: ob.OBBond,
-    bond_order_overrides: _BondOrderOverrides,
-) -> int:
-    if bond.IsAromatic():
-        return 2
-    bond_order = _get_bond_order_with_overrides(bond, bond_order_overrides)
-    if bond_order <= 0:
-        return 0
-    if bond_order == 1:
-        return 1
-    return 2
+class _FrontierConjugation:
+    """Alternating-path searches on one parent, with two bond overrides per trial move."""
 
+    def __init__(self, mol: ob.OBMol) -> None:
+        self.mol = mol
+        self.edges: Dict[int, List[Tuple[int, Tuple[int, int], bool, int]]] = {}
+        self.parent_sizes: Dict[int, int] = {}
 
-def _estimate_radical_conjugation_size(
-    obmol: ob.OBMol,
-    radical_atom_idx: int,
-    bond_order_overrides: Optional[_BondOrderOverrides] = None,
-) -> int:
-    overrides = bond_order_overrides or {}
-    visited_states = {(radical_atom_idx, 0)}
-    visited_atoms = {radical_atom_idx}
-    frontier = [(radical_atom_idx, 0)]
-
-    while frontier:
-        atom_idx, previous_bond_kind = frontier.pop()
-        atom = cast(ob.OBAtom, obmol.GetAtom(atom_idx))
-        if atom is None:
-            continue
-        for bond in atom_bonds(atom):
-            bond_kind = _conjugated_bond_kind(bond, overrides)
-            if bond_kind == 0:
-                continue
-            if previous_bond_kind != 0 and bond_kind == previous_bond_kind:
-                continue
-            neighbor = cast(ob.OBAtom, bond.GetNbrAtom(atom))
-            neighbor_idx = cast(int, neighbor.GetIdx())
-            state = (neighbor_idx, bond_kind)
-            if state in visited_states:
-                continue
-            visited_states.add(state)
-            visited_atoms.add(neighbor_idx)
-            frontier.append(state)
-
-    return len(visited_atoms)
+    def size(self, root: int, overrides: _BondOrderOverrides) -> int:
+        if not overrides and root in self.parent_sizes:
+            return self.parent_sizes[root]
+        visited_states = {(root, 0)}
+        visited_atoms = {root}
+        frontier = [(root, 0)]
+        while frontier:
+            idx, previous_kind = frontier.pop()
+            if idx not in self.edges:
+                atom = self.mol.GetAtom(idx)
+                edges = []
+                for bond in atom_bonds(atom):
+                    neighbor = bond.GetNbrAtom(atom).GetIdx()
+                    edges.append(
+                        (
+                            neighbor,
+                            _bond_pair(idx, neighbor),
+                            bond.IsAromatic(),
+                            bond.GetBondOrder(),
+                        )
+                    )
+                self.edges[idx] = edges
+            for neighbor, pair, aromatic, parent_order in self.edges[idx]:
+                order = overrides.get(pair, parent_order)
+                kind = 2 if aromatic else min(2, order)
+                if kind <= 0 or kind == previous_kind:
+                    continue
+                state = (neighbor, kind)
+                if state not in visited_states:
+                    visited_states.add(state)
+                    visited_atoms.add(neighbor)
+                    frontier.append(state)
+        size = len(visited_atoms)
+        if not overrides:
+            self.parent_sizes[root] = size
+        return size
 
 
 def _compute_uff_lite_gain_resonance_metrics(
     omol: pybel.Molecule,
     move_path: Tuple[int, int, int],
+    angle_centers: Dict[int, _AngleCenter],
+    conjugation: _FrontierConjugation,
 ) -> _UffLiteGainMetrics:
     obmol = cast(ob.OBMol, omol.OBMol)
     old_radical_idx, center_idx, new_radical_idx = move_path
@@ -739,11 +727,14 @@ def _compute_uff_lite_gain_resonance_metrics(
         affected_bonds,
         {},
     ) - _local_bond_stretch_energy(obmol, affected_bonds, bond_order_overrides)
-    angle_strain_gain = _local_angle_strain_energy(
-        obmol,
-        affected_angle_centers,
-        {},
-    ) - _local_angle_strain_energy(obmol, affected_angle_centers, bond_order_overrides)
+    before = after = 0.0
+    for idx in affected_angle_centers:
+        if idx not in angle_centers:
+            angle_centers[idx] = _AngleCenter.from_atom(obmol, obmol.GetAtom(idx))
+        center = angle_centers[idx]
+        before = center.add_strain(before, {})
+        after = center.add_strain(after, bond_order_overrides)
+    angle_strain_gain = before - after
     radical_penalty_before = _radical_penalty_for_atom(
         cast(int, old_atom.GetAtomicNum()),
         get_unpaired_electron_count(old_atom),
@@ -764,8 +755,8 @@ def _compute_uff_lite_gain_resonance_metrics(
     )
     radical_penalty_gain = radical_penalty_before - radical_penalty_after
     conjugation_gain = float(
-        _estimate_radical_conjugation_size(obmol, new_radical_idx, bond_order_overrides)
-        - _estimate_radical_conjugation_size(obmol, old_radical_idx)
+        conjugation.size(new_radical_idx, bond_order_overrides)
+        - conjugation.size(old_radical_idx, {})
     )
     return (
         bond_strain_gain,
@@ -789,12 +780,16 @@ def _order_uff_lite_gain_moves(
     moves: Sequence[ResonanceTraversalMove],
 ) -> List[Tuple[ResonanceTraversalMove, float]]:
     ordered_moves: List[Tuple[ResonanceTraversalMove, float]] = []
+    angle_centers: Dict[int, _AngleCenter] = {}
+    conjugation = _FrontierConjugation(omol.OBMol)
     for move in moves:
         ordered_moves.append(
             (
                 move,
                 _uff_lite_gain_move_score(
-                    _compute_uff_lite_gain_resonance_metrics(omol, move.path)
+                    _compute_uff_lite_gain_resonance_metrics(
+                        omol, move.path, angle_centers, conjugation
+                    )
                 ),
             )
         )
@@ -832,6 +827,25 @@ def _apply_resonance_traversal_policy(
     if traversal_policy is None or not moves:
         return moves
 
+    cache = None
+    cache_key = None
+    if type(traversal_policy) is _LimitedDiscrepancyUffLiteGainTraversalPolicy:
+        if len(moves) == 1:
+            return moves
+        cache = traversal_policy.move_order_cache
+        if cache is not None:
+            # SMARTS has run on this parent. Incremental traversal keys can
+            # still carry earlier aromatic flags, so include current bond flags.
+            mol = context.current_omol.OBMol
+            cache_key = (
+                context.current_state_key,
+                bytes(bond.IsAromatic() for bond in indexed_bonds(mol)),
+                tuple(move.idxs for move in moves),
+            )
+            order = cache.get(cache_key)
+            if order is not None:
+                return [moves[i] for i in order]
+
     public_moves = tuple(
         ResonanceTraversalMove(
             path=move.idxs,
@@ -857,6 +871,10 @@ def _apply_resonance_traversal_policy(
             )
         seen_selected_keys.add(move_key)
         selected_indexed_moves.append(indexed_move)
+    if cache is not None and cache_key is not None and len(cache) < _MOVE_ORDER_CAPACITY:
+        # Keep indices only. Each search uses its own successors and budgets.
+        positions = {id(move): i for i, move in enumerate(moves)}
+        cache[cache_key] = tuple(positions[id(move)] for move in selected_indexed_moves)
     return selected_indexed_moves
 
 
