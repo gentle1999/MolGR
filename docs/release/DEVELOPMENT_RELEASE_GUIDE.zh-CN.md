@@ -16,18 +16,25 @@
 
 ## 为下一次正式发布准备评测附件
 
-五套数据、七种方法均运行完成后，运行以下命令。其中 `commit` 是评测所用的完整 Git SHA，`cases` 和 `results` 分别指向输入库和逐数据集结果目录。导出程序核对 35 组结果的逐例覆盖、输入哈希与提交号，再写入逐例 CSV、环境记录、汇总表和独立校验文件。
+五库 Top-k 评测使用已经核验的 ZIP 和同名 SHA-256，文件名中的提交号为受测版本。先在归档所在目录校验，再交给发布队列。
 
 ```bash
+commit=be425cfcfbce2bdcbeaf37411b920316a19d53e3
 out=.local/exports
+(cd "$out" && sha256sum -c "molgr-benchmark-$commit.zip.sha256")
+gh release create benchmark-next --draft --title "Frozen benchmark" --notes "$commit" \
+  "$out/molgr-benchmark-$commit.zip" "$out/molgr-benchmark-$commit.zip.sha256"
+```
+
+发布流程在下一个正式 Release 校验并上传这两个文件，成功后重命名暂存草稿。草稿中的附件在正式发布前仅对具有仓库写权限的用户可见。
+
+更早的七方法单图评测使用下列导出命令。将 `commit`、`cases` 和 `results` 设为对应版本和运行目录。
+
+```bash
 python -m benchmarks.dataset_xyz_benchmark.freeze --commit "$commit" --out "$out" \
   --dataset geom-qm9 "$cases/qm9.sqlite" "$results/geom-qm9" \
   --dataset geom-drugs "$cases/drugs.sqlite" "$results/geom-drugs" \
   --dataset borylxat "$cases/borylxat.sqlite" "$results/borylxat" \
   --dataset tmqmg-corrected "$cases/tmqmg.sqlite" "$results/tmqmg-corrected" \
   --dataset bde "$cases/bde.sqlite" "$results/bde"
-gh release create benchmark-next --draft --title "Frozen benchmark" --notes "$commit" \
-  "$out/molgr-benchmark-$commit.zip" "$out/molgr-benchmark-$commit.zip.sha256"
 ```
-
-发布流程在下一个正式 Release 校验并上传这两个文件，成功后重命名暂存草稿。草稿中的附件在正式发布前仅对具有仓库写权限的用户可见。

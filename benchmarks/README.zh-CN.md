@@ -19,6 +19,8 @@ source .venv-benchmark/bin/activate
 
 默认环境位于 `.venv-benchmark`，脚本默认使用 `python3.10`。MolGR 本身支持 Python 3.8 及以上；评测环境使用 Python 3.10 或 3.11，并限制 NumPy 低于 2，以兼容 xyzgraph、cell2mol 和 cosymlib。[评测依赖](pyproject.toml) · [锁定版本](uv.lock)
 
+在 Linux 上，`create` 会在同一环境中编译 ARC 分子感知、共振和环感知所需的原生模块。首次安装需要 Git、curl、CMake 和 C/C++ 编译器。激活环境后可直接运行 `--method arc_perceive --top-k 10`。
+
 <details class="rule" markdown="1">
 <summary>用 uv 运行单条命令或切换当前终端</summary>
 
@@ -44,25 +46,21 @@ SMILES 和 Molfile 入口对每个样本依次运行注册的方法。发布数�
 
 | 实现 | 方法标识 |
 | --- | --- |
-| MolGR C++ / Python | `molgr_cpp` / `molgr_fallback` |
-| RDKit / Open Babel | `rdkit_determine_bonds` / `openbabel_read_xyz` |
-| cell2mol v2 / xyzgraph | `cell2mol_v2` / `xyzgraph_cheminf_full` |
-| xyz2mol_tm | `xyz2mol_tm` |
+| [MolGR](https://github.com/gentle1999/MolGR)（C++ / Python） | `molgr_cpp` / `molgr_fallback` |
+| [xyz2mol_tm](https://github.com/jensengroup/xyz2mol_tm/tree/db2734b084045ef895528c7a3d5040d38da23983) | `xyz2mol_tm` |
+| [YARP 3.0.1](https://github.com/Savoie-Research-Group/yarp/tree/v3.0.1) | `yarp` |
+| [Open Babel](https://github.com/openbabel/openbabel) | `openbabel_read_xyz` |
+| [ARC](https://github.com/ReactionMechanismGenerator/ARC/tree/08742a03375eabd0f5f9e4dfaea05271eb9bcdb5) | `arc_perceive` |
+| [xyzgraph](https://github.com/aligfellow/xyzgraph) | `xyzgraph_cheminf_full` |
+| [RDKit DetermineBonds](https://github.com/rdkit/rdkit/tree/master/Code/GraphMol/DetermineBonds) | `rdkit_determine_bonds` |
+| [cell2mol v2](https://github.com/lcmd-epfl/cell2mol/tree/8dac64f0457e021b0011ef0235d81bcc581511a7) | `cell2mol_v2` |
+
+各方法的原生 Top-k 支持、候选来源和排序规则见[五库评测协议](dataset_xyz_benchmark/README.zh-CN.md#重跑重建与评分)。
 
 <details class="rule" markdown="1">
-<summary>安装可选的 xyz2mol_tm</summary>
+<summary>xyz2mol_tm 的重建入口</summary>
 
-在仓库根目录运行。固定版本的 wheel 缺少 Hückel 子包，使用 editable 安装可让适配器读取完整源码。
-
-```bash
-git clone https://github.com/jensengroup/xyz2mol_tm.git .local/third-party/xyz2mol_tm
-git -C .local/third-party/xyz2mol_tm checkout db2734b084045ef895528c7a3d5040d38da23983
-uv pip install --python .venv-benchmark/bin/python --no-deps -e .local/third-party/xyz2mol_tm
-```
-
-专用环境已提供 RDKit（含 `rdEHTTools`）、NumPy 和 NetworkX。若环境同步移除了该包，重复最后一条安装命令即可。
-
-在五套发布数据上，适配器会按元素选择通用或 Hückel 入口。Hückel 入口接收总电荷，保留上游返回图中的配位键。上游的 SMILES 往返会丢失坐标，因此适配器跳过依赖坐标的后处理。临时文件读写和序列化计入耗时，仅序列化失败时仍保留已返回的图。[入口选择与输入参数](dataset_xyz_benchmark/protocol.zh-CN.md#重建方法)
+在五套发布数据上，适配器会按元素选择通用或 Hückel 入口。Hückel 入口接收总电荷，保留上游返回图中的配位键。上游的 SMILES 往返会丢失坐标，因此适配器跳过依赖坐标的后处理。临时文件读写和序列化计入耗时，仅序列化失败时仍保留已返回的图。[入口选择与输入参数](dataset_xyz_benchmark/README.zh-CN.md#单图基线)
 
 在自定义 Python 脚本中，先导入共享方法注册表，再导入 MolGR。注册表会先加载 RDKit 的 Hückel 和 MolStandardize 模块，避免 Linux 原生库加载顺序导致进程崩溃。若适配器提示加载顺序有误，在新进程中运行。
 
@@ -77,7 +75,7 @@ uv pip install --python .venv-benchmark/bin/python --no-deps -e .local/third-par
 
 ## 结果解读
 
-SMILES 和 Molfile 入口均在 `--out` 目录写入两个 CSV。先看 `summary.csv` 比较方法，再按样本编号到 `results.csv` 核对。发布数据集另用 SQLite 保存逐例结果，汇总为 JSON。[数据集汇总命令](dataset_xyz_benchmark/README.zh-CN.md#汇总并核对结果)
+SMILES 和 Molfile 入口均在 `--out` 目录写入两个 CSV。先看 `summary.csv` 比较方法，再按样本编号到 `results.csv` 核对。五库发布资产提供逐例 CSV 和核验脚本。[从逐例结果复现总图](dataset_xyz_benchmark/README.zh-CN.md#从逐例结果复现总图)
 
 | 在逐例结果中查什么 | 字段 | 怎样读 |
 | --- | --- | --- |

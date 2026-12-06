@@ -13,7 +13,7 @@ python -m benchmarks.smiles_xyz_benchmark.run \
   --out benchmarks/_runs/smiles-demo
 ```
 
-打开输出目录下的 `results.csv`。默认七种方法各尝试 10 个输入，共 70 条记录。`summary.csv` 每种方法一行，给出匹配数和耗时统计。[CSV 字段与匹配率分母](../README.zh-CN.md#结果解读)
+打开输出目录下的 `results.csv`。默认九种方法各对应 10 个输入，共 90 条记录。`summary.csv` 每种方法一行，给出匹配数和耗时统计。[CSV 字段与匹配率分母](../README.zh-CN.md#结果解读)
 
 ## 换成自己的 SMILES
 

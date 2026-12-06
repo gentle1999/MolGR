@@ -16,19 +16,23 @@ import platform
 import shutil
 import signal
 import sqlite3
+import subprocess
 import tempfile
 import time
 import zlib
 from contextlib import suppress
+from dataclasses import replace
 from multiprocessing.connection import wait
 from pathlib import Path
 
 from benchmarks.dataset_xyz_benchmark.comparison import (
     compare_output,
     comparison_policy,
+    molgr_output_options,
     native_reference,
 )
 from benchmarks.dataset_xyz_benchmark.prepare import SCHEMA_VERSION, file_hash
+from benchmarks.dataset_xyz_benchmark.ranked import RANKED_METHOD_IDS, RankedAttempt, generate
 from benchmarks.environment import THREAD_VARIABLES, runtime_environment, worker_cpus
 
 # Must precede MolGR/Open Babel native imports; see this registry's import guard.
@@ -38,7 +42,7 @@ from benchmarks.smiles_xyz_benchmark.methods import METHOD_IDS, get_method_regis
 DATASET_METHOD_IDS = (*METHOD_IDS, "xyz2mol_tm_local")
 ROOT = Path(__file__).resolve().parents[2]
 INPUT_TIMEOUT_SECONDS = 120
-# Mirrors xyz2mol_tmc.TRANSITION_METALS. Keep routing available without the optional package.
+# Mirrors xyz2mol_tmc.TRANSITION_METALS. Route from XYZ elements before importing the upstream implementation.
 # fmt: off
 _XYZ2MOL_TMC_ELEMENTS = frozenset({
     "Sc", "Ti", "V", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Zn",
@@ -66,7 +70,7 @@ def reconstruction_input(xyz, charge, multiplicity):
     }
 
 
-def worker(conn, cpu, source, method_id, log, policy, timeout, scratch):
+def worker(conn, cpu, source, method_id, log, policy, timeout, scratch, top_k=None):
     tempfile.tempdir = scratch
     os.sched_setaffinity(0, {cpu})
     with open(log, "a", buffering=1) as stream, sqlite3.connect(
@@ -74,8 +78,9 @@ def worker(conn, cpu, source, method_id, log, policy, timeout, scratch):
     ) as db:
         os.dup2(stream.fileno(), 1)
         os.dup2(stream.fileno(), 2)
-        from rdkit import RDLogger
+        from rdkit import Chem, RDLogger
 
+        from benchmarks.smiles_xyz_benchmark.methods.base import MethodRunOutput
         from molgr.config import CONFIG
 
         RDLogger.DisableLog("rdApp.*")
@@ -83,18 +88,47 @@ def worker(conn, cpu, source, method_id, log, policy, timeout, scratch):
         CONFIG.cpp_backend.target_bucket_parallel_max_threads = 1
         entries = (method_id, "xyz2mol_tm_local") if method_id == "xyz2mol_tm" else (method_id,)
         methods = {method.method_id: method for method in get_method_registry(entries)}
+        if method_id in ("molgr_cpp", "molgr_fallback"):
+            methods[method_id] = replace(methods[method_id], **molgr_output_options(policy))
         methane = (
             "5\nCH4\nC 0 0 0\nH .63 .63 .63\nH -.63 -.63 .63\nH -.63 .63 -.63\nH .63 -.63 -.63\n"
         )
+        if top_k and method_id in ("molgr_cpp", "molgr_fallback"):
+            CONFIG.interface.require_smiles_roundtrip = False
         for method in methods.values():
-            with suppress(Exception):
-                method.run(reconstruction_input(methane, 0, 1))
+            warmup = reconstruction_input(methane, 0, 1)
+            if top_k:
+                if not list(method.iter_candidates(warmup, top_k=top_k)):
+                    raise RuntimeError(f"{method_id} failed ranked warmup")
+            else:
+                with suppress(Exception):
+                    method.run(warmup)
         signal.signal(signal.SIGALRM, signal.SIG_DFL)
         conn.send(("ready", None))
+        scoring_options = {k: v for k, v in policy.items() if k != "comparison_timeout_seconds"}
+        reference_id = None
         while True:
             case_id = conn.recv()
             if case_id is None:
                 return
+            if isinstance(case_id, tuple):
+                signal.setitimer(signal.ITIMER_REAL, policy["comparison_timeout_seconds"])
+                score_id, binary = case_id
+                if score_id != reference_id:
+                    native, digest = db.execute(
+                        "SELECT reference_native,reference_sha256 FROM cases WHERE id=?",
+                        (score_id,),
+                    ).fetchone()
+                    reference = {
+                        "reference_status": "valid",
+                        "ground_truth_rdmol": native_reference(native, digest),
+                    }
+                    reference_id = score_id
+                output = MethodRunOutput(status="ok", rdkit_mol=Chem.Mol(binary))
+                score = compare_output(reference, output, **scoring_options)
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                conn.send(("scored", score))
+                continue
             row = db.execute(
                 "SELECT xyz,charge,multiplicity,reference_native,reference_sha256,reference_status FROM cases WHERE id=?",
                 (case_id,),
@@ -103,6 +137,9 @@ def worker(conn, cpu, source, method_id, log, policy, timeout, scratch):
             case = reconstruction_input(zlib.decompress(xyz).decode(), charge, multiplicity)
             entry = xyz2mol_entry(case["xyz_block"]) if method_id == "xyz2mol_tm" else method_id
             method = methods[entry]
+            if top_k:
+                generate(conn, method, case, top_k, timeout)
+                continue
             conn.send(("method", None))
             signal.setitimer(signal.ITIMER_REAL, timeout)
             started = time.perf_counter()
@@ -144,19 +181,24 @@ def worker(conn, cpu, source, method_id, log, policy, timeout, scratch):
                 compare_output(
                     reference,
                     output,
-                    **{k: v for k, v in policy.items() if k != "comparison_timeout_seconds"},
+                    **scoring_options,
                 )
             )
             conn.send(("result", record))
 
 
-def run(source, out, method, workers, timeout=30.0, comparison_timeout=None):
+def run(source, out, method, workers, timeout=30.0, comparison_timeout=None, *, top_k=None):
     if not hasattr(os, "sched_setaffinity"):
         raise ValueError("Latency harness requires Linux CPU affinity")
     if workers < 1 or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("Worker count and timeouts must be positive")
     if method not in DATASET_METHOD_IDS:
         raise ValueError(f"Unknown method: {method}")
+    if top_k is not None:
+        if type(top_k) is not int or top_k < 1:
+            raise ValueError("top_k must be a positive integer")
+        if method not in RANKED_METHOD_IDS:
+            raise ValueError(f"{method} only supports the single-graph benchmark")
     out.mkdir(parents=True, exist_ok=True)
     source = source.resolve()
     cpus = worker_cpus(workers)
@@ -188,6 +230,7 @@ def run(source, out, method, workers, timeout=30.0, comparison_timeout=None):
         "numpy",
         "scipy",
         "xyz2mol-tm",
+        "yarp",
     ):
         try:
             packages[name] = importlib.metadata.version(name)
@@ -217,6 +260,43 @@ def run(source, out, method, workers, timeout=30.0, comparison_timeout=None):
         "native_binary_sha256": file_hash(Path(native.__file__)),
         "timing": "wall time of adapter.run; excludes reference parsing/matching, input reading, startup and warmup",
     }
+    if method in ("molgr_cpp", "molgr_fallback"):
+        provenance["molgr_output_options"] = molgr_output_options(policy)
+    if top_k is not None:
+        provenance["top_k"] = top_k
+        provenance["timing"] = (
+            "Elapsed candidate generation including RDKit materialization; excludes reference "
+            "comparison, input, startup and warmup. ARC includes prefix delivery."
+        )
+        provenance["python_hash_seed"] = os.environ.get("PYTHONHASHSEED")
+        if method.startswith("molgr_"):
+            provenance["molgr_output_options"]["require_smiles_roundtrip"] = False
+    if method == "yarp":
+        get_method_registry((method,))
+        import yarp
+
+        root = Path(yarp.__file__).resolve().parent
+        sources = {str(p.relative_to(root)): file_hash(p) for p in sorted(root.rglob("*.py"))}
+        provenance["yarp_source_sha256"] = hashlib.sha256(json.dumps(sources).encode()).hexdigest()
+    if method == "arc_perceive":
+        # Load compiled dependencies before creating a results cache. A broken
+        # installation is a run setup error, not a failure on every molecule.
+        get_method_registry((method,))
+        from arc.species import perceive
+
+        arc_source = Path(perceive.__file__).resolve()
+        provenance["arc_perceive_sha256"] = file_hash(arc_source)
+        if top_k:
+            from arc.molecule import resonance
+
+            provenance["arc_resonance_sha256"] = file_hash(Path(resonance.__file__))
+        arc_root = arc_source.parents[2]
+        if (arc_root / "ARC_REVISION").is_file():
+            provenance["arc_revision"] = (arc_root / "ARC_REVISION").read_text().strip()
+        elif (arc_root / ".git").exists():
+            provenance["arc_revision"] = subprocess.check_output(
+                ["git", "-C", str(arc_root), "rev-parse", "HEAD"], text=True
+            ).strip()
     provenance_path = out / f"{method}-provenance.json"
     result_path = out / f"{method}.sqlite"
     if result_path.exists() and not provenance_path.exists():
@@ -225,14 +305,17 @@ def run(source, out, method, workers, timeout=30.0, comparison_timeout=None):
         raise ValueError("Cache provenance differs; choose a new output directory")
     provenance_path.write_text(json.dumps(provenance, indent=2) + "\n")
     results = sqlite3.connect(result_path, uri=True)
+    ranked_columns = ", first_hit INTEGER, candidate_count INTEGER NOT NULL" if top_k else ""
     results.execute(
-        "CREATE TABLE IF NOT EXISTS results (case_id INTEGER PRIMARY KEY, method_ms REAL, status TEXT, decision TEXT, detail BLOB)"
+        "CREATE TABLE IF NOT EXISTS results (case_id INTEGER PRIMARY KEY, method_ms REAL, "
+        f"status TEXT, decision TEXT, detail BLOB{ranked_columns})"
     )
     results.execute("ATTACH DATABASE ? AS inputs", (f"{Path(source).resolve().as_uri()}?mode=ro",))
     # Keyset pagination avoids retaining millions of pending cases in memory.
     cursor_id = 0
     pending = iter(())
     undelivered = []
+    awaiting_score = []
 
     def next_case():
         nonlocal cursor_id, pending
@@ -278,6 +361,7 @@ def run(source, out, method, workers, timeout=30.0, comparison_timeout=None):
                 policy,
                 timeout,
                 str(directory),
+                *((top_k,) if top_k is not None else ()),
             ),
         )
         try:
@@ -312,7 +396,8 @@ def run(source, out, method, workers, timeout=30.0, comparison_timeout=None):
             print(f"CPU {cpu}: disabling worker slot for this run", flush=True)
 
     def dispatch(conn, state):
-        case_id = next_case()
+        attempt = awaiting_score.pop() if awaiting_score else None
+        case_id = attempt.case_id if attempt else next_case()
         if case_id is None:
             with suppress(BrokenPipeError, ConnectionResetError):
                 conn.send(None)
@@ -321,26 +406,52 @@ def run(source, out, method, workers, timeout=30.0, comparison_timeout=None):
             return
         cpu = state["cpu"]
         try:
-            conn.send(case_id)
+            request = (case_id, attempt.graphs[len(attempt.decisions)]) if attempt else case_id
+            conn.send(request)
         except (BrokenPipeError, ConnectionResetError) as exc:
-            undelivered.append(case_id)
+            if attempt:
+                awaiting_score.append(attempt)
+            else:
+                undelivered.append(case_id)
             retire_worker(conn)
             print(f"CPU {cpu}: requeuing undelivered case {case_id}: {exc}", flush=True)
             to_launch.append(cpu)
             return
-        state.update(case_id=case_id, phase="input", since=time.monotonic(), record=None)
+        state.update(
+            case_id=case_id,
+            phase="comparison" if attempt else "input",
+            since=time.monotonic(),
+            record=None,
+            attempt=attempt or (RankedAttempt(case_id) if top_k else None),
+        )
 
     def save(case_id, record):
         nonlocal completed
         # Keep exact timings/statuses; compress diagnostic strings and output graphs.
         detail = zlib.compress(json.dumps(record).encode())
-        results.execute(
-            "INSERT INTO results VALUES (?,?,?,?,?)",
-            (case_id, record.get("method_ms"), record["status"], record.get("decision"), detail),
+        values = (
+            case_id,
+            record.get("method_ms"),
+            record["status"],
+            record.get("decision"),
+            detail,
         )
+        if top_k:
+            results.execute(
+                "INSERT INTO results VALUES (?,?,?,?,?,?,?)",
+                (*values, record["first_hit"], record["candidate_count"]),
+            )
+        else:
+            results.execute("INSERT INTO results VALUES (?,?,?,?,?)", values)
         completed += 1
         if completed % 100 == 0:
             results.commit()
+
+    def advance(attempt):
+        if attempt.needs_score:
+            awaiting_score.append(attempt)
+        else:
+            save(attempt.case_id, attempt.record())
 
     try:
         while active or to_launch:
@@ -361,6 +472,29 @@ def run(source, out, method, workers, timeout=30.0, comparison_timeout=None):
                     continue
                 if phase == "ready":
                     failed_starts[state["cpu"]] = 0
+                    dispatch(conn, state)
+                elif phase == "generating":
+                    state.update(phase="method", since=record)
+                elif phase == "candidate":
+                    if time.monotonic() <= state["since"] + timeout:
+                        state["attempt"].graphs.append(record)
+                elif phase == "generated":
+                    attempt = state["attempt"]
+                    attempt.status, attempt.method_ms, attempt.error, graphs = record
+                    if method == "arc_perceive":
+                        delivery_ms = (time.monotonic() - state["since"]) * 1000
+                        if delivery_ms >= timeout * 1000:
+                            attempt.status = "timeout"
+                        attempt.method_ms = min(delivery_ms, timeout * 1000)
+                    if attempt.status == "timeout":
+                        attempt.interrupted_phase = "method"
+                    attempt.graphs.extend(graphs)
+                    advance(attempt)
+                    dispatch(conn, state)
+                elif phase == "scored":
+                    attempt = state["attempt"]
+                    attempt.decisions.append(record)
+                    advance(attempt)
                     dispatch(conn, state)
                 elif phase == "result":
                     save(state["case_id"], record)
@@ -383,8 +517,26 @@ def run(source, out, method, workers, timeout=30.0, comparison_timeout=None):
                         )
                         retry_start(state["cpu"], reason)
                         continue
-                    if phase == "method" and state["process"].exitcode == -signal.SIGALRM:
+                    if (phase == "method" or (top_k and phase == "comparison")) and state[
+                        "process"
+                    ].exitcode == -signal.SIGALRM:
                         dead = False
+                    if top_k:
+                        attempt = state["attempt"]
+                        status = "crash" if dead else "timeout"
+                        if phase == "comparison":
+                            attempt.decisions.append({"decision": "inconclusive", "status": status})
+                        else:
+                            attempt.status = status
+                            attempt.error = f"Worker {status} in {phase}"
+                            attempt.interrupted_phase = phase
+                            if phase == "method":
+                                attempt.method_ms = min(timeout, now - state["since"]) * 1000
+                                if not dead:
+                                    attempt.method_ms = timeout * 1000
+                        advance(attempt)
+                        to_launch.append(state["cpu"])
+                        continue
                     record = state["record"]
                     if record is None:
                         record = {
@@ -403,7 +555,7 @@ def run(source, out, method, workers, timeout=30.0, comparison_timeout=None):
             if now - last_report > 30:
                 print(f"{method}: {completed} new attempts, {now - started:.0f}s", flush=True)
                 last_report = now
-        if next_case() is not None:
+        if awaiting_score or next_case() is not None:
             raise RuntimeError("All worker slots unavailable with cases still pending")
     finally:
         for conn in list(active):
@@ -429,8 +581,22 @@ def main():
         type=float,
         help="Graph comparison wall time in seconds (default: source limit; may shorten a pinned limit)",
     )
+    parser.add_argument(
+        "--top-k",
+        type=int,
+        metavar="K",
+        help="Score up to K ordered candidates per case (" + ", ".join(RANKED_METHOD_IDS) + ")",
+    )
     args = parser.parse_args()
-    run(args.cases, args.out, args.method, args.workers, args.timeout, args.comparison_timeout)
+    run(
+        args.cases,
+        args.out,
+        args.method,
+        args.workers,
+        args.timeout,
+        args.comparison_timeout,
+        top_k=args.top_k,
+    )
 
 
 if __name__ == "__main__":

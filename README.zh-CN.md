@@ -75,15 +75,15 @@ Se-C bonds: 2
 
 ![左侧为 JEGLOA 参考结构，右侧为各方法的重建结果。](docs/assets/jegloa-grid.svg)
 
-左侧为 JEGLOA 参考结构，右侧为各方法的重建结果。
-
 坐标取自 Kneiding 等人的 tmQMg 数据集，参考结构采用 tmQMg-Corrected v2026-11-23 发布的 JEGLOA Lewis 图。[JEGLOA 参考结构与成键证据](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md) · [数据署名与许可](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md) · [评测设置](benchmarks/dataset_xyz_benchmark/README.zh-CN.md)
 
 ## 基准测试
 
-[![五套数据、七种方法的参考图匹配率、各类重建结果与耗时分布](docs/assets/benchmark.svg)](docs/assets/benchmark.svg)
+[![九种实现在五个数据集上的 Top-k 参考图匹配率、重建结果及端到端耗时](docs/assets/benchmark.svg)](docs/assets/benchmark.svg)
 
-本次评测使用 MolGR 提交 `0714b6e`，七种方法各自处理了 560,384 个结构。[查看七种方法的匹配率、耗时与冻结附件说明](docs/benchmarks/results.zh-CN.md)
+五个数据集共含 560,384 个合格输入。MolGR C++ 的 Top-1 参考图匹配率为 99.668%，Top-10 为 99.715%。只要前 *k* 个候选中有一张与参考图等价，该输入在 Top-k 就计为一次命中。分母包含全部合格输入。堆叠条将有候选命中的输入计为“匹配”，重建超时且未交付候选的计为“超时”，其余计为“未匹配”。Top-3、Top-5、Top-10 栏中的短横线表示该方法以单图接口参评。
+
+P50、P95 和箱线图覆盖所有有重建计时记录的调用，包括未出图的调用。重建超时按 10,000 ms 计，参考图评分另计。MolGR C++ 和 MolGR Python 的方法名均加粗。各数据集和五库合计分别按未舍入的匹配率逐列比较，每个 Top-k 列的最高值均加粗并加下划线，并列者同样标记。[完整评测结果与评分口径](docs/benchmarks/results.zh-CN.md) · [参评方法与原项目](benchmarks/README.zh-CN.md#可用方法)
 
 ## 文档
 
@@ -96,4 +96,4 @@ Se-C bonds: 2
 
 我们正在准备即将提交到 ChemRxiv 的 MolGR 预印本。
 
-引用软件时，请注明 **Miao-jiong Tang 与 Ying-zi Luo，*MolGR (Molecular Graph Reconstructor)***，并附上实际使用的发布标签或提交号。引用评测结果时，请同时引用评测协议列出的数据集版本，并注明重建与图比较各自的时限。[MolGR 发布版本](https://github.com/gentle1999/MolGR/releases) · [评测协议](benchmarks/dataset_xyz_benchmark/protocol.zh-CN.md)
+引用软件时，请注明 **Miao-jiong Tang 与 Ying-zi Luo，*MolGR (Molecular Graph Reconstructor)***，并附上实际使用的发布标签或提交号。引用评测结果时，请同时引用评测协议列出的数据集版本，并注明重建与图比较各自的时限。[MolGR 发布版本](https://github.com/gentle1999/MolGR/releases) · [评测协议](benchmarks/dataset_xyz_benchmark/README.zh-CN.md)

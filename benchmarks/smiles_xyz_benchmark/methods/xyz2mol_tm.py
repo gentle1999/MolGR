@@ -1,4 +1,4 @@
-"""Optional upstream Hückel reconstruction for transition-metal complexes."""
+"""Upstream Hückel reconstruction for transition-metal complexes."""
 
 from __future__ import annotations
 

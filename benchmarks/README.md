@@ -19,6 +19,8 @@ source .venv-benchmark/bin/activate
 
 The script uses `python3.10` and creates `.venv-benchmark` by default. MolGR supports Python 3.8 and later. The benchmark environment uses Python 3.10 or 3.11 and NumPy below 2 for compatibility with xyzgraph, cell2mol, and cosymlib. [Dependencies](pyproject.toml) · [Lockfile](uv.lock)
 
+On Linux, `create` builds the ARC perception and resonance modules and their native dependencies in this environment. The first build requires Git, curl, CMake and C/C++ compilers. After activation, run the dataset benchmark with `--method arc_perceive --top-k 10`.
+
 <details class="rule" markdown="1">
 <summary>Run one command with uv or switch the current shell</summary>
 
@@ -44,25 +46,21 @@ The SMILES and Molfile runners try every registered method for each input. The d
 
 | Implementation | Method ID |
 | --- | --- |
-| MolGR C++ / Python | `molgr_cpp` / `molgr_fallback` |
-| RDKit / Open Babel | `rdkit_determine_bonds` / `openbabel_read_xyz` |
-| cell2mol v2 / xyzgraph | `cell2mol_v2` / `xyzgraph_cheminf_full` |
-| xyz2mol_tm | `xyz2mol_tm` |
+| [MolGR](https://github.com/gentle1999/MolGR) (C++ / Python) | `molgr_cpp` / `molgr_fallback` |
+| [xyz2mol_tm](https://github.com/jensengroup/xyz2mol_tm/tree/db2734b084045ef895528c7a3d5040d38da23983) | `xyz2mol_tm` |
+| [YARP 3.0.1](https://github.com/Savoie-Research-Group/yarp/tree/v3.0.1) | `yarp` |
+| [Open Babel](https://github.com/openbabel/openbabel) | `openbabel_read_xyz` |
+| [ARC](https://github.com/ReactionMechanismGenerator/ARC/tree/08742a03375eabd0f5f9e4dfaea05271eb9bcdb5) | `arc_perceive` |
+| [xyzgraph](https://github.com/aligfellow/xyzgraph) | `xyzgraph_cheminf_full` |
+| [RDKit DetermineBonds](https://github.com/rdkit/rdkit/tree/master/Code/GraphMol/DetermineBonds) | `rdkit_determine_bonds` |
+| [cell2mol v2](https://github.com/lcmd-epfl/cell2mol/tree/8dac64f0457e021b0011ef0235d81bcc581511a7) | `cell2mol_v2` |
+
+See the [five-dataset protocol](dataset_xyz_benchmark/README.md#rerun-reconstruction-and-scoring) for native Top-k support, candidate generation and ordering by method.
 
 <details class="rule" markdown="1">
-<summary>Install the optional xyz2mol_tm baseline</summary>
+<summary>xyz2mol_tm entry points</summary>
 
-Run these commands from the repository root. The pinned wheel omits the Hückel subpackage. An editable installation exposes the full source tree to the adapter.
-
-```bash
-git clone https://github.com/jensengroup/xyz2mol_tm.git .local/third-party/xyz2mol_tm
-git -C .local/third-party/xyz2mol_tm checkout db2734b084045ef895528c7a3d5040d38da23983
-uv pip install --python .venv-benchmark/bin/python --no-deps -e .local/third-party/xyz2mol_tm
-```
-
-The benchmark environment already includes RDKit with `rdEHTTools`, NumPy, and NetworkX. If an environment sync removes the optional package, repeat the last command.
-
-For the five published datasets, the adapter selects the generic or Hückel entry point by element. The Hückel path accepts total charge and preserves coordination bonds. Its upstream SMILES round trip loses coordinates, so the adapter skips coordinate-dependent postprocessing. Timing includes temporary file I/O and serialization. A serialization error can still leave a graph for scoring. [Method inputs and routing](dataset_xyz_benchmark/protocol.md#reconstruction-methods)
+For the five published datasets, the adapter selects the generic or Hückel entry point by element. The Hückel path accepts total charge and preserves coordination bonds. Its upstream SMILES round trip loses coordinates, so the adapter skips coordinate-dependent postprocessing. Timing includes temporary file I/O and serialization. A serialization error can still leave a graph for scoring. [Method inputs and routing](dataset_xyz_benchmark/README.md#single-graph-baselines)
 
 In custom scripts, import the shared method registry before MolGR. It loads RDKit’s Hückel and MolStandardize modules in the order required by the Linux native libraries. Restart in a fresh process if the adapter reports an import-order error.
 
@@ -77,7 +75,7 @@ The benchmark uses the upstream v2 branch. Check the license for that revision, 
 
 ## Interpret the results
 
-The SMILES and Molfile runners write two CSV files under `--out`. Compare methods in `summary.csv` and look up individual cases in `results.csv`. The published-dataset runner stores cases in SQLite and summarizes them in JSON. [Summarize a dataset run](dataset_xyz_benchmark/README.md#summarize-and-check-the-results)
+The SMILES and Molfile runners write two CSV files under `--out`. Compare methods in `summary.csv` and look up individual cases in `results.csv`. The five-dataset release provides per-case CSVs and a script to verify the figure. [Reproduce the frozen figure](dataset_xyz_benchmark/README.md#reproduce-the-figure-from-per-case-results)
 
 | Question | Fields | Interpretation |
 | --- | --- | --- |

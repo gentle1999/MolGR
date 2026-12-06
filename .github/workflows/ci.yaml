@@ -51,6 +51,36 @@ jobs:
           MOLGR_DOCS_URL: https://gentle1999.github.io/MolGR/
         run: bash scripts/ci_run_docs.sh mkdocs build --strict
 
+  benchmark-integration:
+    name: Benchmark method integrations (Linux, Py 3.10)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.10'
+      - uses: astral-sh/setup-uv@v9.0.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: benchmarks/uv.lock
+      - name: Install benchmark methods and test runner
+        run: |
+          # Fetch the locked, hash-verified artifacts from PyPI on hosted runners.
+          sed -Ei 's#https://(mirrors\.zju|mirror\.nju)\.edu\.cn/pypi/web/packages/#https://files.pythonhosted.org/packages/#g' benchmarks/uv.lock
+          bash scripts/benchmark_env.sh create
+          uv pip install --python .venv-benchmark pytest
+      - name: Run upstream method integrations
+        run: |
+          .venv-benchmark/bin/python -m pytest -o addopts='' -q -m benchmark_integration --junitxml=benchmark-tests.xml \
+            tests/test_arc_perceive_benchmark.py tests/test_yarp_benchmark.py \
+            tests/test_benchmark_runner_scoring.py tests/test_xyz2mol_tm_adapter.py
+          python - <<'PYTEST'
+          import xml.etree.ElementTree as ET
+          suites = ET.parse("benchmark-tests.xml").getroot().iter("testsuite")
+          if any(int(suite.attrib["skipped"]) for suite in suites):
+              raise SystemExit("Benchmark method integrations must run with all dependencies installed")
+          PYTEST
+
   lint:
     needs: get-metadata
     name: Lint (ubuntu-latest, Py 3.11)
@@ -210,11 +240,11 @@ jobs:
 
       - name: Run full suite with coverage
         if: env.TEST_SUITE == 'full'
-        run: uv run --no-sync --python ${{ matrix.python-version }} python -m pytest
+        run: uv run --no-sync --python ${{ matrix.python-version }} python -m pytest -m "not benchmark_integration"
 
       - name: Run standard suite with representative fixtures
         if: env.TEST_SUITE == 'standard'
-        run: uv run --no-sync --python ${{ matrix.python-version }} python -m pytest --no-cov -m "not exhaustive and not stress" --junitxml=pytest-results.xml
+        run: uv run --no-sync --python ${{ matrix.python-version }} python -m pytest --no-cov -m "not exhaustive and not stress and not benchmark_integration" --junitxml=pytest-results.xml
 
       - name: Report pytest module counts and timings
         if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('pytest-results.xml') != '' }}

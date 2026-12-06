@@ -12,7 +12,7 @@ uv run --no-sync python scripts/render_readme_hero.py
 
 ## Quickstart comparison grid
 
-The [JEGLOA grid](jegloa-grid.svg) gives the reference its own column. Each displayed graph retains the XYZ coordinates and all six explicit hydrogens. The RDKit panel shows the graph left after its error. The cell2mol v2 panel records that it returned no molecule.
+The [JEGLOA grid](jegloa-grid.svg) gives the reference its own column. Each displayed graph retains the XYZ coordinates and all six explicit hydrogens. The RDKit panel shows the graph left after its error. YARP’s first Lewis graph is drawn at the input coordinates in XYZ atom order. ARC and cell2mol v2 returned no molecule.
 
 Use the [benchmark environment](../../benchmarks/README.md) with rdkit-dof and all comparison methods installed. Follow the [reproduction guide](../../benchmarks/dataset_xyz_benchmark/README.md) to prepare `.local/datasets/benchmark-cases/tmqmg-corrected.sqlite`, then run this command from the repository root.
 

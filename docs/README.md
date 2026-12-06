@@ -8,7 +8,7 @@ To reconstruct a molecular graph from XYZ, supply coordinates for every atom, in
 
 ## Start
 
-- [Run the JEGLOA quickstart](../README.md#quickstart). Paste the complete coordinates, check the Ru formal charge and both Se–C bonds, and compare seven methods on the same structure.
+- [Run the JEGLOA quickstart](../README.md#quickstart). Paste the complete coordinates, check the Ru formal charge and both Se–C bonds, and compare nine implementations on the same structure.
 - [Follow the 338-S tutorial](tutorials/first-reconstruction.md). Reconstruct an Fe–Pd–Fe complex from XYZ and draw its 24 coordination bonds with rdkit-dof and view the result in a browser.
 
 <a id="how-to-guides"></a>
@@ -27,7 +27,7 @@ To reconstruct a molecular graph from XYZ, supply coordinates for every atom, in
 
 The [reconstruction model](explanation/reconstruction-model.md) explains how charge and multiplicity constrain the metal and ligand assignments. The [architecture overview](architecture/ALGORITHM_ARCHITECTURE.md) traces an input to the RDKit output. The [search and ranking rules](architecture/search-rules.md) describe retries and candidate selection.
 
-Use the [five-dataset results](benchmarks/results.md) to compare reference-graph matches and reconstruction time by molecule type. The [scoring protocol](../benchmarks/dataset_xyz_benchmark/protocol.md) defines eligibility and matches. The [reproduction guide](../benchmarks/dataset_xyz_benchmark/README.md) covers preparation, execution, and reporting.
+Use the [five-dataset results](benchmarks/results.md) to compare reference-graph matches and timing by chemical system. The [reproduction guide](../benchmarks/dataset_xyz_benchmark/README.md) covers data preparation, scoring and verification.
 
 <a id="reference"></a>
 

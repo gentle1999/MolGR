@@ -6,7 +6,9 @@ dependencies = [
     "ase",
     "cell2mol",
     "cosymlib>=0.11.1",
+    "cython==3.2.9",
     "huckelpy>=0.2.3",
+    "ipython",
     "matplotlib",
     "networkx>=3.1",
     "numpy>=1.26,<2",
@@ -16,8 +18,12 @@ dependencies = [
     "pyyaml>=6.0.3",
     "rdkit-dof",
     "scipy>=1.10.1",
+    "setuptools>=77",
+    "setuptools-scm>=8",
     "tqdm",
+    "xyz2mol-tm==0.1",
     "xyzgraph>=1.6.1",
+    "yarp==3.0.1",
 ]
 
 [tool.uv]
@@ -32,3 +38,5 @@ url = "https://mirrors.zju.edu.cn/pypi/web/simple"
 
 [tool.uv.sources]
 cell2mol = { git = "https://github.com/lcmd-epfl/cell2mol.git", rev = "v2" }
+xyz2mol-tm = { git = "https://github.com/jensengroup/xyz2mol_tm.git", rev = "db2734b084045ef895528c7a3d5040d38da23983" }
+yarp = { url = "https://github.com/Savoie-Research-Group/yarp/archive/refs/tags/v3.0.1.tar.gz" }

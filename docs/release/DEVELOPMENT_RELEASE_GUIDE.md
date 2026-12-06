@@ -16,18 +16,25 @@ See the [GitHub workflow](../../.github/workflows/ci.yaml) for the platform matr
 
 ## Queue a benchmark for the next stable release
 
-After all seven methods finish on all five datasets, set `commit` to the full measured SHA and set `cases` and `results` to the case-store and per-dataset result directories. The exporter checks case IDs, input hashes and source commits for all 35 runs and writes per-case CSVs, provenance, a summary and a separate checksum.
+For the five-dataset Top-k comparison, stage the verified ZIP and its SHA-256 sidecar. The full commit in the filename identifies the measured revision.
 
 ```bash
+commit=be425cfcfbce2bdcbeaf37411b920316a19d53e3
 out=.local/exports
+(cd "$out" && sha256sum -c "molgr-benchmark-$commit.zip.sha256")
+gh release create benchmark-next --draft --title "Frozen benchmark" --notes "$commit" \
+  "$out/molgr-benchmark-$commit.zip" "$out/molgr-benchmark-$commit.zip.sha256"
+```
+
+The next stable release job verifies and uploads both files, then renames the staging draft. The draft keeps the files accessible to repository writers until publication.
+
+For the earlier seven-method single-graph format, set `commit`, `cases` and `results` to that run’s revision and directories, then use its exporter.
+
+```bash
 python -m benchmarks.dataset_xyz_benchmark.freeze --commit "$commit" --out "$out" \
   --dataset geom-qm9 "$cases/qm9.sqlite" "$results/geom-qm9" \
   --dataset geom-drugs "$cases/drugs.sqlite" "$results/geom-drugs" \
   --dataset borylxat "$cases/borylxat.sqlite" "$results/borylxat" \
   --dataset tmqmg-corrected "$cases/tmqmg.sqlite" "$results/tmqmg-corrected" \
   --dataset bde "$cases/bde.sqlite" "$results/bde"
-gh release create benchmark-next --draft --title "Frozen benchmark" --notes "$commit" \
-  "$out/molgr-benchmark-$commit.zip" "$out/molgr-benchmark-$commit.zip.sha256"
 ```
-
-The next stable release job verifies and uploads both files, then renames the staging draft. The draft keeps the files accessible to repository writers until publication.

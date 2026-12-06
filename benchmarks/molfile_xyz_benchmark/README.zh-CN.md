@@ -13,7 +13,7 @@ python -m benchmarks.molfile_xyz_benchmark.run \
   --out benchmarks/_runs/molfile-demo
 ```
 
-在输出目录的 `results.csv` 中，同一个 `case_idx` 对应七种方法的七条记录。可以先看 `evaluator_decision` 比较各方法，再用 `error` 查看某次尝试的错误。`summary.csv` 按方法汇总数量和耗时。[CSV 字段与匹配率分母](../README.zh-CN.md#结果解读)
+在输出目录的 `results.csv` 中，同一个 `case_idx` 对应九种方法的九条记录。可以先看 `evaluator_decision` 比较各方法，再用 `error` 查看某次尝试的错误。`summary.csv` 按方法汇总数量和耗时。[CSV 字段与匹配率分母](../README.zh-CN.md#结果解读)
 
 ## 运行一组文件
 

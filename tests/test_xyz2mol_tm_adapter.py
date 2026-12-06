@@ -77,6 +77,7 @@ def test_missing_optional_dependency_is_skipped(monkeypatch):
     assert output.status == "skipped"
 
 
+@pytest.mark.benchmark_integration
 def test_upstream_reconstructs_metal_fixture():
     if importlib.util.find_spec("xyz2mol_tm") is None:
         pytest.skip("optional upstream package not installed")
