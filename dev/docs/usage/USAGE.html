@@ -629,6 +629,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#compare-electronic-assignments-for-one-structure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compare electronic assignments for one structure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#configure-a-call-independently" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1436,6 +1447,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#compare-electronic-assignments-for-one-structure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Compare electronic assignments for one structure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#configure-a-call-independently" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1496,6 +1518,19 @@
 <span class="p">)</span>
 </code></pre></div>
 <p>Both backends use the installed native extension. The postprocessing flags are independent of the charge and spin targets and the optional SMILES graph check.</p>
+<h2 id="compare-electronic-assignments-for-one-structure">Compare electronic assignments for one structure</h2>
+<p>For neutral doublet CuCl₂, inspect the formal charge and unpaired electron count assigned to copper in each of the first two candidates.</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">molgr</span><span class="w"> </span><span class="kn">import</span> <span class="n">xyz_to_rdmol_candidates</span>
+
+<span class="n">xyz</span> <span class="o">=</span> <span class="s2">&quot;3</span><span class="se">\n</span><span class="s2">CuCl2</span><span class="se">\n</span><span class="s2">Cl -2 0 0</span><span class="se">\n</span><span class="s2">Cu 0 0 0</span><span class="se">\n</span><span class="s2">Cl 2 0 0</span><span class="se">\n</span><span class="s2">&quot;</span>
+<span class="n">rows</span> <span class="o">=</span> <span class="n">xyz_to_rdmol_candidates</span><span class="p">(</span><span class="n">xyz</span><span class="p">,</span> <span class="n">total_charge</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">spin_multiplicity</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+                               <span class="n">top_k</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">return_score_details</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">mol</span><span class="p">,</span> <span class="n">details</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+    <span class="n">cu</span> <span class="o">=</span> <span class="n">details</span><span class="o">.</span><span class="n">trace</span><span class="o">.</span><span class="n">metal_states</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">details</span><span class="o">.</span><span class="n">rank</span><span class="p">,</span> <span class="n">cu</span><span class="o">.</span><span class="n">formal_charge</span><span class="p">,</span> <span class="n">cu</span><span class="o">.</span><span class="n">unpaired_electrons</span><span class="p">)</span>
+</code></pre></div>
+<p>The output is <code>1 2 1</code> followed by <code>2 1 0</code>. The first column is the rank. The other columns describe the electronic assignment to copper in that graph. By default each item is an RDKit molecule with coordinates. Set <code>return_score_details=True</code> to inspect its selection criteria.</p>
+<p><code>top_k</code> limits the number of distinct finalized graphs per frame. Use <code>next(rows, None)</code> for one candidate or <code>list(rows)</code> to keep the remaining candidates. The generator is single-pass. Call <code>rows.close()</code> if you stop early. Omit <code>top_k</code> to exhaust the valid distinct graphs in the search pool.</p>
 <h2 id="configure-a-call-independently">Configure a call independently</h2>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">molgr.config</span><span class="w"> </span><span class="kn">import</span> <span class="n">MolGRConfig</span>
@@ -1513,7 +1548,7 @@
     <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
 <span class="p">)</span>
 </code></pre></div>
-<p>Omitting <code>config</code> uses the mutable global <code>molgr.config.CONFIG</code>; an explicit instance keeps settings local to the call. See <a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/src/molgr/config.py">all configuration fields</a> and <a href="batches.html#process-based-parallelism">batch and multiprocessing settings</a>.</p>
+<p>Omitting <code>config</code> uses the mutable global <code>molgr.config.CONFIG</code>; an explicit instance keeps settings local to the call. See <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/src/molgr/config.py">all configuration fields</a> and <a href="batches.html#process-based-parallelism">batch and multiprocessing settings</a>.</p>
 <h2 id="smiles-and-explicit-hydrogens">SMILES and explicit hydrogens</h2>
 <p>Reconstruction returns an RDKit molecule with the input 3D coordinates and all explicit hydrogen atoms. SMILES strings and SDF files are derived exports. Each format and its writer settings determine which properties survive conversion.</p>
 <p>Set <code>config.interface.require_smiles_roundtrip = True</code> to validate successful outputs by writing and reading explicit-H SMILES with the installed RDKit. Use <code>molgr.mol_from_smiles()</code> to retain explicit hydrogen nodes and localized bond orders. For RDKit aromatic output, pass <code>kekulize=False</code> to both reconstruction and reading. Ordinary SMILES does not preserve 3D coordinates or all of MolGR's electronic-state information; retain the original Mol or export an appropriate structure file when geometry matters.</p>

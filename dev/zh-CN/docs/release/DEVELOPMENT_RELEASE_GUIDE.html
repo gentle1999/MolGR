@@ -1482,7 +1482,7 @@
 <p>在 GitHub Actions 手动运行 <strong>Build, Test, and Deploy</strong>，勾选 <code>build_release_wheels</code>，将 <code>release_tag</code> 留空。工作流构建并测试各平台的 wheel，完成后可在该次运行的 Artifacts 中下载检查。</p>
 <h2 id="恢复中断的正式发布">恢复中断的正式发布</h2>
 <p>如果正式 Release 已发布，但构建或上传中断，从 <code>main</code> 手动运行同一工作流，将 <code>release_tag</code> 设为该 Release 的实际标签。工作流会验证标签提交属于 <code>main</code> 的历史，且对应的 Release 已正式发布、目标为 <code>main</code>，随后从标签指向的提交重新构建并发布。</p>
-<p>各平台的构建矩阵和发布条件见<a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/.github/workflows/ci.yaml">GitHub 工作流</a>。</p>
+<p>各平台的构建矩阵和发布条件见<a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/.github/workflows/ci.yaml">GitHub 工作流</a>。</p>
 <h2 id="为下一次正式发布准备评测附件">为下一次正式发布准备评测附件</h2>
 <p>五套数据、七种方法均运行完成后，运行以下命令。其中 <code>commit</code> 是评测所用的完整 Git SHA，<code>cases</code> 和 <code>results</code> 分别指向输入库和逐数据集结果目录。导出程序核对 35 组结果的逐例覆盖、输入哈希与提交号，再写入逐例 CSV、环境记录、汇总表和独立校验文件。</p>
 <div class="highlight"><pre><span></span><code><span class="nv">out</span><span class="o">=</span>.local/exports

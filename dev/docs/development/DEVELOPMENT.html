@@ -1501,7 +1501,7 @@
 
 <h1 id="build-and-test">Build and test</h1>
 <h2 id="build-prerequisites">Build prerequisites</h2>
-<p>A source build requires uv, CMake 3.15 or later, a C++17 compiler, and development headers for the selected Python interpreter. The build reads the Open Babel headers and libraries from the installed Python package. See the <a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/pyproject.toml">platform-specific build dependencies</a>.</p>
+<p>A source build requires uv, CMake 3.15 or later, a C++17 compiler, and development headers for the selected Python interpreter. The build reads the Open Babel headers and libraries from the installed Python package. See the <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/pyproject.toml">platform-specific build dependencies</a>.</p>
 <p>From the repository root, install the development dependencies, build the editable extension against that environment, and check that Python can load it.</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>sync<span class="w"> </span>--dev<span class="w"> </span>--no-install-project
 uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.<span class="w"> </span>--no-build-isolation
@@ -1520,7 +1520,7 @@ uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> <
 <p>From the repository root, run the following command. uv installs the locked documentation dependencies in an isolated Python 3.11 environment. The site uses the existing figures.</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>--isolated<span class="w"> </span>--locked<span class="w"> </span>--only-group<span class="w"> </span>docs<span class="w"> </span>--python<span class="w"> </span><span class="m">3</span>.11<span class="w"> </span>mkdocs<span class="w"> </span>serve
 </code></pre></div>
-<p>Open the address printed in the terminal. For a new page, add the English file to <code>nav</code> in <a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/mkdocs.yml">mkdocs.yml</a> and place its translation alongside it as <code>name.zh-CN.md</code>. Before submitting, run <code>uv run --isolated --locked --only-group docs --python 3.11 mkdocs build --strict</code> to check navigation and links.</p>
+<p>Open the address printed in the terminal. For a new page, add the English file to <code>nav</code> in <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/mkdocs.yml">mkdocs.yml</a> and place its translation alongside it as <code>name.zh-CN.md</code>. Before submitting, run <code>uv run --isolated --locked --only-group docs --python 3.11 mkdocs build --strict</code> to check navigation and links.</p>
 <h2 id="publish-the-documentation">Publish the documentation</h2>
 <p>Pull requests targeting <code>main</code> or <code>develop</code> run a strict build of both languages. Use the version selector in the header to switch versions and the language menu to switch languages within a version.</p>
 <table>
@@ -1556,7 +1556,7 @@ uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> <
 </table>
 <p>Select <strong>Baseline</strong> in the version menu for the original bilingual documentation. The menu shows the short commit ID. The site’s root <code>versions.json</code> records the full Git SHA in <code>properties.commit</code>. A delayed deployment or retry uses the same original commit.</p>
 <p>The site root opens <code>dev/</code> until the first stable release snapshot, then opens <code>latest/</code>. Cite the baseline API at <code>baseline/docs/reference/api.html</code>. For a stable release, replace <code>baseline</code> with the full tag. Source links point to the commit used for each build. For software releases predating the baseline, see the <a href="https://github.com/gentle1999/MolGR/tags">Git tags</a>.</p>
-<p>For initial setup, select <strong>GitHub Actions</strong> under <strong>Settings → Pages → Build and deployment → Source</strong>. If the <code>github-pages</code> environment restricts deployments, allow <code>main</code> and stable release tags. To retry, open <strong>Actions → Documentation → Run workflow</strong> on <code>main</code>. Leave <code>release_tag</code> empty to refresh development docs, or enter a published stable tag to recover that deployment. Retries reuse the archived snapshot. <a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/.github/workflows/docs.yml">Documentation workflow</a></p>
+<p>For initial setup, select <strong>GitHub Actions</strong> under <strong>Settings → Pages → Build and deployment → Source</strong>. If the <code>github-pages</code> environment restricts deployments, allow <code>main</code> and stable release tags. To retry, open <strong>Actions → Documentation → Run workflow</strong> on <code>main</code>. Leave <code>release_tag</code> empty to refresh development docs, or enter a published stable tag to recover that deployment. Retries reuse the archived snapshot. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/.github/workflows/docs.yml">Documentation workflow</a></p>
 
 
 

@@ -1510,7 +1510,7 @@
 <div class="highlight"><pre><span></span><code>bash<span class="w"> </span>scripts/benchmark_env.sh<span class="w"> </span>create
 <span class="nb">source</span><span class="w"> </span>.venv-benchmark/bin/activate
 </code></pre></div>
-<p>默认环境位于 <code>.venv-benchmark</code>，脚本默认使用 <code>python3.10</code>。MolGR 本身支持 Python 3.8 及以上；评测环境使用 Python 3.10 或 3.11，并限制 NumPy 低于 2，以兼容 xyzgraph、cell2mol 和 cosymlib。<a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/benchmarks/pyproject.toml">评测依赖</a> · <a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/benchmarks/uv.lock">锁定版本</a></p>
+<p>默认环境位于 <code>.venv-benchmark</code>，脚本默认使用 <code>python3.10</code>。MolGR 本身支持 Python 3.8 及以上；评测环境使用 Python 3.10 或 3.11，并限制 NumPy 低于 2，以兼容 xyzgraph、cell2mol 和 cosymlib。<a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/benchmarks/pyproject.toml">评测依赖</a> · <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/benchmarks/uv.lock">锁定版本</a></p>
 <details class="rule">
 <summary>用 uv 运行单条命令或切换当前终端</summary>
 <p>单次调用可用脚本的 <code>run</code> 入口。例如，查看 SMILES 运行器的参数：</p>
@@ -1523,7 +1523,7 @@ uv<span class="w"> </span>run<span class="w"> </span>--frozen<span class="w"> </
 </code></pre></div>
 </details>
 <h2 id="可用方法">可用方法</h2>
-<p>SMILES 和 Molfile 入口对每个样本依次运行注册的方法。发布数据集入口每次用 <code>--method</code> 选择一种。要核对 MolGR 两个后端，可在同一输入库上分别运行 <code>molgr_cpp</code> 和 <code>molgr_fallback</code>。<a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/benchmarks/smiles_xyz_benchmark/methods/__init__.py">共享方法注册表</a></p>
+<p>SMILES 和 Molfile 入口对每个样本依次运行注册的方法。发布数据集入口每次用 <code>--method</code> 选择一种。要核对 MolGR 两个后端，可在同一输入库上分别运行 <code>molgr_cpp</code> 和 <code>molgr_fallback</code>。<a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/benchmarks/smiles_xyz_benchmark/methods/__init__.py">共享方法注册表</a></p>
 <table>
 <thead>
 <tr>

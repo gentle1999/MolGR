@@ -668,7 +668,23 @@
   
 </li>
         
-          <li class="md-nav__item">
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#批量获取每个结构的前-k-个候选" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        批量获取每个结构的前 k 个候选
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#多进程并行" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -676,11 +692,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -1453,7 +1464,23 @@
   
 </li>
         
-          <li class="md-nav__item">
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#批量获取每个结构的前-k-个候选" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        批量获取每个结构的前 k 个候选
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#多进程并行" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1461,11 +1488,6 @@
       
     </span>
   </a>
-  
-</li>
-        
-      </ul>
-    </nav>
   
 </li>
       
@@ -1540,7 +1562,27 @@
             <span class="k">else</span><span class="p">:</span>
                 <span class="n">writer</span><span class="o">.</span><span class="n">writerow</span><span class="p">([</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span> <span class="n">status</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">status</span><span class="o">.</span><span class="n">code</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">status</span><span class="o">.</span><span class="n">message</span><span class="p">])</span>
 </code></pre></div>
-<h3 id="多进程并行">多进程并行</h3>
+<h2 id="批量获取每个结构的前-k-个候选">批量获取每个结构的前 k 个候选</h2>
+<p>使用 <code>iter_xyz_to_rdmol_candidates_batch</code>，为每个请求取得按 MolGR 判据排序的 RDKit 分子列表。下面的批次同时包含铜配合物和氯离子。</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">molgr</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReconstructionBatchRequest</span><span class="p">,</span> <span class="n">iter_xyz_to_rdmol_candidates_batch</span>
+
+<span class="n">cucl2</span> <span class="o">=</span> <span class="s2">&quot;3</span><span class="se">\n</span><span class="s2">CuCl2</span><span class="se">\n</span><span class="s2">Cl -2 0 0</span><span class="se">\n</span><span class="s2">Cu 0 0 0</span><span class="se">\n</span><span class="s2">Cl 2 0 0</span><span class="se">\n</span><span class="s2">&quot;</span>
+<span class="n">chloride</span> <span class="o">=</span> <span class="s2">&quot;1</span><span class="se">\n</span><span class="s2">chloride</span><span class="se">\n</span><span class="s2">Cl 0 0 0</span><span class="se">\n</span><span class="s2">&quot;</span>
+<span class="n">requests</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="n">ReconstructionBatchRequest</span><span class="p">(</span><span class="n">cucl2</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">request_id</span><span class="o">=</span><span class="s2">&quot;CuCl2&quot;</span><span class="p">),</span>
+    <span class="n">ReconstructionBatchRequest</span><span class="p">(</span><span class="n">chloride</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">request_id</span><span class="o">=</span><span class="s2">&quot;Cl&quot;</span><span class="p">),</span>
+<span class="p">]</span>
+<span class="k">for</span> <span class="n">request</span><span class="p">,</span> <span class="n">candidates</span><span class="p">,</span> <span class="n">status</span> <span class="ow">in</span> <span class="n">iter_xyz_to_rdmol_candidates_batch</span><span class="p">(</span>
+    <span class="n">requests</span><span class="p">,</span> <span class="n">top_k</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">ordered</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">):</span>
+    <span class="k">if</span> <span class="n">status</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span> <span class="n">status</span><span class="o">.</span><span class="n">code</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">status</span><span class="o">.</span><span class="n">message</span><span class="p">)</span>
+        <span class="k">continue</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">))</span>
+</code></pre></div>
+<p>预期输出为 <code>CuCl2 2</code> 和 <code>Cl 1</code>。每个结构独立计数，重复或未通过后处理的图会跳过。有些结构只有一个有效候选。若一张有效图都没有，返回空列表和该请求的诊断。</p>
+<p>默认使用 C++ 工作池并行搜索各帧的候选池。取出一帧时逐名完成排序、RDKit 后处理和去重，凑满 <code>top_k</code> 或候选耗尽后交付整帧列表。上例中的 <code>ordered=True</code> 控制帧的返回顺序。需要逐名诊断时，传入 <code>return_score_details=True</code>，按 <code>for mol, details in candidates</code> 解包。</p>
+<h2 id="多进程并行">多进程并行</h2>
 <p>Windows 下 <code>config.cpp_backend.max_threads</code> 默认为 <code>1</code>，并非强制上限；显式传入批处理 <code>max_workers</code> 会优先于该配置。在 Windows、Linux 和 macOS 上，都可以通过多个进程并行处理，同时让每个进程内的 MolGR 保持单线程。</p>
 <p>将以下代码保存为 <code>.py</code> 文件后运行。worker 函数需要定义在模块顶层，创建进程池的代码必须放在 <code>__main__</code> 保护块内。将示例请求替换为实际 XYZ 输入及各自的电荷、多重度。</p>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">multiprocessing</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mp</span>

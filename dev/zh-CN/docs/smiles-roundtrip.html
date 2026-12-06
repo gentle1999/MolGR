@@ -1566,11 +1566,11 @@
 <p>同一个结构可以有多种共振画法。若读回时某条键的键级改变，即使两种画法共振等价，仍会影响往返校验。要比较两个独立来源的分子图，可使用<a href="evaluator-contract.html">图等价判定</a>。</p>
 <details class="rule">
 <summary>为什么一些金属配位在输出中写成普通键？</summary>
-<p>MolGR 根据当前 RDKit 的元素价态表处理部分金属受体，使最终表示能通过 RDKit 的价态检查。例如，对于需要转换的受体，一条给体→金属的配位单键可写成普通单键，同时给体形式电荷增加 1、金属形式电荷减少 1。总电荷守恒，金属上的形式电荷取决于所用画法。往返校验核对的是处理后的这张图。<a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/tests/test_smiles_roundtrip.py">配位表示与读回的回归测试</a></p>
+<p>MolGR 根据当前 RDKit 的元素价态表处理部分金属受体，使最终表示能通过 RDKit 的价态检查。例如，对于需要转换的受体，一条给体→金属的配位单键可写成普通单键，同时给体形式电荷增加 1、金属形式电荷减少 1。总电荷守恒，金属上的形式电荷取决于所用画法。往返校验核对的是处理后的这张图。<a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/tests/test_smiles_roundtrip.py">配位表示与读回的回归测试</a></p>
 </details>
 <h2 id="校验失败时">校验失败时</h2>
 <p>直接调用读取或校验函数会抛出 <code>molgr.SmilesRoundtripError</code>。<code>str(error)</code> 给出原因；若检测到原子字段改变，<code>error.details</code> 可包含从 1 开始的源原子编号、字段名及前后值。</p>
-<p>启用自动校验后，单图接口按默认失败策略通过 <code>ReconstructionError.diagnostics</code> 报告校验失败，代码为 <code>SMILES_ROUNDTRIP_FAILED</code>，阶段为 <code>rdkit.smiles_roundtrip</code>。多候选接口会跳过未通过校验的图，继续查找后续候选。批处理默认把诊断放入失败项的 <code>status</code>，并继续处理其他请求。标记为 <code>suspicious_fallback</code> 的回退图需要单独复核。<a href="reference/api.html#诊断与失败策略">重建 API</a> · <a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/src/molgr/utils/smiles.py">读写与校验实现</a></p>
+<p>启用自动校验后，单图接口按默认失败策略通过 <code>ReconstructionError.diagnostics</code> 报告校验失败，代码为 <code>SMILES_ROUNDTRIP_FAILED</code>，阶段为 <code>rdkit.smiles_roundtrip</code>。多候选接口会跳过未通过校验的图，继续查找后续候选。批处理默认把诊断放入失败项的 <code>status</code>，并继续处理其他请求。标记为 <code>suspicious_fallback</code> 的回退图需要单独复核。<a href="reference/api.html#诊断与失败策略">重建 API</a> · <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/src/molgr/utils/smiles.py">读写与校验实现</a></p>
 
 
 

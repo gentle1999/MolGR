@@ -1493,16 +1493,16 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.smiles_xyz_be
 CCO
 c1ccccc1
 </code></pre></div>
-<p>The optional header can be <code>smiles</code>, <code>canonicalsmiles</code>, or <code>canonicalsmi</code>. A first line of <code>general</code> can precede any of these headers. The runner skips headers and empty lines before applying <code>--limit</code>. <a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/tests/test_cases.csv">Example input</a></p>
+<p>The optional header can be <code>smiles</code>, <code>canonicalsmiles</code>, or <code>canonicalsmi</code>. A first line of <code>general</code> can precede any of these headers. The runner skips headers and empty lines before applying <code>--limit</code>. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/tests/test_cases.csv">Example input</a></p>
 <h2 id="coordinates-and-reference-graph">Coordinates and reference graph</h2>
 <ol>
 <li>RDKit reads the SMILES, retains the original molecule as the reference, and generates canonical SMILES for the results table.</li>
 <li>It adds explicit hydrogens, embeds a 3D conformer with a fixed random seed, and optimizes the coordinates with the universal force field (UFF).</li>
-<li>The runner derives total formal charge and radical-electron count from the hydrogen-complete graph and supplies XYZ to the methods. If preparation fails, each method receives a <code>skipped</code> record. <a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/scripts/molgr_cases_smiles_csv.py">Input preparation</a></li>
+<li>The runner derives total formal charge and radical-electron count from the hydrogen-complete graph and supplies XYZ to the methods. If preparation fails, each method receives a <code>skipped</code> record. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/scripts/molgr_cases_smiles_csv.py">Input preparation</a></li>
 </ol>
 <details class="rule">
 <summary>Compare runs or measure MolGR C++ batch throughput</summary>
-<p>Use the same inputs, entry limit, registry, and dependency lockfile. Record the Git commit and write each run to a separate output directory. By default, cases run serially while MolGR C++ can parallelize within a molecule. Add <code>--jobs N</code> with N greater than one to schedule cases through native batching. <a href="https://github.com/gentle1999/MolGR/blob/be425cfcfbce2bdcbeaf37411b920316a19d53e3/benchmarks/uv.lock">Benchmark lockfile</a></p>
+<p>Use the same inputs, entry limit, registry, and dependency lockfile. Record the Git commit and write each run to a separate output directory. By default, cases run serially while MolGR C++ can parallelize within a molecule. Add <code>--jobs N</code> with N greater than one to schedule cases through native batching. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/benchmarks/uv.lock">Benchmark lockfile</a></p>
 </details>
 
 
