@@ -868,34 +868,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../dataset_xyz_benchmark/protocol.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Scoring protocol
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../dataset_xyz_benchmark/index.html" class="md-nav__link">
         
   
@@ -1478,7 +1450,7 @@
 
 
 <h1 id="benchmark-reconstruction-from-molfile-or-sdf">Benchmark reconstruction from Molfile or SDF</h1>
-<p>Reconstruct from the coordinates already in a molecular file, then compare the result with its stored graph. The example uses a metal complex from the <a href="https://github.com/gentle1999/MolGR/tree/93a5766a3ec06426b5d6b91656c44cdb66b94daf/tests/data/sdf">fixture directory</a>. <a href="../../zh-CN/benchmarks/molfile_xyz_benchmark/index.html">简体中文</a></p>
+<p>Reconstruct from the coordinates already in a molecular file, then compare the result with its stored graph. The example uses a metal complex from the <a href="https://github.com/gentle1999/MolGR/tree/f7f8aa007957bd467218062aad5455ae93db9be3/tests/data/sdf">fixture directory</a>. <a href="../../zh-CN/benchmarks/molfile_xyz_benchmark/index.html">简体中文</a></p>
 <h2 id="run-one-structure">Run one structure</h2>
 <p>From the repository root, activate the <a href="../index.html#environment">benchmark environment</a> and run the molybdenum complex <code>MoNNMo.sdf</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span>.venv-benchmark/bin/activate
@@ -1486,7 +1458,7 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.molfile_xyz_b
 <span class="w">  </span>--input<span class="w"> </span>tests/data/sdf/MoNNMo.sdf<span class="w"> </span>--limit<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--out<span class="w"> </span>benchmarks/_runs/molfile-demo
 </code></pre></div>
-<p>In the output directory, <code>results.csv</code> has seven rows for the same <code>case_idx</code>, one per method. Read <code>evaluator_decision</code> for the outcome and <code>error</code> for details of a failed attempt. The file <code>summary.csv</code> groups counts and timings by method. <a href="../index.html#interpret-the-results">CSV fields and denominators</a></p>
+<p>In the output directory, <code>results.csv</code> has nine rows for the same <code>case_idx</code>, one per method. Read <code>evaluator_decision</code> for the outcome and <code>error</code> for details of a failed attempt. The file <code>summary.csv</code> groups counts and timings by method. <a href="../index.html#interpret-the-results">CSV fields and denominators</a></p>
 <h2 id="run-a-directory-of-files">Run a directory of files</h2>
 <p>Set <code>--input</code> to a directory to scan it recursively. The runner collects <code>.mol</code>, <code>.molfile</code>, and <code>.sdf</code> files, sorts by path, then applies <code>--limit</code>. This example takes up to five files.</p>
 <div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>benchmarks.molfile_xyz_benchmark.run<span class="w"> </span><span class="se">\</span>
@@ -1498,7 +1470,7 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.molfile_xyz_b
 <ol>
 <li>RDKit reads the source molecule, preserves explicit hydrogens, and checks for conformer coordinates. The reader uses <code>sanitize=False</code>, <code>removeHs=False</code>, and <code>strictParsing=False</code>.</li>
 <li>The runner derives total formal charge and radical-electron count from the source and converts its coordinates to XYZ. Each method reconstructs from those coordinates. The RDKit graph from the same file is the reference.</li>
-<li>An unreadable file or missing conformer produces a <code>skipped</code> record for each method. Look up the case ID in the per-case results for the reason. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/scripts/molgr_cases_molfile.py">Input preparation</a></li>
+<li>An unreadable file or missing conformer produces a <code>skipped</code> record for each method. Look up the case ID in the per-case results for the reason. <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/scripts/molgr_cases_molfile.py">Input preparation</a></li>
 </ol>
 
 

@@ -863,34 +863,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../benchmarks/dataset_xyz_benchmark/protocol.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Scoring protocol
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../benchmarks/dataset_xyz_benchmark/index.html" class="md-nav__link">
         
   
@@ -1659,7 +1631,7 @@
 <p><a href="../index.html#reference">Reference</a> · <a href="../../zh-CN/docs/reference/api.html">简体中文</a></p>
 <p>Use <code>xyz_to_rdmol</code> for one XYZ frame and <code>iter_xyz_to_rdmol_batch</code> for a finite collection. Both take coordinates, total charge and spin multiplicity. A successful reconstruction returns an RDKit molecule with a 3D conformer. <a href="../tutorials/first-reconstruction.html">338-S reconstruction tutorial</a></p>
 <h2 id="single-molecule-reconstruction">Single-molecule reconstruction</h2>
-<p>Import <code>xyz_to_rdmol</code> from <code>molgr.interface</code>. Options after <code>*</code> are keyword-only. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/src/molgr/interface.py">Implementation</a></p>
+<p>Import <code>xyz_to_rdmol</code> from <code>molgr.interface</code>. Options after <code>*</code> are keyword-only. <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/src/molgr/interface.py">Implementation</a></p>
 <div class="highlight"><pre><span></span><code>xyz_to_rdmol(xyz_block, total_charge=0, spin_multiplicity=1, *,
              backend=&quot;cpp&quot;, make_dative_bonds=True,
              make_stereochemistry=True, kekulize=True, config=None) -&gt; Chem.Mol
@@ -1749,7 +1721,7 @@
 4
 </code></pre></div>
 <p>With <code>make_dative_bonds=False</code> the same input returns five atoms and zero bonds. To apply coordination separately, call <code>molgr.make_dative_bond(rdmol, extra_tolerance=None, *, config=None)</code> with a Lewis graph, explicit hydrogen atoms, electronic assignments and a conformer in ångströms. Metal-containing graphs are edited on a copy. A metal-free input returns the original object.</p>
-<p>A nitrile donates along its outward bond axis, a phosphine through the open face of its pyramid, and an ether can donate along either of two directions. Metals competing for the same direction are ranked by alignment, then distance. An explicit <code>extra_tolerance</code> (Å) overrides the configured distance tolerance. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/src/molgr/utils/post_process.py">Coordination implementation</a></p>
+<p>A nitrile donates along its outward bond axis, a phosphine through the open face of its pyramid, and an ether can donate along either of two directions. Metals competing for the same direction are ranked by alignment, then distance. An explicit <code>extra_tolerance</code> (Å) overrides the configured distance tolerance. <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/src/molgr/utils/post_process.py">Coordination implementation</a></p>
 <h2 id="ranked-candidates">Ranked candidates</h2>
 <p>Import <code>xyz_to_rdmol_candidates</code> from <code>molgr</code> or <code>molgr.interface</code>. It accepts the single-molecule inputs and post-processing options. The default result is a single-pass generator of RDKit molecules. The call searches the candidate pool and selects the initial winner in the chosen backend (C++ by default). Each iteration advances the ranking and exports raw graphs until RDKit post-processing yields a distinct valid graph. Both backends stop advancing at the requested number of accepted graphs. Call <code>graphs.close()</code> to release a partially consumed pool. Use <code>next(graphs, None)</code> for the first graph or <code>list(graphs)</code> to keep the remaining results for indexing. With <code>return_score_details=True</code> each item is a <code>RankedCandidate</code> named tuple that unpacks as <code>(mol, details)</code>. Both backends return the same frozen <code>CandidateScoreDetails</code> dataclass. Read its fields by attribute or export its nested records with <code>dataclasses.asdict(details)</code>. Scoring records also support read-only access by key.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">molgr</span><span class="w"> </span><span class="kn">import</span> <span class="n">xyz_to_rdmol_candidates</span>
@@ -1777,7 +1749,7 @@
 <li>During iteration, Python converts raw graphs to RDKit in that order, finalizes each graph and deduplicates the indexed bonds, bond orders, charges and electron labels. Only a distinct, accepted graph consumes an output rank. Iteration stops after k accepted graphs or the end of the pool. If every graph is rejected, the generator yields nothing.</li>
 </ol>
 <p>Both backends use fixed keys within each metal assignment group and preserve the original order for complete ties. Without diagnostics, C++ first finds the best member of each group and sorts the remainder when a replacement is needed. Python and C++ with diagnostics prepare the order within each group up front. C++ caches geometry, local conflicts, ligand structure and energy as needed. Within one reconstruction, Python caches each finalized ligand’s organic key and indexed graph key for use by metal assignments sharing that ligand and by score export. When a representative survives several rounds, Python also reuses geometric sites identified on its fixed graph and metal assignment. Whether those sites have a supporting partner, and the resulting conflict count, are evaluated against the representatives in each round. Removing the winner promotes the next member of its group. When only one group remains, graph-only requests follow its stored order directly. Requests for diagnostics still evaluate the cross-group terms for that round. In the zero-based cross-group key, position 0 includes partner-dependent conflicts, and positions 3–7 and 9 are deficits from current pool maxima. These terms are updated each round. Positions 1, 2, 8 and 10–12 are fixed for the same candidate. Each replacement representative looks up its own ligand state in the first-round charge references and can reuse that comparison in later rounds.</p>
-<p>For the ABAGAM palladium fixture, the default search yields nine distinct graphs. The first three come from raw rounds 1, 2 and 5, so consuming <code>top_k=3</code> only finalizes the first five raw graphs. The organic force-field scores of ranks 1 and 9 both round to 766.14. Recovering their order requires the other selection terms. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/tests/data/tmqmg/reconstruction/ABAGAM.xyz">ABAGAM coordinates</a></p>
+<p>For the ABAGAM palladium fixture, the default search yields nine distinct graphs. The first three come from raw rounds 1, 2 and 5, so consuming <code>top_k=3</code> only finalizes the first five raw graphs. The organic force-field scores of ranks 1 and 9 both round to 766.14. Recovering their order requires the other selection terms. <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/tests/data/tmqmg/reconstruction/ABAGAM.xyz">ABAGAM coordinates</a></p>
 <table>
 <thead>
 <tr>
@@ -1899,13 +1871,13 @@ iter_xyz_to_rdmol_batch(requests, *, backend=&quot;cpp&quot;, max_workers=None,
 </tbody>
 </table>
 <p><code>item.as_dict()</code> returns the three fields with their original Python objects. <code>item.as_pair()</code> returns only the request and molecule. Check the status before using this pair.</p>
-<p>Iteration checks batch-wide arguments first. An unsupported backend, nonpositive worker count or queue size, or a request sequence of the wrong length can raise <code>ValueError</code>. The <code>raise_on_error</code> option controls individual reconstruction failures. Python processes the requests in input order. Calling either entry point in a forked child after the parent imported MolGR raises <code>RuntimeError</code>; use the multiprocessing <code>spawn</code> start method. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/src/molgr/batch.py">Batch implementation</a></p>
+<p>Iteration checks batch-wide arguments first. An unsupported backend, nonpositive worker count or queue size, or a request sequence of the wrong length can raise <code>ValueError</code>. The <code>raise_on_error</code> option controls individual reconstruction failures. Python processes the requests in input order. Calling either entry point in a forked child after the parent imported MolGR raises <code>RuntimeError</code>; use the multiprocessing <code>spawn</code> start method. <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/src/molgr/batch.py">Batch implementation</a></p>
 <h3 id="ranked-batch-reconstruction">Ranked batch reconstruction</h3>
 <p>Import <code>iter_xyz_to_rdmol_candidates_batch</code> from <code>molgr</code>. It takes the single-graph batch inputs, scheduling and finalization options, plus <code>top_k=None</code> and <code>return_score_details=False</code>. The iterator yields <code>RankedBatchResult(input, candidates, status)</code>. Each request has a list of <code>Chem.Mol</code> objects or, with score details enabled, <code>RankedCandidate</code> records. A failure yields an empty list and diagnostics. Set <code>raise_on_error=True</code> to raise with the failed request attached. <a href="../usage/batches.html#get-the-top-k-candidates-for-each-structure">Ranked batch example</a></p>
 <h2 id="configuration-defaults">Configuration defaults</h2>
 <p>Import <code>MolGRConfig</code> from <code>molgr</code> or <code>molgr.config</code>. Pass a separate instance to
 keep settings local to a call. For example, set <code>config.cpp_backend.max_threads = 1</code> on a new instance and pass <code>config=config</code> to limit native threads for that call. Complete definitions are in
-<a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/src/molgr/config.py">config.py</a>; the groups below list every configuration field.</p>
+<a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/src/molgr/config.py">config.py</a>; the groups below list every configuration field.</p>
 <details class="rule">
 <summary>Resonance search · <code>resonance</code></summary>
 <p><code>config.resonance</code> · <code>ResonanceConfig</code></p>
@@ -2277,7 +2249,7 @@ keep settings local to a call. For example, set <code>config.cpp_backend.max_thr
 <code>ReconstructionDiagnostics</code> contains <code>code</code>, <code>stage</code>, <code>backend</code>, <code>message</code>,
 <code>counts</code>, <code>details</code>, <code>cause_type</code>, and <code>cause_message</code>. Use <code>.as_dict()</code> or</p>
 <p>For metal scoring diagnostics, consult the <a href="../architecture/search-rules.html#rule-index">rule index</a>. For example, <a href="../architecture/search-rules.html#rule-cyclic-rpn2"><code>metal_pyramidal_pn_geometry_conflict_count</code></a> records a geometry conflict in cyclic RPN₂.
-<code>.as_json()</code> to serialize it. Definitions are in <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/src/molgr/diagnostics.py">diagnostics.py</a>.</p>
+<code>.as_json()</code> to serialize it. Definitions are in <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/src/molgr/diagnostics.py">diagnostics.py</a>.</p>
 <table>
 <thead>
 <tr>
@@ -2346,7 +2318,7 @@ parameters. See the <a href="../evaluator-contract.html">evaluator reference</a>
 <p>Install with <code>pip install molgr</code>. The package requires Python ≥3.8; the CI matrix
 covers Python 3.8–3.14 on Linux, macOS, and Windows. Runtime dependencies include
 RDKit, NumPy, and Open Babel. Python 3.8–3.9 use <code>openbabel-wheel</code>; Python ≥3.10
-uses <code>openbabel&gt;=3.2.0</code>. Exact constraints are in <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/pyproject.toml">pyproject.toml</a>.
+uses <code>openbabel&gt;=3.2.0</code>. Exact constraints are in <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/pyproject.toml">pyproject.toml</a>.
 Both backends require the native MolGR extension and Open Babel. The Python
 backend is a reference implementation, not a compilation-free installation option.</p>
 <p>Compatible wheels avoid local compilation. Source installation requires the

@@ -974,34 +974,6 @@
   
   
     <li class="md-nav__item">
-      <a href="benchmarks/dataset_xyz_benchmark/protocol.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Scoring protocol
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="benchmarks/dataset_xyz_benchmark/index.html" class="md-nav__link">
         
   
@@ -1549,7 +1521,7 @@
 <img alt="Typing" src="https://img.shields.io/badge/typing-PEP%20561%20typed-2F74C0" />
 <img alt="Languages" src="https://img.shields.io/badge/languages-Python%20%7C%20C%2B%2B-00599C" />
 <img alt="Ruff" src="https://img.shields.io/badge/lint%20%26%20format-Ruff-D7FF64?logo=ruff&amp;logoColor=261230" />
-<a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--2.0-blue.svg" /></a></p>
+<a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--2.0-blue.svg" /></a></p>
 <p><a href="zh-CN/index.html">简体中文</a> · <a href="docs/index.html">Documentation</a> · <a href="#quickstart">Quickstart</a> · <a href="docs/tutorials/first-reconstruction.html">Examples</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#citation">Citation</a></p>
 <h2 id="overview">Overview</h2>
 <p>MolGR infers initial connectivity from interatomic distances and covalent radii, then assigns initial bond orders using local geometry and functional group patterns. Starting from this graph, MolGR adjusts bond orders, formal charges, and unpaired electron assignments and explores resonance forms along conjugated systems to generate and screen candidate molecular graphs. For metal complexes, it scores each candidate metal electronic state together with its corresponding ligand structures.</p>
@@ -1594,11 +1566,11 @@
 Se-C bonds: 2
 </code></pre></div>
 <p><img alt="The JEGLOA reference structure is on the left and the reconstruction results for each method are on the right." src="docs/assets/jegloa-grid.svg" /></p>
-<p>The JEGLOA reference structure is on the left and the reconstruction results for each method are on the right.</p>
 <p>Coordinates are from tmQMg (Kneiding et al.). The reference is the JEGLOA Lewis graph in tmQMg-Corrected v2026-11-23. <a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md">JEGLOA reference and structural evidence</a> · <a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md">Data credits and licenses</a> · <a href="benchmarks/dataset_xyz_benchmark/index.html">Benchmark settings</a></p>
 <h2 id="benchmarks">Benchmarks</h2>
-<p><a href="docs/assets/benchmark.svg"><img alt="Reference-graph match rates, reconstruction outcomes and runtime distributions for seven methods across five datasets" src="docs/assets/benchmark.svg" /></a></p>
-<p>The benchmark used MolGR commit <code>0714b6e</code>. All seven methods processed the same 560,384 structures. <a href="docs/benchmarks/results.html">Compare all seven methods and locate the frozen data</a></p>
+<p><a href="docs/assets/benchmark.svg"><img alt="Top-k reference-graph match rates, reconstruction outcomes and end-to-end times for nine implementations across five datasets" src="docs/assets/benchmark.svg" /></a></p>
+<p>Across five datasets (560,384 eligible structures), MolGR C++ matched the reference graph for 99.668% of inputs at Top-1 and 99.715% at Top-10. Top-k counts each input once if any of its first <em>k</em> candidates matches. The denominator includes every eligible input. The outcome bar counts a match among the returned candidates as Match, a reconstruction timeout with no candidate as Timeout, and all other inputs as No match. A dash at Top-3, Top-5 or Top-10 marks a single-graph interface.</p>
+<p>P50, P95 and the box plots include every call with a recorded reconstruction time, including calls that returned no graph. Reconstruction timeouts count as 10,000 ms. Reference scoring is timed separately. Bold method names identify the two MolGR backends. Within each dataset and in the pooled results, the highest unrounded match rate in each Top-k column is bold and underlined, including ties. <a href="docs/benchmarks/results.html">Benchmark results and scoring details</a> · <a href="benchmarks/index.html#available-methods">Methods and upstream projects</a></p>
 <h2 id="documentation">Documentation</h2>
 <ul>
 <li><a href="docs/tutorials/first-reconstruction.html">Start</a> — render the Fe–Pd–Fe complex with rdkit-dof and inspect its coordination bonds.</li>
@@ -1608,7 +1580,7 @@ Se-C bonds: 2
 </ul>
 <h2 id="citation">Citation</h2>
 <p>We are preparing a MolGR preprint for submission to ChemRxiv.</p>
-<p>Cite the software as <strong>Miao-jiong Tang and Ying-zi Luo, <em>MolGR (Molecular Graph Reconstructor)</em></strong>, with the release tag or commit used in your work. For benchmark comparisons, also cite the dataset releases listed in the protocol and report the reconstruction and comparison time limits. <a href="https://github.com/gentle1999/MolGR/releases">MolGR releases</a> · <a href="benchmarks/dataset_xyz_benchmark/protocol.html">Benchmark protocol</a></p>
+<p>Cite the software as <strong>Miao-jiong Tang and Ying-zi Luo, <em>MolGR (Molecular Graph Reconstructor)</em></strong>, with the release tag or commit used in your work. For benchmark comparisons, also cite the dataset releases listed in the protocol and report the reconstruction and comparison time limits. <a href="https://github.com/gentle1999/MolGR/releases">MolGR releases</a> · <a href="benchmarks/dataset_xyz_benchmark/index.html">Benchmark protocol</a></p>
 
 
 

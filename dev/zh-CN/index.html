@@ -974,34 +974,6 @@
   
   
     <li class="md-nav__item">
-      <a href="benchmarks/dataset_xyz_benchmark/protocol.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    评分协议
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="benchmarks/dataset_xyz_benchmark/index.html" class="md-nav__link">
         
   
@@ -1549,7 +1521,7 @@
 <img alt="Typing" src="https://img.shields.io/badge/typing-PEP%20561%20typed-2F74C0" />
 <img alt="Languages" src="https://img.shields.io/badge/languages-Python%20%7C%20C%2B%2B-00599C" />
 <img alt="Ruff" src="https://img.shields.io/badge/lint%20%26%20format-Ruff-D7FF64?logo=ruff&amp;logoColor=261230" />
-<a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--2.0-blue.svg" /></a></p>
+<a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--2.0-blue.svg" /></a></p>
 <p><a href="../index.html">English</a> · <a href="docs/index.html">文档</a> · <a href="#快速开始">快速开始</a> · <a href="docs/tutorials/first-reconstruction.html">示例</a> · <a href="#基准测试">基准测试</a> · <a href="#引用">引用</a></p>
 <h2 id="概述">概述</h2>
 <p>MolGR 根据原子间距离和元素的共价半径感知初始成键关系，并结合局部几何和官能团特征指派初始键级。在此基础上，MolGR 调整键级、形式电荷和未配对电子的分布，沿共轭体系搜索共振式，生成并筛选候选分子图。对于金属配合物，MolGR 将候选金属电子态与相应的配体结构配对评分。</p>
@@ -1594,11 +1566,11 @@
 Se-C bonds: 2
 </code></pre></div>
 <p><img alt="左侧为 JEGLOA 参考结构，右侧为各方法的重建结果。" src="../docs/assets/jegloa-grid.svg" /></p>
-<p>左侧为 JEGLOA 参考结构，右侧为各方法的重建结果。</p>
 <p>坐标取自 Kneiding 等人的 tmQMg 数据集，参考结构采用 tmQMg-Corrected v2026-11-23 发布的 JEGLOA Lewis 图。<a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md">JEGLOA 参考结构与成键证据</a> · <a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md">数据署名与许可</a> · <a href="benchmarks/dataset_xyz_benchmark/index.html">评测设置</a></p>
 <h2 id="基准测试">基准测试</h2>
-<p><a href="../docs/assets/benchmark.svg"><img alt="五套数据、七种方法的参考图匹配率、各类重建结果与耗时分布" src="../docs/assets/benchmark.svg" /></a></p>
-<p>本次评测使用 MolGR 提交 <code>0714b6e</code>，七种方法各自处理了 560,384 个结构。<a href="docs/benchmarks/results.html">查看七种方法的匹配率、耗时与冻结附件说明</a></p>
+<p><a href="../docs/assets/benchmark.svg"><img alt="九种实现在五个数据集上的 Top-k 参考图匹配率、重建结果及端到端耗时" src="../docs/assets/benchmark.svg" /></a></p>
+<p>五个数据集共含 560,384 个合格输入。MolGR C++ 的 Top-1 参考图匹配率为 99.668%，Top-10 为 99.715%。只要前 <em>k</em> 个候选中有一张与参考图等价，该输入在 Top-k 就计为一次命中。分母包含全部合格输入。堆叠条将有候选命中的输入计为“匹配”，重建超时且未交付候选的计为“超时”，其余计为“未匹配”。Top-3、Top-5、Top-10 栏中的短横线表示该方法以单图接口参评。</p>
+<p>P50、P95 和箱线图覆盖所有有重建计时记录的调用，包括未出图的调用。重建超时按 10,000 ms 计，参考图评分另计。MolGR C++ 和 MolGR Python 的方法名均加粗。各数据集和五库合计分别按未舍入的匹配率逐列比较，每个 Top-k 列的最高值均加粗并加下划线，并列者同样标记。<a href="docs/benchmarks/results.html">完整评测结果与评分口径</a> · <a href="benchmarks/index.html#可用方法">参评方法与原项目</a></p>
 <h2 id="文档">文档</h2>
 <ul>
 <li><a href="docs/tutorials/first-reconstruction.html">入门</a> — 用 rdkit-dof 直接查看 Fe–Pd–Fe 配合物的配位环境。</li>
@@ -1608,7 +1580,7 @@ Se-C bonds: 2
 </ul>
 <h2 id="引用">引用</h2>
 <p>我们正在准备即将提交到 ChemRxiv 的 MolGR 预印本。</p>
-<p>引用软件时，请注明 <strong>Miao-jiong Tang 与 Ying-zi Luo，<em>MolGR (Molecular Graph Reconstructor)</em></strong>，并附上实际使用的发布标签或提交号。引用评测结果时，请同时引用评测协议列出的数据集版本，并注明重建与图比较各自的时限。<a href="https://github.com/gentle1999/MolGR/releases">MolGR 发布版本</a> · <a href="benchmarks/dataset_xyz_benchmark/protocol.html">评测协议</a></p>
+<p>引用软件时，请注明 <strong>Miao-jiong Tang 与 Ying-zi Luo，<em>MolGR (Molecular Graph Reconstructor)</em></strong>，并附上实际使用的发布标签或提交号。引用评测结果时，请同时引用评测协议列出的数据集版本，并注明重建与图比较各自的时限。<a href="https://github.com/gentle1999/MolGR/releases">MolGR 发布版本</a> · <a href="benchmarks/dataset_xyz_benchmark/index.html">评测协议</a></p>
 
 
 

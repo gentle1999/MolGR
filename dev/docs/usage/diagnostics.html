@@ -878,34 +878,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../benchmarks/dataset_xyz_benchmark/protocol.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Scoring protocol
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../benchmarks/dataset_xyz_benchmark/index.html" class="md-nav__link">
         
   
@@ -1383,7 +1355,7 @@
 input.electronic_state
 </code></pre></div>
 <p>For the hydrogen example above, the neutral atom has one electron. If the intended target is neutral atomic hydrogen, repeat the call with <code>spin_multiplicity=2</code>. For a failed batch item, inspect its <code>status</code> and retain the corresponding request when retrying.</p>
-<p>For exploratory inspection, <code>config.interface.reconstruction_failure_policy = "return_suspicious"</code> can return Open Babel's initial bond perception after a reconstruction failure. Such a molecule is <strong>untrusted</strong>, carries <code>_MolGRReconstructionStatus="suspicious_fallback"</code>, and must be reviewed; input validation can still raise. In batches, a suspicious molecule retains a non-<code>None</code> status. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/src/molgr/diagnostics.py">Diagnostic codes and fields</a></p>
+<p>For exploratory inspection, <code>config.interface.reconstruction_failure_policy = "return_suspicious"</code> can return Open Babel's initial bond perception after a reconstruction failure. Such a molecule is <strong>untrusted</strong>, carries <code>_MolGRReconstructionStatus="suspicious_fallback"</code>, and must be reviewed; input validation can still raise. In batches, a suspicious molecule retains a non-<code>None</code> status. <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/src/molgr/diagnostics.py">Diagnostic codes and fields</a></p>
 <p><a href="../reference/api.html#diagnostics-and-failure-policy">Diagnostic codes and failure policy</a></p>
 
 

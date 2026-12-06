@@ -959,34 +959,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../benchmarks/dataset_xyz_benchmark/protocol.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    评分协议
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../benchmarks/dataset_xyz_benchmark/index.html" class="md-nav__link">
         
   
@@ -1548,7 +1520,7 @@
     <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
 <span class="p">)</span>
 </code></pre></div>
-<p>不传 <code>config</code> 时会使用可修改的全局对象 <code>molgr.config.CONFIG</code>；显式传入独立实例可让设置仅作用于该次调用。更多内容见<a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/src/molgr/config.py">配置字段</a>及<a href="batches.html#多进程并行">批量与多进程设置</a>。</p>
+<p>不传 <code>config</code> 时会使用可修改的全局对象 <code>molgr.config.CONFIG</code>；显式传入独立实例可让设置仅作用于该次调用。更多内容见<a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/src/molgr/config.py">配置字段</a>及<a href="batches.html#多进程并行">批量与多进程设置</a>。</p>
 <h2 id="smiles-与显式氢">SMILES 与显式氢</h2>
 <p>重建的直接返回值是带输入三维坐标和全部显式氢的 RDKit 分子。SMILES、SDF 等文件或字符串是由该对象进一步导出的表示，各自能够保存的信息取决于格式与写出选项。</p>
 <p>需要在返回前验证 SMILES 导出时，设置 <code>config.interface.require_smiles_roundtrip = True</code>。使用 <code>molgr.mol_from_smiles()</code> 读回局域键级和全部显式氢节点。需要 RDKit 芳香键表示时，在重建和读取两端均传入 <code>kekulize=False</code>。普通 SMILES 不保存三维坐标，也不完整保存 MolGR 的电子态信息；需要几何时请保留原始 Mol 或导出合适的结构文件。</p>

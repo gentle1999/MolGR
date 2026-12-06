@@ -1176,34 +1176,6 @@
   
   
     <li class="md-nav__item">
-      <a href="../../benchmarks/dataset_xyz_benchmark/protocol.html" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Scoring protocol
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
       <a href="../../benchmarks/dataset_xyz_benchmark/index.html" class="md-nav__link">
         
   
@@ -2122,7 +2094,7 @@ completion later checks the donor's electronic state and geometry.</p>
 <figure>
 <p><a href="../assets/search-rules/formate.svg"><img alt="Moving sodium from the upper to the lower oxygen moves the C–O⁻ assignment to that oxygen." src="../assets/search-rules/formate.svg" /></a></p>
 </figure>
-<p>If both oxygens are distant, neither has an inner-sphere contact. If the C–O lengths differ substantially, their existing bond-order assignment takes precedence. Coordination completion is disabled in this illustration so the change within formate is visible. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/tests/test_coordinated_anion.py">Formate comparison tests</a></p>
+<p>If both oxygens are distant, neither has an inner-sphere contact. If the C–O lengths differ substantially, their existing bond-order assignment takes precedence. Coordination completion is disabled in this illustration so the change within formate is visible. <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/tests/test_coordinated_anion.py">Formate comparison tests</a></p>
 <details class="rule">
 <summary id="rule-how-is-the-initial-metal-free-graph-prepared">How is the initial metal-free graph prepared?</summary>
 <ol>
@@ -2131,7 +2103,7 @@ completion later checks the donor's electronic state and geometry.</p>
 <li>Infer initial formal charges and unpaired electrons (<code>fresh_omol_charge_radical_initial</code>).</li>
 <li>Subtract the assigned charges from the target. For example, a target of −2 with −1 already assigned leaves −1 to distribute. Update this residual budget as local assignments change.</li>
 </ol>
-<p><a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/src/molgr/fallback/utils/no_metals/preparation.py">Python implementation</a> · <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/src/cpp/src/utils/no_metals/preparation.cpp">C++ implementation</a></p>
+<p><a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/src/molgr/fallback/utils/no_metals/preparation.py">Python implementation</a> · <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/src/cpp/src/utils/no_metals/preparation.cpp">C++ implementation</a></p>
 </details>
 <details class="rule">
 <summary id="rule-when-can-the-carboxylate-oxygens-exchange-assignments">When can the carboxylate oxygens exchange assignments?</summary>
@@ -2156,7 +2128,7 @@ This consumes the same radical and charge budget within the existing search.</p>
 <figure>
 <p><a href="../assets/search-rules/phosphoranide.svg"><img alt="The axial O–P–O angle is about 178°. Both backends select P⁻ and Pd(II) for this input." src="../assets/search-rules/phosphoranide.svg" /></a></p>
 </figure>
-<p>Both backends satisfy the input charge and singlet constraint with Pd at +2 and this phosphorus at −1. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/tests/test_cpp_python_metal_candidate_parity.py">Regression test</a></p>
+<p>Both backends satisfy the input charge and singlet constraint with Pd at +2 and this phosphorus at −1. <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/tests/test_cpp_python_metal_candidate_parity.py">Regression test</a></p>
 <details class="rule">
 <summary id="rule-when-does-preparation-retain-another-seed">When does preparation retain another seed?</summary>
 <p>When local coordination geometry supports another bond order or electronic assignment,
@@ -2164,7 +2136,7 @@ preparation adds the eligible alternative alongside the ordinary seed. Each alte
 updates the residual charge budget for its formal charges and keeps the same radical target.
 A seed can record local bond orders and electronic labels for validation. Each seed follows
 the same resonance search. The metal stage scores the pooled valid candidates.
-<a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/src/molgr/fallback/utils/coordination_seeds.py">Coordination seed rules</a></p>
+<a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/src/molgr/fallback/utils/coordination_seeds.py">Coordination seed rules</a></p>
 </details>
 <details class="rule">
 <summary id="rule-four-coordinate-phosphorus-and-the-seed-limit">Four-coordinate phosphorus and the seed limit</summary>
@@ -2265,7 +2237,7 @@ validated set and ends the primary search for that seed.</p>
 <figure>
 <p><a href="../assets/search-rules/recovery.svg"><img alt="One seed succeeds immediately. The other first succeeds after increasing depth. Each skips its remaining retries." src="../assets/search-rules/recovery.svg" /></a></p>
 </figure>
-<p>If every primary layer is empty, the search can increase depth and widen traversal. It then tries restoring a distorted π bond (T1) and finally breaking a bond (T2). <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/tests/test_recovery_search_budget.py">Stopping-condition tests</a></p>
+<p>If every primary layer is empty, the search can increase depth and widen traversal. It then tries restoring a distorted π bond (T1) and finally breaking a bond (T2). <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/tests/test_recovery_search_budget.py">Stopping-condition tests</a></p>
 <h3 id="traversal-order-and-deduplication">Traversal order and deduplication</h3>
 <p>In the allyl radical, <code>·CH₂–CH=CH₂ ↔ CH₂=CH–CH₂·</code> moves a double bond and one unpaired electron without moving the atoms. This is one <strong>resonance move</strong>. Traversal explores sequences of these moves from a seed.</p>
 <details class="rule">
@@ -2305,7 +2277,7 @@ Equivalence enumeration uses separate budgets.</p>
 <figure>
 <p><a href="../assets/search-rules/nitronium.svg"><img alt="At 125° the nitronium assignment fails the final check. At 180° the same assignment passes it." src="../assets/search-rules/nitronium.svg" /></a></p>
 </figure>
-<p>The 180° candidate can proceed to ranking. Nitrite has a different charge and bond pattern and falls outside this check. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/tests/test_fallback_validate_omol.py">Angle and electronic-state tests</a></p>
+<p>The 180° candidate can proceed to ranking. Nitrite has a different charge and bond pattern and falls outside this check. <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/tests/test_fallback_validate_omol.py">Angle and electronic-state tests</a></p>
 <details class="rule">
 <summary id="rule-where-does-geometry-enter-the-search">Where does geometry enter the search?</summary>
 <table>
@@ -2719,7 +2691,7 @@ establishing that the next candidate is chemically correct.</p>
 <figure>
 <p><a href="../assets/search-rules/peroxide.svg"><img alt="YEVWAX with explicit hydrogen atoms and two O–O single bonds. Each peroxide carries −2. The selected Mo formal charge is +6." src="../assets/search-rules/peroxide.svg" /></a></p>
 </figure>
-<p>This criterion applies to isolated O₂ components in the specified distance range with an inner-sphere contact. The Mo assignment depends on the complete comparison. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/tests/test_cpp_python_metal_candidate_parity.py">Peroxide and metal-state tests</a></p>
+<p>This criterion applies to isolated O₂ components in the specified distance range with an inner-sphere contact. The Mo assignment depends on the complete comparison. <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/tests/test_cpp_python_metal_candidate_parity.py">Peroxide and metal-state tests</a></p>
 <details class="rule">
 <summary id="rule-which-ligand-is-kept-for-one-metal-combination">Which ligand is kept for one metal combination?</summary>
 <p>Each metal assignment has an enumeration index, <code>combination_index</code>. The metal path retains the entire validated ligand pool, including alternatives
@@ -2906,14 +2878,14 @@ The first layer with scored pairs supplies the assignments for final selection.<
 <p>Within one metal assignment, the terminal nitrosyl (NO) geometry penalty is the first term used to choose a ligand representative. Across metal assignments, compare structural discordance first and the NO penalty second. A valid candidate with a higher penalty can appear at a later rank.</p>
 <p>A site contributes when a hydrogen-free NO ligand binds through N to a single metal, with 1.00 Å &lt; <em>d</em>(N–O) &lt; 1.25 Å and ∠M–N–O &gt; 160°. For the sum <em>q</em> of the N and O formal charges, the contribution is <em>w</em> × ((<em>q</em> − 1)/2)², where the distance and angle determine <em>w</em>. On the same qualifying site, NO⁺, neutral NO and NO⁻ therefore contribute 0, <em>w</em>/4 and <em>w</em>, respectively.</p>
 <p>When structural discordance and the NO penalty tie, compare the charge-margin flag, conjugated atom and bond deficits, aromatic atom and ring deficits, aromatic stability, radical localization, and hyperconjugation. A deficit measures the shortfall from the reference. Prefer fewer Zn centers above +2 before comparing organic-core UFF scores. Enumeration order resolves any remaining tie.</p>
-<p>In the diagnostic <code>selection_key</code>, the nitrosyl geometry term is at index 1 and the charge-margin flag at index 2. The final field is <code>combination_index</code>. <a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/src/molgr/fallback/utils/metals/scoring.py">Scoring conditions and full key</a></p>
+<p>In the diagnostic <code>selection_key</code>, the nitrosyl geometry term is at index 1 and the charge-margin flag at index 2. The final field is <code>combination_index</code>. <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/src/molgr/fallback/utils/metals/scoring.py">Scoring conditions and full key</a></p>
 </details>
 <h2 id="coordination-restoration">Coordination restoration</h2>
 <p>After selection, a ligand lone pair can donate along a preferred σ direction. A π bond can donate if the metal is close to both endpoints. Here Fe is closer to the nitrile nitrogen, but Zn lies on the outward extension of the C≡N axis, in line with the nitrogen lone pair.</p>
 <figure>
 <p><a href="../assets/search-rules/nitrile.svg"><img alt="H–C≡N with Fe and Zn before and after coordination completion. Only the farther, axial Zn receives an N→metal bond." src="../assets/search-rules/nitrile.svg" /></a></p>
 </figure>
-<p><a href="https://github.com/gentle1999/MolGR/blob/93a5766a3ec06426b5d6b91656c44cdb66b94daf/tests/test_post_process_config.py">Nitrile, imine, and amine donor-direction tests</a></p>
+<p><a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/tests/test_post_process_config.py">Nitrile, imine, and amine donor-direction tests</a></p>
 <details class="rule">
 <summary id="rule-sigma-donor-directions">σ-donor directions</summary>
 <ul>
