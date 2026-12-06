@@ -8,6 +8,7 @@ dependencies = [
     "cosymlib>=0.11.1",
     "cython==3.2.9",
     "huckelpy>=0.2.3",
+    "ipython",
     "matplotlib",
     "networkx>=3.1",
     "numpy>=1.26,<2",
