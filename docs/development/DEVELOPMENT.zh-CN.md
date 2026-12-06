@@ -16,6 +16,8 @@ uv run --no-sync python -c "import molgr._core"
 
 ## 运行测试
 
+PR 的常规测试在 Linux 上覆盖 Python 3.8、3.11 和 3.14，在 macOS 和 Windows 上各运行 Python 3.11。推送到 `main` 或 `develop`、发布版本或手动运行 CI 时，覆盖全部 21 个平台与 Python 版本组合。
+
 日常开发可运行与 GitHub CI 相同的常规检查。去掉 pytest 的筛选条件并运行 `uv run --no-sync python -m pytest`，即可执行含全量样例、压力测试和覆盖率统计的完整套件。
 
 ```bash
