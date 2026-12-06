@@ -62,6 +62,53 @@ With `make_dative_bonds=False` the same input returns five atoms and zero bonds.
 
 A nitrile donates along its outward bond axis, a phosphine through the open face of its pyramid, and an ether can donate along either of two directions. Metals competing for the same direction are ranked by alignment, then distance. An explicit `extra_tolerance` (Å) overrides the configured distance tolerance. [Coordination implementation](../../src/molgr/utils/post_process.py)
 
+## Ranked candidates
+
+Import `xyz_to_rdmol_candidates` from `molgr` or `molgr.interface`. It accepts the single-molecule inputs and post-processing options. The default result is a single-pass generator of RDKit molecules. The call searches the candidate pool and selects the initial winner in the chosen backend (C++ by default). Each iteration advances the ranking and exports raw graphs until RDKit post-processing yields a distinct valid graph. Both backends stop advancing at the requested number of accepted graphs. Call `graphs.close()` to release a partially consumed pool. Use `next(graphs, None)` for the first graph or `list(graphs)` to keep the remaining results for indexing. With `return_score_details=True` each item is a `RankedCandidate` named tuple that unpacks as `(mol, details)`. Both backends return the same frozen `CandidateScoreDetails` dataclass. Read its fields by attribute or export its nested records with `dataclasses.asdict(details)`. Scoring records also support read-only access by key.
+
+```python
+from molgr import xyz_to_rdmol_candidates
+
+xyz = "3\nCuCl2\nCl -2 0 0\nCu 0 0 0\nCl 2 0 0\n"
+graphs = xyz_to_rdmol_candidates(xyz, spin_multiplicity=2, top_k=3)
+rows = xyz_to_rdmol_candidates(xyz, spin_multiplicity=2, top_k=3, return_score_details=True)
+for row in rows:
+    print(row.details.rank, row.details.selection_round, row.mol.GetNumAtoms())
+    for metal in row.details.trace.metal_states:
+        print(metal.atom_index, metal.symbol, metal.formal_charge, metal.unpaired_electrons)
+```
+
+```text
+1 1 3
+1 Cu 2 1
+2 2 3
+1 Cu 1 0
+3 3 3
+1 Cu 0 1
+```
+
+Omitting `top_k` returns every valid, distinct graph within the configured search. A positive `top_k=k` returns at most the first k such graphs. Metal-free candidates use fixed organic selection keys and are retrieved from a heap on demand. The following steps apply to metals.
+
+1. Generate and score the combinations in the first successful search layer. Group ligand alternatives by the formal valence and unpaired-electron assignment at every metal.
+2. Select one ligand representative per group, comparing the terminal nitrosyl (NO) geometry penalty first. Across representatives, the first three terms are structural discordance, the NO geometry penalty and the charge-margin flag, in that order. Structural conflicts and conjugation deficits can depend on the remaining competitors. The first round fixes charge references by ligand spin, singlet-center occupation and aromaticity. Each later ligand representative looks up its groups in that first-round table. The force-field score is a later term. Each selection key describes the round in which it was computed.
+3. When another raw graph is needed, remove the previous winner, update its group's representative and repeat the comparison across groups.
+4. During iteration, Python converts raw graphs to RDKit in that order, finalizes each graph and deduplicates the indexed bonds, bond orders, charges and electron labels. Only a distinct, accepted graph consumes an output rank. Iteration stops after k accepted graphs or the end of the pool. If every graph is rejected, the generator yields nothing.
+
+Both backends use fixed keys within each metal assignment group and preserve the original order for complete ties. Without diagnostics, C++ first finds the best member of each group and sorts the remainder when a replacement is needed. Python and C++ with diagnostics prepare the order within each group up front. C++ caches geometry, local conflicts, ligand structure and energy as needed. Within one reconstruction, Python caches each finalized ligand’s organic key and indexed graph key for use by metal assignments sharing that ligand and by score export. When a representative survives several rounds, Python also reuses geometric sites identified on its fixed graph and metal assignment. Whether those sites have a supporting partner, and the resulting conflict count, are evaluated against the representatives in each round. Removing the winner promotes the next member of its group. When only one group remains, graph-only requests follow its stored order directly. Requests for diagnostics still evaluate the cross-group terms for that round. In the zero-based cross-group key, position 0 includes partner-dependent conflicts, and positions 3–7 and 9 are deficits from current pool maxima. These terms are updated each round. Positions 1, 2, 8 and 10–12 are fixed for the same candidate. Each replacement representative looks up its own ligand state in the first-round charge references and can reuse that comparison in later rounds.
+
+For the ABAGAM palladium fixture, the default search yields nine distinct graphs. The first three come from raw rounds 1, 2 and 5, so consuming `top_k=3` only finalizes the first five raw graphs. The organic force-field scores of ranks 1 and 9 both round to 766.14. Recovering their order requires the other selection terms. [ABAGAM coordinates](../../tests/data/tmqmg/reconstruction/ABAGAM.xyz)
+
+| Field | Meaning |
+| --- | --- |
+| `rank`, `selection_round` | Both start at 1. The rank counts accepted, distinct outputs. The round counts selections before post-processing, so rejecting or deduplicating a graph can leave a gap. |
+| `score`, `selection_key` | Organic force-field score and the numeric tuple used for lexicographic comparison in that round. The force-field score is one component. Some metal terms depend on the remaining representatives. |
+| `organic_selection_key`, `graph_tie_break_key` | The ligand's organic ranking tuple and the indexed graph key used to resolve ties. For metal-free inputs the organic key equals `selection_key`. |
+| `ligand_metrics` | Named ligand terms including absolute formal-charge sum, aromaticity and conjugation metrics. Metal complexes also include the local penalties used to choose the ligand within its assignment. |
+| `metal_metrics` | A dataclass for metal assignments and `None` for metal-free inputs. Includes `combination_index`, `metal_discordance_count`, the fixed charge-reference combination index and penalty and deficits in the current pool. |
+| `trace` | Backend, ligand charge and unpaired-electron targets, ligand and metal phase histories, and one record per metal with its zero-based XYZ index, element, formal charge and unpaired-electron count. |
+
+An unreported scoring term has the value `None`. A reported zero is retained. See the [search and ranking rules](../architecture/search-rules.md) for the priority of the individual terms.
+
 ## Batch reconstruction
 
 Import both names from `molgr`. The request constructor supplies charge and multiplicity defaults. When passing a plain sequence, supply all three values.
@@ -223,7 +270,7 @@ keep settings local to a call. For example, set `config.cpp_backend.max_threads 
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `reconstruction_failure_policy` | `ReconstructionFailurePolicy` | `'raise'` | Use "raise" to raise ReconstructionError on single-frame reconstruction failure or "return_suspicious" to return a marked initial-perception graph. Single-frame input validation still raises for an impossible charge or spin. |
-| `require_smiles_roundtrip` | `bool` | `True` | Verify that the finalized explicit-H atom and bond labels survive RDKit SMILES writing and reading. Coordinate-derived stereo stays on the returned graph. To test stereo serialization, use validate_smiles_roundtrip with check_stereochemistry=True. |
+| `require_smiles_roundtrip` | `bool` | `False` | Verify that the finalized explicit-H atom and bond labels survive RDKit SMILES writing and reading. Coordinate-derived stereo stays on the returned graph. To test stereo serialization, use validate_smiles_roundtrip with check_stereochemistry=True. |
 
 </details>
 

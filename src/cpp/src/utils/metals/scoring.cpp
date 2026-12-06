@@ -1,3 +1,4 @@
+#include "molgr/utils/metals/ranking_sites.h"
 #include "molgr/utils/metals/hydrazido_geometry.h"
 #include "molgr/utils/metals/scoring.h"
 #include "molgr/utils/metals/conjugated_geometry.h"
@@ -43,6 +44,7 @@
 
 namespace
 {
+    using molgr::metal::RankingSites;
     using molgr::coordination::Point3D;
     using molgr::coordination::BuildCoordinationBlockers;
     using molgr::coordination::IsInnerSphereAtom;
@@ -156,6 +158,22 @@ namespace
             ++double_bonds;
         }
         return double_bonds == 2;
+    }
+
+    // Two incident double bonds are necessary regardless of ring or aromatic flags.
+    bool HasCumulatedDoubleBonds(OpenBabel::OBMol &mol)
+    {
+        FOR_ATOMS_OF_MOL(atom, mol)
+        {
+            bool found = false;
+            FOR_BONDS_OF_ATOM(bond, &*atom)
+            {
+                if (bond->GetBondOrder() != 2) continue;
+                if (found) return true;
+                found = true;
+            }
+        }
+        return false;
     }
 
     /// Identify ring carbons with two ring double bonds forming a bent cumulated center.
@@ -439,20 +457,30 @@ namespace
     /// @return Number of matching electronic or coordination conflicts.
     int RepeatedComponentChargeAsymmetryCount(OpenBabel::OBMol &mol)
     {
-        std::map<std::vector<std::uint64_t>, std::vector<int>> charges_by_connectivity;
-        for (const auto &atom_indices : ComponentAtomIndexGroups(mol))
+        const auto components = ComponentAtomIndexGroups(mol);
+        if (components.size() < 2) return 0;
+
+        // Each connectivity signature has one label per atom. An asymmetry
+        // requires two equally sized components with different net charges.
+        std::map<std::size_t, std::pair<int, int>> charge_ranges;
+        std::vector<int> charges;
+        for (const auto &indices : components)
         {
-            int total_charge = 0;
-            for (const int atom_idx : atom_indices)
-            {
-                OpenBabel::OBAtom *atom = mol.GetAtom(atom_idx);
-                if (atom != nullptr)
-                {
-                    total_charge += static_cast<int>(atom->GetFormalCharge());
-                }
-            }
-            charges_by_connectivity[ComponentConnectivitySignature(mol, atom_indices)]
-                .push_back(total_charge);
+            int charge = 0;
+            for (int idx : indices)
+                charge += mol.GetAtom(idx)->GetFormalCharge();
+            charges.push_back(charge);
+            auto &range = charge_ranges.try_emplace(indices.size(), charge, charge).first->second;
+            range.first = std::min(range.first, charge);
+            range.second = std::max(range.second, charge);
+        }
+        std::map<std::vector<std::uint64_t>, std::vector<int>> charges_by_connectivity;
+        for (std::size_t i = 0; i < components.size(); ++i)
+        {
+            const auto [low, high] = charge_ranges.at(components[i].size());
+            if (low != high)
+                charges_by_connectivity[ComponentConnectivitySignature(mol, components[i])]
+                    .push_back(charges[i]);
         }
 
         int count = 0;
@@ -962,54 +990,18 @@ namespace
         return (is_conjugated || is_aromatic ? 1.2 : 2.5) * magnitude;
     }
 
-    /// Serialize the candidate ranking terms in selection order for diagnostics.
-    /// @param discordance_count Aggregate structural and electronic conflict count.
-    /// @param charge_localization_margin_exceeded Flag for crossing the tolerated charge-localization
-    ///     penalty.
-    /// @param conjugated_atom_deficit_count Shortfall of this topology measure relative to the competing
-    ///     assignments.
-    /// @param conjugated_bond_deficit_count Shortfall of this topology measure relative to the competing
-    ///     assignments.
-    /// @param aromatic_atom_deficit_count Shortfall of this topology measure relative to the competing
-    ///     assignments.
-    /// @param aromatic_ring_deficit_count Shortfall of this topology measure relative to the competing
-    ///     assignments.
-    /// @param aromatic_stability_deficit Shortfall of this topology measure relative to the competing
-    ///     assignments.
-    /// @param radical_localization_penalty Energetic preference against localized unpaired electrons.
-    /// @param hyperconjugation_deficit Shortfall of this topology measure relative to the competing
-    ///     assignments.
-    /// @param nitrosyl_geometry_penalty Penalty for the local metal-NO assignment.
-    /// @param high_zinc_valence_count Number of high-valence zinc assignments contributing to the ranking.
-    /// @param score_value Numeric reconstruction score included in the final tie-break.
-    /// @param combination_index Original metal combination index used for deterministic tie-breaking.
-    /// @return Serialized ranking terms in tie-break order.
-    std::string SelectionKeyString(
-        double discordance_count,
-        int charge_localization_margin_exceeded,
-        int conjugated_atom_deficit_count,
-        int conjugated_bond_deficit_count,
-        int aromatic_atom_deficit_count,
-        int aromatic_ring_deficit_count,
-        double aromatic_stability_deficit,
-        double radical_localization_penalty,
-        int hyperconjugation_deficit,
-        double nitrosyl_geometry_penalty,
-        int high_zinc_valence_count,
-        double score_value,
-        int combination_index)
+    using MetalSelectionKey =
+        std::tuple<double, double, int, int, int, int, int, double, double, int, int, double, int>;
+
+    /// Serialize the same tuple used by the selector at full precision.
+    std::string SelectionKeyString(const MetalSelectionKey &key)
     {
         std::ostringstream out;
-        out << std::setprecision(17) << discordance_count << ","
-            << charge_localization_margin_exceeded << ","
-            << conjugated_atom_deficit_count << "," << conjugated_bond_deficit_count << ","
-            << aromatic_atom_deficit_count << "," << aromatic_ring_deficit_count << ","
-            << aromatic_stability_deficit << ","
-            << radical_localization_penalty << ","
-            << hyperconjugation_deficit << ","
-            << nitrosyl_geometry_penalty << ","
-            << high_zinc_valence_count << ","
-            << score_value << "," << combination_index;
+        out << std::setprecision(17);
+        std::apply([&](auto first, auto... rest) {
+            out << first;
+            ((out << "," << rest), ...);
+        }, key);
         return out.str();
     }
 
@@ -1058,14 +1050,16 @@ namespace
     /// @param config Settings for the current reconstruction or scoring operation.
     /// @return Ligand-only electronic metrics used to rank alternative metal states.
     OrganicElectronicStateMetrics ComputeOrganicElectronicStateMetrics(
-        const OpenBabel::OBMol &mol,
-        const molgr::config::MolGRConfig &config)
+        const OpenBabel::OBMol &mol, const molgr::config::MolGRConfig &config,
+        const molgr::organic_topology::OrganicTopologyMetrics *cached_topology)
     {
         try
         {
-            const auto topology_metrics = molgr::organic_topology::ComputeOrganicTopologyMetrics(
-                mol,
-                config.organic_topology);
+            std::optional<molgr::organic_topology::OrganicTopologyMetrics> measured;
+            if (!cached_topology)
+                cached_topology = &measured.emplace(molgr::organic_topology::ComputeOrganicTopologyMetrics(
+                    mol, config.organic_topology));
+            const auto &topology_metrics = *cached_topology;
             std::set<int> conjugated_atom_indices(
                 topology_metrics.conjugated_atom_indices.begin(),
                 topology_metrics.conjugated_atom_indices.end());
@@ -1822,6 +1816,27 @@ namespace
             HasIminiumDithiocarbonylCompensation(atom);
     }
 
+    // The ranking owns immutable ligand snapshots. Edited witnesses are evaluated separately.
+    struct CandidateTopology
+    {
+        const molgr::state::ReconstructionState &state;
+        molgr::organic_topology::RingPathCache &rings;
+        std::optional<molgr::organic_topology::OrganicTopologyMetrics> &metrics;
+
+        const molgr::organic_topology::OrganicTopologyMetrics &Get(
+            const molgr::config::MolGRConfig &config) const
+        {
+            if (!metrics)
+            {
+                const auto *snapshot = state.hybridization_snapshot.get();
+                if (snapshot && snapshot->revision != state.omol_revision) snapshot = nullptr;
+                metrics = molgr::organic_topology::ComputeOrganicTopologyMetrics(
+                    state.Mol(), config.organic_topology, &rings, snapshot);
+            }
+            return *metrics;
+        }
+    };
+
     /// Collect ligand cations that remain uncompensated after local and nitrosonium exceptions.
     /// @param mol Ligand graph supplying the atom labels, coordinates and bond orders.
     /// @param coordinated_nitrosonium_indices Indices of assigned nitrosonium sites in the ligand graph.
@@ -1830,7 +1845,8 @@ namespace
     std::set<int> UncompensatedOrganicCationIndices(
         OpenBabel::OBMol &mol,
         const std::set<int> &coordinated_nitrosonium_indices,
-        const molgr::config::MolGRConfig &config)
+        const molgr::config::MolGRConfig &config,
+        const CandidateTopology *cached = nullptr)
     {
         std::set<int> uncompensated;
         FOR_ATOMS_OF_MOL(atom_iter, mol)
@@ -1845,7 +1861,9 @@ namespace
             }
         }
         if (uncompensated.empty()) return uncompensated;
-        const auto topology = molgr::organic_topology::ComputeOrganicTopologyMetrics(mol, config.organic_topology);
+        std::optional<molgr::organic_topology::OrganicTopologyMetrics> measured;
+        const auto &topology = cached ? cached->Get(config) : measured.emplace(
+            molgr::organic_topology::ComputeOrganicTopologyMetrics(mol, config.organic_topology));
         for (const auto &component : topology.conjugated_atom_components)
         {
             int charge = 0;
@@ -1931,13 +1949,14 @@ namespace
         const std::vector<molgr::MetalAtomPosition> &metal_states,
         int total_charge,
         const std::set<int> &coordinated_nitrosonium_indices,
-        const molgr::config::MolGRConfig &config)
+        const molgr::config::MolGRConfig &config,
+        const CandidateTopology *cached)
     {
         if (total_charge > 0 || metal_states.empty()) return 0;
         for (const auto &metal_state : metal_states)
             if (metal_state.valence != 0) return 0;
         const auto uncompensated = UncompensatedOrganicCationIndices(
-            mol, coordinated_nitrosonium_indices, config);
+            mol, coordinated_nitrosonium_indices, config, cached);
         if (uncompensated.empty()) return 0;
         if (uncompensated.size() != 1) return 1;
         const auto *source = mol.GetAtom(*uncompensated.begin());
@@ -2384,7 +2403,7 @@ namespace
     /// Admit a reduced pair at an equalized three-carbon metal-bound site.
     /// @param candidates Candidate assignments under comparison.
     void AnnotateEqualizedCarbonAlternatives(
-        std::vector<molgr::state::MetalCandidateState> &candidates)
+        std::vector<molgr::state::MetalCandidateState> &candidates, RankingSites *site_cache)
     {
         using molgr::metal::scoring::MetadataInt;
         using molgr::metal::scoring::MetadataDouble;
@@ -2392,7 +2411,7 @@ namespace
         std::set<CarbonSite> supported;
         for (const auto &candidate : candidates)
         {
-            features.push_back(EqualizedCarbonElectronicSites(candidate));
+            features.push_back(RankingSites::Describe<EqualizedCarbonElectronicSites>(site_cache, candidate));
             for (const auto &[site, pair] : features.back().first) supported.insert(site);
         }
         for (std::size_t i = 0; i < candidates.size(); ++i)
@@ -2443,7 +2462,7 @@ namespace
             groups.push_back(std::move(group));
         }
         auto &mol = const_cast<OpenBabel::OBMol &>(candidate.no_metal_state->Mol());
-        const auto aromatic = FreshAromaticAtomIndices(mol);
+        std::optional<std::set<int>> aromatic;
         FOR_ATOMS_OF_MOL(mid, mol)
         {
             auto *middle = &*mid;
@@ -2456,7 +2475,7 @@ namespace
                 {
                     std::array<OpenBabel::OBAtom *, 3> atoms{neighbors[i], middle, neighbors[j]};
                     if (std::any_of(atoms.begin(), atoms.end(), [&](auto *a) {
-                        return aromatic.count(a->GetIdx()) || a->GetExplicitDegree() != 3 ||
+                        return a->GetExplicitDegree() != 3 ||
                             a->GetImplicitHCount() != 0 || molgr::utils::GetUnpairedElectronCount(*a);
                     })) continue;
                     if (!std::any_of(groups.begin(), groups.end(), [&](const auto &group) {
@@ -2489,10 +2508,17 @@ namespace
                             static_cast<int>(cap->GetIdx())};
                         const int co_order = last->GetBond(oxygen)->GetBondOrder();
                         if (middle->GetFormalCharge() != 0 || last->GetFormalCharge() != 0) continue;
-                        if (first_order == 1 && last_order == 2 && first->GetFormalCharge() == -1 &&
-                            oxygen->GetFormalCharge() == 0 && co_order == 1) reduced.insert(site);
-                        if (first_order == 2 && last_order == 1 && first->GetFormalCharge() == 0 &&
-                            oxygen->GetFormalCharge() == 1 && co_order == 2) inverted.insert(site);
+                        const bool is_reduced = first_order == 1 && last_order == 2 &&
+                            first->GetFormalCharge() == -1 && oxygen->GetFormalCharge() == 0 && co_order == 1;
+                        const bool is_inverted = first_order == 2 && last_order == 1 &&
+                            first->GetFormalCharge() == 0 && oxygen->GetFormalCharge() == 1 && co_order == 2;
+                        if (!is_reduced && !is_inverted) continue;
+
+                        if (!aromatic) aromatic.emplace(FreshAromaticAtomIndices(mol));
+                        if (std::any_of(atoms.begin(), atoms.end(), [&](auto *a) {
+                            return aromatic->count(a->GetIdx()) != 0;
+                        })) continue;
+                        (is_reduced ? reduced : inverted).insert(site);
                     }
                 }
         }
@@ -2516,7 +2542,8 @@ namespace
 
     /// Prefer a supported reduced ether over its inverted oxonium assignment.
     /// @param candidates Candidate assignments under comparison.
-    void AnnotateAlkoxyAllylicAlternatives(std::vector<molgr::state::MetalCandidateState> &candidates)
+    void AnnotateAlkoxyAllylicAlternatives(
+        std::vector<molgr::state::MetalCandidateState> &candidates, RankingSites *site_cache)
     {
         using molgr::metal::scoring::MetadataDouble;
         ClearAlkoxyAllylicGeometryConflicts(candidates);
@@ -2524,7 +2551,7 @@ namespace
         std::vector<double> independent_counts;
         for (const auto &candidate : candidates)
         {
-            features.push_back(AlkoxyAllylicElectronicSites(candidate));
+            features.push_back(RankingSites::Describe<AlkoxyAllylicElectronicSites>(site_cache, candidate));
             independent_counts.push_back(MetadataDouble(candidate, "metal_discordance_structural_count"));
         }
         for (std::size_t i = 0; i < candidates.size(); ++i)
@@ -2681,7 +2708,8 @@ namespace
 
     /// Prefer a complete reduced site only against an existing +2-metal partner.
     /// @param candidates Candidate assignments under comparison.
-    void AnnotateFormazanAlternatives(std::vector<molgr::state::MetalCandidateState> &candidates)
+    void AnnotateFormazanAlternatives(
+        std::vector<molgr::state::MetalCandidateState> &candidates, RankingSites *site_cache)
     {
         using molgr::metal::scoring::MetadataDouble;
         ClearFormazanGeometryConflicts(candidates);
@@ -2689,7 +2717,7 @@ namespace
         std::vector<double> counts;
         for (const auto &candidate : candidates)
         {
-            features.push_back(GetFormazanElectronicSites(candidate));
+            features.push_back(RankingSites::Describe<GetFormazanElectronicSites>(site_cache, candidate));
             counts.push_back(MetadataDouble(candidate, "metal_discordance_structural_count"));
         }
         for (std::size_t i = 0; i < candidates.size(); ++i)
@@ -2796,7 +2824,8 @@ namespace
 
     /// Compare existing local C4 reductions at a fixed metal/site/spin budget.
     /// @param candidates Candidate assignments under comparison.
-    void AnnotateFoldedRingAlternatives(std::vector<molgr::state::MetalCandidateState> &candidates)
+    void AnnotateFoldedRingAlternatives(
+        std::vector<molgr::state::MetalCandidateState> &candidates, RankingSites *site_cache)
     {
         using molgr::metal::scoring::MetadataDouble;
         ClearFoldedRingGeometryConflicts(candidates);
@@ -2804,7 +2833,7 @@ namespace
         std::vector<double> counts;
         for (const auto &candidate : candidates)
         {
-            features.push_back(FoldedRingElectronicSites(candidate));
+            features.push_back(RankingSites::Describe<FoldedRingElectronicSites>(site_cache, candidate));
             counts.push_back(MetadataDouble(candidate, "metal_discordance_structural_count"));
         }
         for (std::size_t i = 0; i < candidates.size(); ++i)
@@ -2949,7 +2978,8 @@ namespace
     // compare existing valid candidates; snapshot counts for order independence.
     /// Prefer an existing 4n+2 partner for a planar, closed-shell 4n circuit.
     /// @param candidates Candidate assignments under comparison.
-    void AnnotateMacrocycleAlternatives(std::vector<molgr::state::MetalCandidateState> &candidates)
+    void AnnotateMacrocycleAlternatives(
+        std::vector<molgr::state::MetalCandidateState> &candidates, RankingSites *site_cache)
     {
         using molgr::metal::scoring::MetadataDouble;
         ClearMacrocycleElectronConflicts(candidates);
@@ -2957,7 +2987,7 @@ namespace
         std::vector<double> counts;
         for (const auto &candidate : candidates)
         {
-            features.push_back(MacrocycleElectronSites(candidate));
+            features.push_back(RankingSites::Describe<MacrocycleElectronSites>(site_cache, candidate));
             counts.push_back(MetadataDouble(candidate, "metal_discordance_structural_count"));
         }
         for (std::size_t i = 0; i < candidates.size(); ++i)
@@ -3055,7 +3085,8 @@ namespace
     /// @return Aggregate discordance used to rank this candidate.
     double AnnotateCandidateDiscordanceFeatures(
         molgr::state::MetalCandidateState *candidate,
-        const molgr::config::MolGRConfig &config)
+        const molgr::config::MolGRConfig &config,
+        const CandidateTopology *cached)
     {
         if (candidate == nullptr || !candidate->no_metal_state)
         {
@@ -3171,18 +3202,21 @@ namespace
         // earlier bond-order assignment. Inspect freshly perceived topology on
         // a copy, so those flags cannot hide a bent ring cumulene or change the
         // stored candidate while computing its score.
-        auto allene_geometry = molgr::utils::CloneMolTopologyShared(mol);
-        molgr::vendor::openbabel_threading::ResetAndAssignAromaticFlags(*allene_geometry);
-        for (const int index : BentCumulatedRingAlleneIndices(*allene_geometry))
+        if (HasCumulatedDoubleBonds(mol))
         {
-            if (AromaticRingAlleneResonanceWitness(*allene_geometry, index)) continue;
-            if (visible_inner_atom_indices.count(index) &&
-                IsNeutralCarbonCumuleneCenter(*allene_geometry->GetAtom(index)))
+            auto allene_geometry = molgr::utils::CloneMolTopologyShared(mol);
+            molgr::vendor::openbabel_threading::ResetAndAssignAromaticFlags(*allene_geometry);
+            for (const int index : BentCumulatedRingAlleneIndices(*allene_geometry))
             {
-                if (!visible_bent_indices.str().empty()) visible_bent_indices << ",";
-                visible_bent_indices << index;
+                if (AromaticRingAlleneResonanceWitness(*allene_geometry, index)) continue;
+                if (visible_inner_atom_indices.count(index) &&
+                    IsNeutralCarbonCumuleneCenter(*allene_geometry->GetAtom(index)))
+                {
+                    if (!visible_bent_indices.str().empty()) visible_bent_indices << ",";
+                    visible_bent_indices << index;
+                }
+                else ++bent_cumulated_ring_allene_count;
             }
-            else ++bent_cumulated_ring_allene_count;
         }
         candidate->metadata["metal_visible_bent_allene_indices"] = visible_bent_indices.str();
         candidate->metadata["metal_visible_bent_allene_aromatic_alternative_count"] = 0;
@@ -3212,7 +3246,7 @@ namespace
         candidate->metadata["nitrosonium_geometry_atom_indices"] = nitrosonium_indices.str();
         const int zero_valent_metals_with_organic_cation_count =
             ZeroValentMetalsWithOrganicCationCount(
-                mol, candidate->metal_states, total_charge, nitrosyl.nitrosonium_indices, config);
+                mol, candidate->metal_states, total_charge, nitrosyl.nitrosonium_indices, config, cached);
         const int unsaturated_organic_cation_discordance_count =
             UnsaturatedOrganicCationDiscordanceCount(mol);
         FOR_BONDS_OF_MOL(bond_iter, mol)
@@ -3391,7 +3425,8 @@ namespace
     /// @param config Settings for the current reconstruction or scoring operation.
     void AnnotateOrganicElectronicStateConsistency(
         molgr::state::MetalCandidateState *candidate,
-        const molgr::config::MolGRConfig &config)
+        const molgr::config::MolGRConfig &config,
+        const molgr::organic_topology::OrganicTopologyMetrics *topology = nullptr)
     {
         if (candidate == nullptr || !candidate->no_metal_state)
         {
@@ -3401,7 +3436,7 @@ namespace
 
         const auto metrics = ComputeOrganicElectronicStateMetrics(
             candidate->no_metal_state->Mol(),
-            config);
+            config, topology);
         candidate->metadata["organic_aromatic_atom_count"] = metrics.aromatic_atom_count;
         candidate->metadata["organic_singlet_two_electron_center_count"] =
             metrics.singlet_two_electron_center_count;
@@ -3443,6 +3478,21 @@ namespace
             metrics.charge_localization_component_cancellation;
         candidate->metadata["organic_charge_localization_polarity_inversion_penalty"] =
             metrics.charge_localization_polarity_inversion_penalty;
+    }
+
+    bool HasRedoxPartner(const std::vector<molgr::state::MetalCandidateState> &candidates)
+    {
+        std::map<std::tuple<int, int, int>, int> valences;
+        for (const auto &candidate : candidates)
+        {
+            if (candidate.metal_states.size() != 1) continue;
+            const auto &metal = candidate.metal_states.front();
+            const auto key = std::make_tuple(metal.idx, metal.radical_num, candidate.no_metal_radical_target);
+            const auto entry = valences.emplace(key, metal.valence);
+            if (!entry.second && entry.first->second != metal.valence)
+                return true;
+        }
+        return false;
     }
 
     /// Record the final ranking terms on the selected candidate for diagnostics.
@@ -3544,67 +3594,169 @@ namespace molgr
                 return fallback;
             }
 
+            LigandRanking::LigandRanking(std::vector<Candidate> candidates, const config::MolGRConfig &config)
+                : candidates_(std::move(candidates)), terms_(candidates_.size()), config_(config)
+            {
+                for (std::size_t i = 0; i < candidates_.size(); ++i)
+                {
+                    const int group = CandidateCombinationIndex(candidates_[i]);
+                    auto &indices = groups_[group].indices;
+                    if (indices.empty())
+                        group_order_.push_back(group);
+                    indices.push_back(i);
+                }
+            }
+
+            const std::pair<double, no_metals::selection::GeometryKey> &LigandRanking::Geometry(std::size_t i)
+            {
+                auto &key = terms_[i].geometry;
+                if (!key)
+                    key.emplace(LigandNitrosylRankingPenalty(candidates_[i], config_),
+                                no_metals::selection::NoMetalCandidateGeometryKey(*candidates_[i].no_metal_state));
+                return *key;
+            }
+
+            const std::pair<int, int> &LigandRanking::LocalConflicts(std::size_t i)
+            {
+                auto &key = terms_[i].local_conflicts;
+                auto &candidate = candidates_[i];
+                if (!key)
+                {
+                    const CandidateTopology cached{*candidate.no_metal_state, ring_paths_, terms_[i].topology};
+                    AnnotateCandidateDiscordanceFeatures(&candidate, config_, &cached);
+                    key.emplace(MetadataInt(candidate, "metal_discordance_sulfur_bond_geometry_count"),
+                                MetadataInt(candidate, "metal_discordance_unsaturated_organic_cation_count"));
+                }
+                return *key;
+            }
+
+            const no_metals::selection::StructuralKey &LigandRanking::Structure(std::size_t i)
+            {
+                auto &terms = terms_[i];
+                if (!terms.ligand.structure)
+                {
+                    auto &state = *candidates_[i].no_metal_state;
+                    const CandidateTopology cached{state, ring_paths_, terms.topology};
+                    no_metals::selection::StoreNoMetalCandidateTopology(state, cached.Get(config_));
+                    terms.ligand.structure = no_metals::selection::NoMetalCandidateStructuralKey(
+                        state, Geometry(i).second, *terms.topology);
+                }
+                return *terms.ligand.structure;
+            }
+
+            double LigandRanking::Energy(std::size_t i)
+            {
+                auto &value = terms_[i].ligand.energy;
+                if (!value)
+                    value = no_metals::selection::ScoreReconstructionCandidate(*candidates_[i].no_metal_state, config_);
+                return *value;
+            }
+
+            const no_metals::selection::NoMetalGraphTieBreakKey &LigandRanking::Graph(std::size_t i)
+            {
+                auto &key = terms_[i].ligand.graph;
+                if (!key)
+                    key = no_metals::selection::NoMetalCandidateGraphTieBreakKey(*candidates_[i].no_metal_state);
+                return *key;
+            }
+
+            bool LigandRanking::Less(std::size_t a, std::size_t b)
+            {
+                if (Geometry(a) != Geometry(b)) return Geometry(a) < Geometry(b);
+                if (LocalConflicts(a) != LocalConflicts(b)) return LocalConflicts(a) < LocalConflicts(b);
+                if (Structure(a) != Structure(b)) return Structure(a) < Structure(b);
+                if (Energy(a) != Energy(b)) return Energy(a) < Energy(b);
+                const auto discordance = [&](std::size_t i) {
+                    return MetadataDouble(candidates_[i], "metal_discordance_structural_count");
+                };
+                if (discordance(a) != discordance(b)) return discordance(a) < discordance(b);
+                return Graph(a) < Graph(b);
+            }
+
+            const LigandRanking::Candidate &LigandRanking::Representative(std::size_t i)
+            {
+                LocalConflicts(i);
+                Structure(i);
+                Energy(i);
+                auto &winner = candidates_[i];
+                winner.CombinedScore(config_);
+                if (terms_[i].topology)
+                {
+                    AnnotateOrganicElectronicStateConsistency(&winner, config_, &*terms_[i].topology);
+                    terms_[i].topology.reset();
+                }
+                return winner;
+            }
+
+            std::vector<LigandRanking::Candidate> LigandRanking::Representatives(bool rank_all)
+            {
+                std::vector<Candidate> result;
+                result.reserve(group_order_.size());
+                const auto less = [this](auto a, auto b) { return Less(a, b); };
+                for (int id : group_order_)
+                {
+                    auto &group = groups_.at(id);
+                    auto &indices = group.indices;
+                    if (!rank_all)
+                    {
+                        auto best = std::min_element(indices.begin(), indices.end(), less);
+                        group.initial_position = indices.front();
+                        std::rotate(indices.begin(), best, best + 1);
+                        result.push_back(Representative(indices.front()));
+                        continue;
+                    }
+                    std::stable_sort(indices.begin(), indices.end(), less);
+                    group.first_positions = indices;
+                    for (std::size_t j = indices.size() - 1; j > 0; --j)
+                        group.first_positions[j - 1] = std::min(indices[j - 1], group.first_positions[j]);
+                    result.push_back(Representative(indices.front()));
+                }
+                return result;
+            }
+
+            const LigandRanking::Candidate *LigandRanking::RemoveWinner(int id, bool prepare_metrics)
+            {
+                auto &group = groups_.at(id);
+                if (group.first_positions.empty() && group.indices.size() > 1)
+                {
+                    // The first representative was chosen by a stable minimum.
+                    // Order the remaining members only when this group advances.
+                    auto &indices = group.indices;
+                    std::stable_sort(indices.begin() + 1, indices.end(),
+                                     [this](auto a, auto b) { return Less(a, b); });
+                    group.first_positions = indices;
+                    for (std::size_t j = indices.size() - 1; j > 1; --j)
+                        group.first_positions[j - 1] = std::min(indices[j - 1], group.first_positions[j]);
+                }
+                ++group.next;
+                if (group.next == group.indices.size()) return nullptr;
+                const auto i = group.indices[group.next];
+                return prepare_metrics ? &Representative(i) : &candidates_[i];
+            }
+
+            std::size_t LigandRanking::FirstPosition(const Candidate &representative) const
+            {
+                const auto &group = groups_.at(CandidateCombinationIndex(representative));
+                return group.first_positions.empty() ? group.initial_position : group.first_positions[group.next];
+            }
+
+            const no_metals::selection::LigandRankTerms &LigandRanking::CurrentLigandTerms(int id) const
+            {
+                const auto &group = groups_.at(id);
+                return terms_[group.indices[group.next]].ligand;
+            }
+
             std::vector<molgr::state::MetalCandidateState> SelectLigandAlternatives(
                 std::vector<molgr::state::MetalCandidateState> candidates,
                 const molgr::config::MolGRConfig &config)
             {
-                // Preserve NO geometry, local geometry and minimum charge separation.
-                // Then avoid an unsupported localized cation before aromaticity can
-                // hide its closed-shell resonance contributor within this assignment.
-                // Complete organic-score ties use metal structural conflicts before
-                // the arbitrary atom-index graph key.
-                using namespace molgr::no_metals::selection;
-                std::map<int,std::vector<std::size_t>> groups;
-                std::vector<int> order;
-                for (std::size_t i = 0; i < candidates.size(); ++i)
-                {
-                    const int combination = CandidateCombinationIndex(candidates[i]);
-                    auto &indices = groups[combination];
-                    if (indices.empty()) order.push_back(combination);
-                    indices.push_back(i);
-                }
-                std::vector<molgr::state::MetalCandidateState> retained;
-                for (int combination : order)
-                {
-                    auto &pool = groups.at(combination);
-                    /// Retain all ligand assignments tied for the minimum of this ranking term before
-                    /// applying the next one.
-                    const auto minimize = [&](auto key) {
-                        if (pool.size() < 2) return;
-                        std::vector<std::size_t> tied;
-                        auto best = key(candidates[pool.front()]);
-                        tied.push_back(pool.front());
-                        for (std::size_t j = 1; j < pool.size(); ++j) {
-                            const auto next = key(candidates[pool[j]]);
-                            if (next < best) { best=next; tied.clear(); }
-                            if (next == best) tied.push_back(pool[j]);
-                        }
-                        pool = std::move(tied);
-                    };
-                    minimize([&](auto &c) { return std::make_tuple(
-                        LigandNitrosylRankingPenalty(c,config), NoMetalCandidateGeometryKey(*c.no_metal_state)); });
-                    for (auto i : pool)
-                        AnnotateCandidateDiscordanceFeatures(&candidates[i], config);
-                    minimize([&](auto &c) { return std::make_tuple(
-                        MetadataInt(c, "metal_discordance_sulfur_bond_geometry_count"),
-                        MetadataInt(c, "metal_discordance_unsaturated_organic_cation_count")); });
-                    const bool measured_structure = pool.size() > 1;
-                    minimize([&](auto &c) { return NoMetalCandidateStructuralKey(*c.no_metal_state,config); });
-                    minimize([&](auto &c) { return ScoreReconstructionCandidate(*c.no_metal_state,config); });
-                    minimize([&](auto &c) { return MetadataDouble(c,"metal_discordance_structural_count"); });
-                    minimize([&](auto &c) { return NoMetalCandidateGraphTieBreakKey(*c.no_metal_state); });
-                    auto &winner = candidates[pool.front()];
-                    if (!measured_structure) NoMetalCandidateStructuralKey(*winner.no_metal_state,config);
-                    ScoreReconstructionCandidate(*winner.no_metal_state,config);
-                    winner.CombinedScore(config);
-                    retained.push_back(std::move(winner));
-                }
-                return retained;
+                return LigandRanking(std::move(candidates), config).Representatives();
             }
 
             std::optional<molgr::state::MetalCandidateState> SelectBestCandidate(
                 const std::vector<molgr::state::MetalCandidateState> &candidates,
-                const molgr::config::MolGRConfig &config)
+                const molgr::config::MolGRConfig &config,
+                ChargeReferenceGroups *reference)
             {
                 if (candidates.empty())
                 {
@@ -3612,19 +3764,14 @@ namespace molgr
                 }
 
                 std::vector<molgr::state::MetalCandidateState> scored_candidates = candidates;
-                return SelectBestCandidateInPlace(&scored_candidates, config);
+                return SelectBestCandidateInPlace(&scored_candidates, config, reference);
             }
 
-            std::optional<molgr::state::MetalCandidateState> SelectBestCandidateInPlace(
-                std::vector<molgr::state::MetalCandidateState> *candidates,
-                const molgr::config::MolGRConfig &config)
-            {
-                if (candidates == nullptr || candidates->empty())
-                {
-                    return std::nullopt;
-                }
+            using Candidate = molgr::state::MetalCandidateState;
 
-                auto &scored_candidates = *candidates;
+            static void AnnotateRepresentativePool(
+                std::vector<Candidate> &scored_candidates, const config::MolGRConfig &config, RankingSites *site_cache)
+            {
                 molgr::metal::geometry::ClearPyramidalPSConflicts(scored_candidates);
                 molgr::metal::geometry::ClearPyramidalPNConflicts(scored_candidates);
                 molgr::metal::geometry::ClearOrthoDioxygenConflicts(scored_candidates);
@@ -3643,7 +3790,7 @@ namespace molgr
                 molgr::metal::hydrazido_geometry::Clear(scored_candidates);
                 ClearMacrocycleElectronConflicts(scored_candidates);
                 ClearAlkoxyAllylicGeometryConflicts(scored_candidates);
-                AnnotateEqualizedCarbonAlternatives(scored_candidates);
+                AnnotateEqualizedCarbonAlternatives(scored_candidates, site_cache);
                 AnnotateNitrosoniumRedistributionExceptions(scored_candidates);
                 AnnotateBentAlleneAromaticAlternatives(scored_candidates);
                 int max_aromatic_atom_count = 0;
@@ -3753,25 +3900,33 @@ namespace molgr
                     candidate.metadata["metal_discordance_count"] = structural_discordance_count;
                 }
 
-                AnnotateAlkoxyAllylicAlternatives(scored_candidates);
-                AnnotateMacrocycleAlternatives(scored_candidates);
-                AnnotateFoldedRingAlternatives(scored_candidates);
-                molgr::metal::hydrazido_geometry::Annotate(scored_candidates);
-                AnnotateFormazanAlternatives(scored_candidates);
-                molgr::metal::geometry::AnnotateQuinodiimineAlternatives(scored_candidates);
-                molgr::metal::geometry::AnnotatePolyenamineAlternatives(scored_candidates);
-                molgr::metal::geometry::AnnotatePairedDiimineAlternatives(scored_candidates);
-                molgr::metal::geometry::AnnotatePyramidalPyridylAlternatives(scored_candidates);
-                molgr::metal::geometry::AnnotateLocalCCRedoxAlternatives(scored_candidates);
-                molgr::metal::geometry::AnnotateArylCarbenoidAlternatives(scored_candidates);
-                molgr::metal::geometry::AnnotatePyramidalPSAlternatives(scored_candidates);
-                molgr::metal::geometry::AnnotatePyramidalPNAlternatives(scored_candidates);
-                molgr::metal::geometry::AnnotateOrthoDioxygenAlternatives(scored_candidates);
-                molgr::metal::geometry::AnnotateArylAmidoNHCAlternatives(scored_candidates);
-                molgr::metal::geometry::AnnotateArylPhenoxideNHCAlternatives(scored_candidates);
-                molgr::metal::geometry::AnnotateArylThiolateNHCAlternatives(scored_candidates);
-                molgr::metal::geometry::AnnotateArylBenzylNHCAlternatives(scored_candidates);
-                molgr::metal::geometry::AnnotateAminoC5Alternatives(scored_candidates);
+                // Every rule in this block needs a partner at the same metal site,
+                // with the same metal and ligand spin budgets but a different valence.
+                // The clear pass above already recorded zero for absent conflicts.
+                if (HasRedoxPartner(scored_candidates))
+                {
+                    AnnotateAlkoxyAllylicAlternatives(scored_candidates, site_cache);
+                    AnnotateMacrocycleAlternatives(scored_candidates, site_cache);
+                    AnnotateFoldedRingAlternatives(scored_candidates, site_cache);
+                    molgr::metal::hydrazido_geometry::Annotate(scored_candidates, site_cache);
+                    AnnotateFormazanAlternatives(scored_candidates, site_cache);
+                    molgr::metal::geometry::AnnotateQuinodiimineAlternatives(scored_candidates, site_cache);
+                    molgr::metal::geometry::AnnotatePolyenamineAlternatives(scored_candidates, site_cache);
+                    molgr::metal::geometry::AnnotatePairedDiimineAlternatives(scored_candidates, site_cache);
+                    molgr::metal::geometry::AnnotatePyramidalPyridylAlternatives(
+                        scored_candidates, geometry::kPyridylMaxPathStates, geometry::kPyridylMaxVariants,
+                        site_cache);
+                    molgr::metal::geometry::AnnotateLocalCCRedoxAlternatives(scored_candidates, site_cache);
+                    molgr::metal::geometry::AnnotateArylCarbenoidAlternatives(scored_candidates, site_cache);
+                    molgr::metal::geometry::AnnotatePyramidalPSAlternatives(scored_candidates, site_cache);
+                    molgr::metal::geometry::AnnotatePyramidalPNAlternatives(scored_candidates, site_cache);
+                    molgr::metal::geometry::AnnotateOrthoDioxygenAlternatives(scored_candidates, site_cache);
+                    molgr::metal::geometry::AnnotateArylAmidoNHCAlternatives(scored_candidates, site_cache);
+                    molgr::metal::geometry::AnnotateArylPhenoxideNHCAlternatives(scored_candidates, site_cache);
+                    molgr::metal::geometry::AnnotateArylThiolateNHCAlternatives(scored_candidates, site_cache);
+                    molgr::metal::geometry::AnnotateArylBenzylNHCAlternatives(scored_candidates, site_cache);
+                    molgr::metal::geometry::AnnotateAminoC5Alternatives(scored_candidates, site_cache);
+                }
                 double min_discordance_count = std::numeric_limits<double>::infinity();
                 for (const auto &candidate : scored_candidates)
                 {
@@ -3780,112 +3935,133 @@ namespace molgr
                         MetadataDouble(candidate, "metal_discordance_count", 0.0));
                 }
 
-                std::vector<std::size_t> discordance_filtered_candidate_indices;
-                discordance_filtered_candidate_indices.reserve(scored_candidates.size());
-                for (std::size_t candidate_index = 0; candidate_index < scored_candidates.size();
-                     ++candidate_index)
+                for (auto &candidate : scored_candidates)
                 {
-                    auto &candidate = scored_candidates[candidate_index];
-                    const bool passes_discordance_filter =
-                        MetadataDouble(candidate, "metal_discordance_count", 0.0) ==
-                        min_discordance_count;
-                    candidate.metadata["passes_metal_discordance_filter"] = passes_discordance_filter;
-                    if (passes_discordance_filter)
-                    {
-                        discordance_filtered_candidate_indices.push_back(candidate_index);
-                    }
+                    AnnotateSelectedCandidateMetrics(&candidate, config);
+                    candidate.metadata["passes_metal_discordance_filter"] =
+                        MetadataDouble(candidate, "metal_discordance_count") == min_discordance_count;
                 }
-                if (discordance_filtered_candidate_indices.empty())
-                {
-                    return std::nullopt;
-                }
+            }
 
-                for (const std::size_t candidate_index : discordance_filtered_candidate_indices)
-                {
-                    AnnotateSelectedCandidateMetrics(&scored_candidates[candidate_index], config);
-                }
 
-                /// Share charge references across metal-visible carbon singlet occupations when
-                /// aromatic atom/ring counts agree, preserving neutral carbenes
-                /// over unnecessary ligand charge separation. Keep occupation
-                /// references too, so aromatic anions remain competitive.
-                const auto charge_reference_key = [&](std::size_t index) {
-                    return std::make_pair(
-                        MetadataDouble(scored_candidates[index],
-                            "organic_charge_localization_penalty", 0.0),
-                        CandidateCombinationIndex(scored_candidates[index]));
+            static auto OccupationKey(const Candidate &candidate)
+            {
+                return std::make_pair(candidate.no_metal_radical_target,
+                    MetadataInt(candidate, "organic_singlet_two_electron_center_count"));
+            }
+
+            static auto AromaticityKey(const Candidate &candidate)
+            {
+                const auto occupation = OccupationKey(candidate);
+                return std::make_tuple(occupation.first,
+                    occupation.second - MetadataInt(candidate, "organic_visible_singlet_carbene_count"),
+                    MetadataInt(candidate, "organic_aromatic_atom_count"),
+                    MetadataInt(candidate, "organic_aromatic_ring_count"));
+            }
+
+            static void FreezeChargeReferences(const std::vector<Candidate> &scored_candidates,
+                                               ChargeReferenceGroups &groups)
+            {
+                std::vector<std::size_t> order;
+                for (std::size_t i = 0; i < scored_candidates.size(); ++i)
+                    order.push_back(i);
+                const auto reference_key = [&](std::size_t i) {
+                    const auto &source = scored_candidates[i];
+                    return std::make_tuple(MetadataDouble(source, "metal_discordance_count"),
+                        MetadataDouble(source, "organic_charge_localization_penalty"),
+                        CandidateCombinationIndex(source));
                 };
-                /// Group references by ligand spin, paired-center count and aromatic atom and ring counts.
-                const auto aromatic_reference_key = [&](const auto &candidate) {
-                    return std::make_tuple(
-                        candidate.no_metal_radical_target,
-                        MetadataInt(candidate, "organic_singlet_two_electron_center_count", 0) -
-                            MetadataInt(candidate, "organic_visible_singlet_carbene_count", 0),
-                        MetadataInt(candidate, "organic_aromatic_atom_count", 0),
-                        MetadataInt(candidate, "organic_aromatic_ring_count", 0));
-                };
-                std::map<std::pair<int, int>, std::size_t> charge_reference_by_occupation;
-                std::map<std::tuple<int, int, int, int>, std::size_t> charge_reference_by_aromaticity;
-                for (const std::size_t candidate_index : discordance_filtered_candidate_indices)
+                std::stable_sort(order.begin(), order.end(), [&](auto a, auto b) {
+                    return reference_key(a) < reference_key(b);
+                });
+                for (auto i : order)
                 {
-                    const auto &candidate = scored_candidates[candidate_index];
-                    const auto target = std::make_pair(
-                        candidate.no_metal_radical_target,
-                        MetadataInt(candidate, "organic_singlet_two_electron_center_count", 0));
-                    const auto reference = charge_reference_by_occupation.find(target);
-                    const auto key = std::make_pair(
-                        MetadataDouble(candidate, "organic_charge_localization_penalty", 0.0),
-                        CandidateCombinationIndex(candidate));
-                    if (reference == charge_reference_by_occupation.end() ||
-                        key < std::make_pair(
-                            MetadataDouble(scored_candidates[reference->second],
-                                "organic_charge_localization_penalty", 0.0),
-                            CandidateCombinationIndex(scored_candidates[reference->second])))
-                    {
-                        charge_reference_by_occupation[target] = candidate_index;
-                    }
-                    const auto aromatic_target = aromatic_reference_key(candidate);
-                    const auto aromatic_reference = charge_reference_by_aromaticity.find(aromatic_target);
-                    if (aromatic_reference == charge_reference_by_aromaticity.end() ||
-                        key < charge_reference_key(aromatic_reference->second))
-                    {
-                        charge_reference_by_aromaticity[aromatic_target] = candidate_index;
-                    }
+                    const auto &source = scored_candidates[i];
+                    const auto index = groups.references.size();
+                    ChargeReference snapshot{CandidateCombinationIndex(source),
+                        MetadataDouble(source, "organic_charge_localization_penalty"), {}};
+                    for (const auto &metal : source.metal_states)
+                        snapshot.valences.emplace(metal.idx, metal.valence);
+                    const auto occupation = groups.by_occupation.emplace(OccupationKey(source), index).first;
+                    const auto aromaticity = groups.by_aromaticity.emplace(AromaticityKey(source), index).first;
+                    groups.by_combination.emplace(snapshot.combination_index,
+                        std::min(occupation->second, aromaticity->second));
+                    groups.references.push_back(std::move(snapshot));
                 }
+            }
+
+            static void AnnotateChargeComparison(Candidate &candidate, const ChargeReferenceGroups &groups,
+                                                 const config::MolGRConfig &config)
+            {
                 const double charge_localization_margin = std::max(
                     0.0,
                     config.metal_scoring.charge_localization_selection_margin);
-                std::optional<
-                    std::tuple<double, int, int, int, int, int, double, double, int, double, int, double, int>>
-                    best_selection_key;
-                double minimum_nitrosyl_penalty = std::numeric_limits<double>::infinity();
-                for (const auto index : discordance_filtered_candidate_indices)
-                    minimum_nitrosyl_penalty = std::min(minimum_nitrosyl_penalty,
-                        MetadataDouble(scored_candidates[index], "nitrosyl_geometry_penalty", 0.0));
-                std::optional<molgr::state::MetalCandidateState> best_candidate;
-                for (const std::size_t candidate_index : discordance_filtered_candidate_indices)
+                const auto occupation = groups.by_occupation.find(OccupationKey(candidate));
+                const auto aromaticity = groups.by_aromaticity.find(AromaticityKey(candidate));
+                auto index = groups.references.size();
+                if (occupation != groups.by_occupation.end())
+                    index = occupation->second;
+                if (aromaticity != groups.by_aromaticity.end())
+                    index = std::min(index, aromaticity->second);
+                if (index == groups.references.size())
+                    index = groups.by_combination.at(CandidateCombinationIndex(candidate));
+                const auto &fixed_reference = groups.references[index];
+                const double charge_localization_penalty = MetadataDouble(
+                    candidate,
+                    "organic_charge_localization_penalty",
+                    0.0);
+                const double charge_localization_difference = std::max(
+                    0.0,
+                    charge_localization_penalty - fixed_reference.penalty);
+                int reference_valence_max_delta = 0;
+                for (const auto &metal_state : candidate.metal_states)
                 {
-                    auto &candidate = scored_candidates[candidate_index];
-                    if (MetadataDouble(candidate, "nitrosyl_geometry_penalty", 0.0) > minimum_nitrosyl_penalty)
+                    const auto reference_valence = fixed_reference.valences.find(metal_state.idx);
+                    if (reference_valence == fixed_reference.valences.end())
+                    {
                         continue;
-                    auto reference_index = charge_reference_by_occupation.at(std::make_pair(
-                            candidate.no_metal_radical_target,
-                            MetadataInt(candidate, "organic_singlet_two_electron_center_count", 0)));
-                    const auto aromatic_reference_index =
-                        charge_reference_by_aromaticity.at(aromatic_reference_key(candidate));
-                    if (charge_reference_key(aromatic_reference_index) < charge_reference_key(reference_index))
-                    {
-                        reference_index = aromatic_reference_index;
                     }
-                    const auto &charge_localization_reference_candidate = scored_candidates[reference_index];
-                    const double minimum_charge_localization_penalty = MetadataDouble(
-                        charge_localization_reference_candidate,
-                        "organic_charge_localization_penalty", 0.0);
-                    std::map<int, int> reference_valences;
-                    for (const auto &metal_state : charge_localization_reference_candidate.metal_states)
-                    {
-                        reference_valences[metal_state.idx] = metal_state.valence;
-                    }
+                    reference_valence_max_delta = std::max(
+                        reference_valence_max_delta,
+                        std::abs(metal_state.valence - reference_valence->second));
+                }
+                const bool oxidation_state_jump_exceeded =
+                    charge_localization_difference > 0.0 &&
+                    reference_valence_max_delta >
+                    kMaxChargeLocalizationReferenceOxidationStateDelta;
+                const bool charge_localization_margin_exceeded =
+                    oxidation_state_jump_exceeded ||
+                    (
+                        charge_localization_difference > 0.0 &&
+                        (charge_localization_difference > charge_localization_margin ||
+                         std::abs(
+                             charge_localization_difference - charge_localization_margin) <=
+                             1e-12));
+                candidate.metadata["organic_charge_localization_reference_combination_index"] =
+                    fixed_reference.combination_index;
+                candidate.metadata["organic_charge_localization_reference_penalty"] =
+                    fixed_reference.penalty;
+                candidate.metadata["organic_charge_localization_selection_margin"] =
+                    charge_localization_margin;
+                candidate.metadata["organic_charge_localization_margin_difference"] =
+                    charge_localization_difference;
+                candidate.metadata["organic_charge_localization_margin_exceeded"] =
+                    static_cast<int>(charge_localization_margin_exceeded);
+                candidate.metadata[
+                    "organic_charge_localization_reference_metal_valence_max_delta"] =
+                    reference_valence_max_delta;
+                candidate.metadata["organic_charge_localization_metal_valence_jump_exceeded"] =
+                    static_cast<int>(oxidation_state_jump_exceeded);
+            }
+
+            static std::optional<Candidate> SelectAnnotatedRepresentative(
+                std::vector<Candidate> &scored_candidates, const config::MolGRConfig &config)
+            {
+                std::optional<MetalSelectionKey> best_selection_key;
+                std::optional<molgr::state::MetalCandidateState> best_candidate;
+                for (auto &candidate : scored_candidates)
+                {
+                    const double discordance = MetadataDouble(candidate, "metal_discordance_count");
                     const double score_value =
                         candidate.score.has_value() ? *candidate.score : candidate.CombinedScore(config);
                     const int aromatic_atom_deficit_count = static_cast<int>(MetadataInt(
@@ -3912,50 +4088,6 @@ namespace molgr
                         candidate,
                         "organic_radical_localization_penalty",
                         0.0);
-                    const double charge_localization_penalty = MetadataDouble(
-                        candidate,
-                        "organic_charge_localization_penalty",
-                        0.0);
-                    const double charge_localization_difference = std::max(
-                        0.0,
-                        charge_localization_penalty - minimum_charge_localization_penalty);
-                    int reference_valence_max_delta = 0;
-                    for (const auto &metal_state : candidate.metal_states)
-                    {
-                        const auto reference_valence = reference_valences.find(metal_state.idx);
-                        if (reference_valence == reference_valences.end())
-                        {
-                            continue;
-                        }
-                        reference_valence_max_delta = std::max(
-                            reference_valence_max_delta,
-                            std::abs(metal_state.valence - reference_valence->second));
-                    }
-                    const bool oxidation_state_jump_exceeded =
-                        charge_localization_difference > 0.0 &&
-                        reference_valence_max_delta >
-                        kMaxChargeLocalizationReferenceOxidationStateDelta;
-                    const bool charge_localization_margin_exceeded =
-                        oxidation_state_jump_exceeded ||
-                        (
-                            charge_localization_difference > 0.0 &&
-                            (charge_localization_difference > charge_localization_margin ||
-                             std::abs(
-                                 charge_localization_difference - charge_localization_margin) <=
-                                 1e-12));
-                    candidate.metadata["organic_charge_localization_reference_penalty"] =
-                        minimum_charge_localization_penalty;
-                    candidate.metadata["organic_charge_localization_selection_margin"] =
-                        charge_localization_margin;
-                    candidate.metadata["organic_charge_localization_margin_difference"] =
-                        charge_localization_difference;
-                    candidate.metadata["organic_charge_localization_margin_exceeded"] =
-                        static_cast<int>(charge_localization_margin_exceeded);
-                    candidate.metadata[
-                        "organic_charge_localization_reference_metal_valence_max_delta"] =
-                        reference_valence_max_delta;
-                    candidate.metadata["organic_charge_localization_metal_valence_jump_exceeded"] =
-                        static_cast<int>(oxidation_state_jump_exceeded);
                     const int hyperconjugation_deficit = MetadataInt(
                         candidate,
                         "organic_hyperconjugation_deficit",
@@ -3964,8 +4096,9 @@ namespace molgr
                         candidate, "nitrosyl_geometry_penalty", 0.0);
                     const auto selection_key =
                         std::make_tuple(
-                            min_discordance_count,
-                            static_cast<int>(charge_localization_margin_exceeded),
+                            discordance,
+                            nitrosyl_geometry_penalty,
+                            MetadataInt(candidate, "organic_charge_localization_margin_exceeded"),
                             conjugated_atom_deficit_count,
                             conjugated_bond_deficit_count,
                             aromatic_atom_deficit_count,
@@ -3973,25 +4106,10 @@ namespace molgr
                             aromatic_stability_deficit,
                             radical_localization_penalty,
                             hyperconjugation_deficit,
-                            nitrosyl_geometry_penalty,
                             MetadataInt(candidate, "metal_discordance_high_zinc_valence_count"),
                             score_value,
                             CandidateCombinationIndex(candidate));
-                    candidate.metadata["selection_key"] =
-                        SelectionKeyString(
-                            min_discordance_count,
-                            static_cast<int>(charge_localization_margin_exceeded),
-                            conjugated_atom_deficit_count,
-                            conjugated_bond_deficit_count,
-                            aromatic_atom_deficit_count,
-                            aromatic_ring_deficit_count,
-                            aromatic_stability_deficit,
-                            radical_localization_penalty,
-                            hyperconjugation_deficit,
-                            nitrosyl_geometry_penalty,
-                            MetadataInt(candidate, "metal_discordance_high_zinc_valence_count"),
-                            score_value,
-                            CandidateCombinationIndex(candidate));
+                    candidate.metadata["selection_key"] = SelectionKeyString(selection_key);
                     if (best_selection_key.has_value() && selection_key >= *best_selection_key)
                     {
                         continue;
@@ -4000,6 +4118,36 @@ namespace molgr
                     best_candidate = candidate;
                 }
                 return best_candidate;
+            }
+
+            std::optional<Candidate> SelectBestCandidateInPlace(
+                std::vector<Candidate> *candidates, const config::MolGRConfig &config,
+                ChargeReferenceGroups *reference, RankingSites *site_cache)
+            {
+                if (!candidates || candidates->empty())
+                    return std::nullopt;
+                AnnotateRepresentativePool(*candidates, config, site_cache);
+                ChargeReferenceGroups local_groups;
+                auto &groups = reference ? *reference : local_groups;
+                if (groups.references.empty())
+                    FreezeChargeReferences(*candidates, groups);
+                for (auto &candidate : *candidates)
+                    AnnotateChargeComparison(candidate, groups, config);
+                return SelectAnnotatedRepresentative(*candidates, config);
+            }
+
+            std::optional<Candidate> SelectNextRepresentative(
+                std::vector<Candidate> &representatives, const config::MolGRConfig &config,
+                const ChargeReferenceGroups &frozen_reference, RankingSites *site_cache)
+            {
+                // Representatives are clean copies from this layer's LigandRanking.
+                // A replacement has no charge comparison until it first enters this pool.
+                for (auto &candidate : representatives)
+                    if (!candidate.metadata.count("organic_charge_localization_margin_exceeded"))
+                        AnnotateChargeComparison(candidate, frozen_reference, config);
+                auto round = representatives;
+                AnnotateRepresentativePool(round, config, site_cache);
+                return SelectAnnotatedRepresentative(round, config);
             }
 
             molgr::state::MetalCandidateState PrepareCandidateWithNoMetalState(

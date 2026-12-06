@@ -80,7 +80,15 @@ def _pair(candidates, annotate, key):
     pytest.fail("No compatible geometry-supported candidate pair")
 
 
-@pytest.fixture(scope="module", params=QUINODIIMINES)
+# CAHWIR needs no endpoint charge transfer, ALEHOO does. Run each guard
+# against both paths here and check final graphs and scores on all six below.
+@pytest.fixture(
+    scope="module",
+    params=[
+        pytest.param(case, marks=() if case in {"CAHWIR", "ALEHOO"} else (pytest.mark.exhaustive,))
+        for case in QUINODIIMINES
+    ],
+)
 def quinodiimine_candidates(request):
     return _candidates(request.param, include_ligand_alternatives=True)
 
@@ -118,6 +126,15 @@ PARTNER_DEFECTS = [
     "independent",
     "outside_atom",
     "boundary_bond",
+]
+
+# The ortho-dioxygen suite exercises every guard in _annotate_local_redox_pair.
+# Other callers check the valence delta and site boundary on their own motifs.
+SHARED_PARTNER_DEFECTS = [
+    pytest.param(
+        defect, marks=() if defect in {"delta", "boundary_bond"} else (pytest.mark.exhaustive,)
+    )
+    for defect in PARTNER_DEFECTS
 ]
 
 
@@ -317,13 +334,22 @@ def test_polyenamine_geometry_abstains(polyenamine_pair, defect):
 
 
 @pytest.mark.parametrize("case_id", QUINODIIMINES + ["MULTAR", "BEXZEJ", "BADQAA", "CAFWUC"])
-def test_conjugated_geometry_backend_parity_and_conservation(case_id):
+def test_conjugated_geometry_backend_parity_and_conservation(case_id, monkeypatch):
     """Backend agreement is separate from the pending chemical standard decisions."""
     row = fixture(case_id)
     config = MolGRConfig()
     config.cpp_backend.max_threads = 1
     config.cpp_backend.target_bucket_parallel_max_threads = 1
     xyz = Chem.MolFromXYZBlock(row["xyz"])
+    fallback = []
+    select = scoring.select_best_candidate
+
+    def capture(pool, **kwargs):
+        winner = select(pool, **kwargs)
+        fallback[:] = pool
+        return winner
+
+    monkeypatch.setattr(scoring, "select_best_candidate", capture)
     signatures = []
     for backend in ("python", "cpp"):
         mol = xyz_to_rdmol(
@@ -358,20 +384,12 @@ def test_conjugated_geometry_backend_parity_and_conservation(case_id):
         signatures.append((atoms, sorted(bonds)))
     assert signatures[0] == signatures[1]
 
-
-@pytest.mark.parametrize("case_id", QUINODIIMINES + ["MULTAR", "BEXZEJ", "BADQAA", "CAFWUC"])
-def test_geometry_diagnostics_backend_parity(case_id):
     from molgr import _core
 
-    row = fixture(case_id)
-    config = MolGRConfig()
-    config.cpp_backend.max_threads = 1
-    config.cpp_backend.target_bucket_parallel_max_threads = 1
     native = _core.dev.pipeline.reconstruct_with_metals.debug_scored_candidate_summaries(
         row["xyz"], row["charge"], row["multiplicity"] - 1, config=config
     )
-    fallback = _candidates(case_id)
-    assert len(native["candidates"]) == len(fallback)
+    assert len(native["candidates"]) == len(fallback) > 0
     for cpp, python in zip(native["candidates"], fallback):
         assert cpp["combination_index"] == python.metadata["combination_index"]
         for key in (
@@ -725,14 +743,7 @@ def test_pyramidal_ps_pair_requires_partner_and_is_idempotent(pyramidal_ps_pair)
 @pytest.mark.parametrize(
     "defect",
     [
-        "metal",
-        "delta",
-        "metal_spin",
-        "ligand_spin",
-        "no",
-        "independent",
-        "outside_atom",
-        "boundary_bond",
+        *SHARED_PARTNER_DEFECTS,
         "invisible",
         "planar",
         "missing_geometry",
@@ -833,14 +844,7 @@ def test_pyramidal_pn_requires_complete_partner_and_preserves_graph(pyramidal_pn
 @pytest.mark.parametrize(
     "defect",
     [
-        "metal",
-        "delta",
-        "metal_spin",
-        "ligand_spin",
-        "no",
-        "independent",
-        "outside_atom",
-        "boundary_bond",
+        *SHARED_PARTNER_DEFECTS,
         "invisible",
         "planar",
         "missing_geometry",
@@ -1085,7 +1089,7 @@ def test_aryl_donor_nhc_requires_partner_and_preserves_graphs(aryl_donor_nhc_pai
     assert before == [geometry.outside_signature(c, set()) for c in (first, second)]
 
 
-@pytest.mark.parametrize("defect", PARTNER_DEFECTS)
+@pytest.mark.parametrize("defect", SHARED_PARTNER_DEFECTS)
 def test_aryl_donor_nhc_incompatible_partner_abstains(aryl_donor_nhc_pair, defect):
     kind, (first, second) = aryl_donor_nhc_pair
     annotate = getattr(geometry, "annotate_" + kind)
@@ -1300,7 +1304,7 @@ def test_amino_c5_requires_partner_and_preserves_graphs(amino_c5_pair):
     assert before == [geometry.outside_signature(c, set()) for c in (first, second)]
 
 
-@pytest.mark.parametrize("defect", PARTNER_DEFECTS)
+@pytest.mark.parametrize("defect", SHARED_PARTNER_DEFECTS)
 def test_amino_c5_incompatible_partner_abstains(amino_c5_pair, defect):
     first, second = amino_c5_pair
     core = set(_amino_c5_core(first, second))

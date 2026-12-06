@@ -36,7 +36,9 @@ _FORCE_FIELD_UNIT_TO_KJ_MOL = {
     "kcal/mol": 4.184,
 }
 _force_field_setup_lock = threading.RLock()
-_force_field_setup_state: dict[str, tuple[ForceFieldSetupKey, OpenBabelSetupKey]] = {}
+# The previous private working graph is kept until the next successful setup.
+# Its exact key is needed only if the plugin would reuse its parameters.
+_force_field_setup_state: dict[str, tuple[ob.OBMol, Optional[ForceFieldSetupKey]]] = {}
 
 
 def _quantized_coordinate(value: float) -> int:
@@ -225,7 +227,7 @@ def _strip_metal_atoms(omol: pybel.Molecule) -> pybel.Molecule:
 
 
 def _count_heavy_atoms(obmol: ob.OBMol) -> int:
-    return sum(1 for atom in indexed_atoms(obmol) if atom.GetAtomicNum() != 1)
+    return int(obmol.NumHvyAtoms())
 
 
 def _force_field_energy_to_kj_mol(raw_energy: float, raw_unit: str) -> float:
@@ -243,21 +245,27 @@ def _reset_force_field_setup(force_field: ob.OBForceField) -> None:
 def _prepare_force_field_for_setup(
     force_field_name: str,
     force_field: ob.OBForceField,
-    exact_setup_key: ForceFieldSetupKey,
-    openbabel_setup_key: OpenBabelSetupKey,
-) -> None:
-    previous_keys = _force_field_setup_state.get(force_field_name)
-    if previous_keys is None:
-        # FindForceField returns a process-global plugin instance. Clear any
-        # setup left by OpenBabel callers outside this cache before first use.
-        _reset_force_field_setup(force_field)
-        return
+    mol: ob.OBMol,
+) -> ForceFieldSetupKey | None:
+    """Check exact chemistry only when the native plugin would reuse its setup.
 
-    previous_exact_key, previous_openbabel_key = previous_keys
-    if previous_exact_key != exact_setup_key and previous_openbabel_key == openbabel_setup_key:
-        # OpenBabel's IsSetupNeeded ignores details such as charge/aromaticity.
-        # Force a rebuild when MolGR's exact setup key changed but OB would skip.
+    Called under the setup lock. Open Babel's reuse test omits charge,
+    hybridization and aromaticity. Compare both private graphs on that path
+    before allowing the plugin to retain its existing parameters.
+    """
+    previous = _force_field_setup_state.pop(force_field_name, None)
+    if previous is None:
         _reset_force_field_setup(force_field)
+        return None
+    if force_field.IsSetupNeeded(mol):
+        return None
+    old_mol, old_key = previous
+    if old_key is None:
+        old_key = _build_force_field_setup_key(old_mol)
+    key = _build_force_field_setup_key(mol)
+    if old_key != key:
+        _reset_force_field_setup(force_field)
+    return key
 
 
 def _build_force_field_evaluation(context: OmolForceFieldContext) -> ForceFieldEvaluation:
@@ -270,23 +278,19 @@ def _build_force_field_evaluation(context: OmolForceFieldContext) -> ForceFieldE
     force_field = cast("ob.OBForceField | None", ob.OBForceField.FindForceField(_FIXED_FORCE_FIELD))
     if not force_field:
         raise ValueError("Could not evaluate force-field energy with fixed 'uff': unavailable")
-    candidate_obmol = ob.OBMol(working_obmol)
-    exact_setup_key = _build_force_field_setup_key(candidate_obmol)
-    openbabel_setup_key = _build_openbabel_setup_key(candidate_obmol)
+    # The previous eager setup-key walk triggered molecule-wide perception.
+    # Prepare in the same order even when the key itself will not be needed.
+    if atom_count:
+        first = working_obmol.GetAtom(1)
+        first.GetHyb()
+        first.IsAromatic()
     with _force_field_setup_lock:
-        _prepare_force_field_for_setup(
-            _FIXED_FORCE_FIELD,
-            force_field,
-            exact_setup_key,
-            openbabel_setup_key,
+        exact_setup_key = _prepare_force_field_for_setup(
+            _FIXED_FORCE_FIELD, force_field, working_obmol
         )
-        if not bool(force_field.Setup(candidate_obmol)):
-            _force_field_setup_state.pop(_FIXED_FORCE_FIELD, None)
+        if not bool(force_field.Setup(working_obmol)):
             raise ValueError("Could not evaluate force-field energy with fixed 'uff': setup_failed")
-        _force_field_setup_state[_FIXED_FORCE_FIELD] = (
-            exact_setup_key,
-            openbabel_setup_key,
-        )
+        _force_field_setup_state[_FIXED_FORCE_FIELD] = (working_obmol, exact_setup_key)
         raw_energy = float(force_field.Energy())
         raw_unit = str(force_field.GetUnit())
     energy_kj_mol = _force_field_energy_to_kj_mol(raw_energy, raw_unit)

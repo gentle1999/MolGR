@@ -23,9 +23,9 @@ from molgr.fallback.utils.metals.conjugated_geometry import (
 from molgr.fallback.utils.ob_graph import (
     atom_bonds,
     atom_neighbors,
+    indexed_atoms,
     indexed_bond_order,
-    mol_atoms,
-    mol_bonds,
+    indexed_bonds,
     neighbor_bond_order,
     ring_paths,
 )
@@ -75,7 +75,7 @@ def pyrrole_link_sites(c: MetalCandidateState) -> dict[LocalSite, str]:
         if (n.GetFormalCharge(), n.GetTotalValence()) not in [(0, 3), (-1, 2)]:
             continue
         rings.append((set(ids), n))
-    for bond in mol_bonds(m):
+    for bond in indexed_bonds(m):
         a, b = cast(ob.OBAtom, bond.GetBeginAtom()), cast(ob.OBAtom, bond.GetEndAtom())
         if a.GetAtomicNum() != 6 or b.GetAtomicNum() != 6 or not 1.47 < a.GetDistance(b) < 1.58:
             continue
@@ -102,7 +102,7 @@ def allyl_carbene_sites(c: MetalCandidateState) -> dict[LocalSite, str]:
         return {}
     m = cast(ob.OBMol, c.no_metal_state.omol.OBMol)
     out: dict[LocalSite, str] = {}
-    for middle in mol_atoms(m):
+    for middle in indexed_atoms(m):
         if (
             middle.GetAtomicNum() != 6
             or middle.GetExplicitDegree() != 3
@@ -346,12 +346,17 @@ def clear(candidates: Sequence[MetalCandidateState]) -> None:
         c.metadata[KEY] = 0
 
 
+def _local_cc_sites(c: MetalCandidateState) -> dict[LocalSite, str]:
+    return {
+        **pyrrole_link_sites(c),
+        **allyl_carbene_sites(c),
+        **ortho_aryl_amido_carbanion_sites(c),
+    }
+
+
 def annotate(candidates: Sequence[MetalCandidateState]) -> None:
     """Penalize a localized C–C assignment only if its reduced partner preserves outside labels."""
-    features = [
-        {**pyrrole_link_sites(c), **allyl_carbene_sites(c), **ortho_aryl_amido_carbanion_sites(c)}
-        for c in candidates
-    ]
+    features = [c.rank_sites(_local_cc_sites) for c in candidates]
     counts = [c.metadata.get("metal_discordance_structural_count", 0) for c in candidates]
     cache = {}
     for i, c in enumerate(candidates):
@@ -490,7 +495,7 @@ def annotate_aryl_carbenoid(cs: Sequence[MetalCandidateState]) -> None:
     labels (allowing isolated-ring resonance). The donor cation keeps its normal
     penalty; only the incompatible long bond receives an additional conflict.
     """
-    features = [aryl_carbenoid_sites(c) for c in cs]
+    features = [c.rank_sites(aryl_carbenoid_sites) for c in cs]
     base = [
         c.metadata.get("metal_discordance_structural_count", 0)
         - c.metadata.get("metal_discordance_inner_visible_same_sign_charge_penalty", 0)

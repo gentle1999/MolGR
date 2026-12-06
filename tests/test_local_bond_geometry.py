@@ -3,12 +3,12 @@
 import math
 
 import pytest
+from geometry_validation import validation_results
 from openbabel import openbabel as ob
 from openbabel import pybel
 
 from molgr import _core
 from molgr.fallback.stages import clean
-from molgr.fallback.stages.preprocess import validate_omol
 from molgr.fallback.utils.electrons import (
     get_unpaired_electron_count,
     set_unpaired_electron_count,
@@ -25,12 +25,15 @@ def _atom(mol, z, position):
     return atom.GetIdx()
 
 
-def _validate(mol, backend):
+def _assert_validity(mol, expected, *, check_graph=False):
     charge = sum(a.GetFormalCharge() for a in ob.OBMolAtomIter(mol))
     radicals = sum(get_unpaired_electron_count(a) for a in ob.OBMolAtomIter(mol))
-    if backend == "python":
-        return validate_omol(pybel.Molecule(mol), charge, radicals)
-    return _core.dev.stages.preprocess.validate_omol_ptr(int(mol.this), charge, radicals)
+    if check_graph:
+        before = build_resonance_state_key(pybel.Molecule(mol))
+    for backend, graph, valid in validation_results(mol, charge, radicals):
+        assert valid is expected, backend
+        if check_graph:
+            assert build_resonance_state_key(pybel.Molecule(graph)) == before, backend
 
 
 def _pyramidal_nn(*, length=1.42, angle=110, order=2):
@@ -53,7 +56,6 @@ def _pyramidal_nn(*, length=1.42, angle=110, order=2):
     return mol
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "options,expected",
     [
@@ -69,14 +71,11 @@ def _pyramidal_nn(*, length=1.42, angle=110, order=2):
         ({"order": 3}, True),
     ],
 )
-def test_pyramidal_hydrazonium_needs_joint_length_and_angle_evidence(backend, options, expected):
+def test_pyramidal_hydrazonium_needs_joint_length_and_angle_evidence(options, expected):
     mol = _pyramidal_nn(**options)
-    before = build_resonance_state_key(pybel.Molecule(mol))
-    assert _validate(mol, backend) is expected
-    assert build_resonance_state_key(pybel.Molecule(mol)) == before
+    _assert_validity(mol, expected, check_graph=True)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "variant",
     [
@@ -89,7 +88,7 @@ def test_pyramidal_hydrazonium_needs_joint_length_and_angle_evidence(backend, op
         "ring",
     ],
 )
-def test_pyramidal_hydrazonium_abstains_on_other_local_states(backend, variant):
+def test_pyramidal_hydrazonium_abstains_on_other_local_states(variant):
     mol = _pyramidal_nn()
     if variant == "neutral":
         mol.GetAtom(1).SetFormalCharge(0)
@@ -105,7 +104,7 @@ def test_pyramidal_hydrazonium_abstains_on_other_local_states(backend, variant):
         mol.GetAtom(3).SetAtomicNum(8)
     else:
         mol.AddBond(5, 3, 1)
-    assert _validate(mol, backend)
+    _assert_validity(mol, True)
 
 
 def _pyramidal_pc(*, length=1.84, angle=105, order=2):
@@ -164,7 +163,6 @@ def test_cpp_positive_assignment_checks_pc_geometry_before_spending_charge(
         assert mol.GetAtom(amine).GetFormalCharge() == (1 if blocked else 0)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "options,expected",
     [
@@ -184,14 +182,11 @@ def test_cpp_positive_assignment_checks_pc_geometry_before_spending_charge(
         ({"order": 3}, True),
     ],
 )
-def test_pyramidal_pc_requires_joint_geometry_and_electronic_state(backend, options, expected):
+def test_pyramidal_pc_requires_joint_geometry_and_electronic_state(options, expected):
     mol = _pyramidal_pc(**options)
-    before = build_resonance_state_key(pybel.Molecule(mol))
-    assert _validate(mol, backend) is expected
-    assert build_resonance_state_key(pybel.Molecule(mol)) == before
+    _assert_validity(mol, expected, check_graph=True)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "variant",
     [
@@ -209,7 +204,7 @@ def test_pyramidal_pc_requires_joint_geometry_and_electronic_state(backend, opti
         "single_bonds_lone_pair",
     ],
 )
-def test_pyramidal_pc_preserves_other_phosphorus_states(backend, variant):
+def test_pyramidal_pc_preserves_other_phosphorus_states(variant):
     mol = _pyramidal_pc()
     p, c = mol.GetAtom(1), mol.GetAtom(2)
     if variant == "neutral_p":
@@ -233,24 +228,22 @@ def test_pyramidal_pc_preserves_other_phosphorus_states(backend, variant):
         mol.AddBond(1, _atom(mol, 6, (0, 0, -1.84)), 1)
     elif variant == "single_bonds_lone_pair":
         mol.GetBond(1, 2).SetBondOrder(1)
-    assert _validate(mol, backend)
+    _assert_validity(mol, True)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize("index", [1, 2])
-def test_pyramidal_pc_defers_unresolved_electrons(backend, index):
+def test_pyramidal_pc_defers_unresolved_electrons(index):
     mol = _pyramidal_pc()
     set_unresolved_two_electron_center(mol.GetAtom(index), True)
-    assert _validate(mol, backend)
+    _assert_validity(mol, True)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
-def test_pyramidal_pc_is_invariant_to_rotation_and_translation(backend):
+def test_pyramidal_pc_is_invariant_to_rotation_and_translation():
     mol = _pyramidal_pc()
     for atom in ob.OBMolAtomIter(mol):
         x, y, z = atom.GetX(), atom.GetY(), atom.GetZ()
         atom.SetVector(z + 12, x - 4, y + 7)
-    assert not _validate(mol, backend)
+    _assert_validity(mol, False)
 
 
 def _diazonium(*, nn=1.28, cn=1.43, angle=125, order=3):
@@ -265,7 +258,6 @@ def _diazonium(*, nn=1.28, cn=1.43, angle=125, order=3):
     return mol
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "options,expected",
     [
@@ -284,14 +276,11 @@ def _diazonium(*, nn=1.28, cn=1.43, angle=125, order=3):
         ({"order": 2}, True),
     ],
 )
-def test_bent_diazonium_requires_joint_length_angle_and_order_evidence(backend, options, expected):
+def test_bent_diazonium_requires_joint_length_angle_and_order_evidence(options, expected):
     mol = _diazonium(**options)
-    before = build_resonance_state_key(pybel.Molecule(mol))
-    assert _validate(mol, backend) is expected
-    assert build_resonance_state_key(pybel.Molecule(mol)) == before
+    _assert_validity(mol, expected, check_graph=True)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "variant",
     [
@@ -306,7 +295,7 @@ def test_bent_diazonium_requires_joint_length_angle_and_order_evidence(backend, 
         "missing",
     ],
 )
-def test_bent_diazonium_abstains_outside_resolved_acyclic_motif(backend, variant):
+def test_bent_diazonium_abstains_outside_resolved_acyclic_motif(variant):
     mol = _diazonium()
     if variant == "radical":
         set_unpaired_electron_count(mol.GetAtom(1), 1)
@@ -328,7 +317,7 @@ def test_bent_diazonium_abstains_outside_resolved_acyclic_motif(backend, variant
     else:
         for atom in ob.OBMolAtomIter(mol):
             atom.SetVector(0, 0, 0)
-    assert _validate(mol, backend)
+    _assert_validity(mol, True)
 
 
 def _cnn_cumulene(*, nn=1.382, cn=1.310, angle=114.4):
@@ -342,17 +331,14 @@ def _cnn_cumulene(*, nn=1.382, cn=1.310, angle=114.4):
     return mol
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize("angle,expected", [(124, False), (149, False), (151, True), (180, True)])
-def test_terminal_diazo_cumulene_requires_linear_central_n(backend, angle, expected):
+def test_terminal_diazo_cumulene_requires_linear_central_n(angle, expected):
     mol = _cnn_cumulene(angle=angle)
     outer = mol.GetAtom(1)
     cap = next(a for a in ob.OBAtomAtomIter(outer) if a.GetAtomicNum() == 6)
     mol.DeleteAtom(cap)
     mol.GetAtom(1).SetFormalCharge(-1)
-    before = build_resonance_state_key(pybel.Molecule(mol))
-    assert _validate(mol, backend) is expected
-    assert build_resonance_state_key(pybel.Molecule(mol)) == before
+    _assert_validity(mol, expected, check_graph=True)
 
 
 @pytest.mark.parametrize("backend", ["python", "cpp"])
@@ -413,7 +399,6 @@ def test_positive_charge_assignment_skips_invalid_geometry(backend, motif, angle
         assert mol.GetAtom(amine).GetFormalCharge() == (1 if angle == 120 else 0)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "options,expected",
     [
@@ -429,14 +414,11 @@ def test_positive_charge_assignment_skips_invalid_geometry(backend, motif, angle
         ({"cn": 0}, True),
     ],
 )
-def test_bent_cnn_cumulene_requires_joint_geometry(backend, options, expected):
+def test_bent_cnn_cumulene_requires_joint_geometry(options, expected):
     mol = _cnn_cumulene(**options)
-    before = build_resonance_state_key(pybel.Molecule(mol))
-    assert _validate(mol, backend) is expected
-    assert build_resonance_state_key(pybel.Molecule(mol)) == before
+    _assert_validity(mol, expected, check_graph=True)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "variant",
     [
@@ -452,7 +434,7 @@ def test_bent_cnn_cumulene_requires_joint_geometry(backend, options, expected):
         "rigid_transform",
     ],
 )
-def test_bent_cnn_cumulene_preserves_other_electronic_structures(backend, variant):
+def test_bent_cnn_cumulene_preserves_other_electronic_structures(variant):
     mol = _cnn_cumulene(angle=180) if variant == "diazo" else _cnn_cumulene()
     if variant == "neutral_center":
         mol.GetAtom(2).SetFormalCharge(0)
@@ -477,13 +459,12 @@ def test_bent_cnn_cumulene_preserves_other_electronic_structures(backend, varian
     elif variant == "rigid_transform":
         for atom in ob.OBMolAtomIter(mol):
             atom.SetVector(atom.GetZ() + 7, atom.GetX() - 4, atom.GetY() + 12)
-    assert _validate(mol, backend) is (variant != "rigid_transform")
+    _assert_validity(mol, variant != "rigid_transform")
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize("index", [1, 2, 3])
 @pytest.mark.parametrize("label", ["radical", "deferred", "implicit_h"])
-def test_bent_cnn_cumulene_abstains_for_unresolved_or_implicit_labels(backend, index, label):
+def test_bent_cnn_cumulene_abstains_for_unresolved_or_implicit_labels(index, label):
     mol = _cnn_cumulene()
     atom = mol.GetAtom(index)
     if label == "radical":
@@ -492,7 +473,7 @@ def test_bent_cnn_cumulene_abstains_for_unresolved_or_implicit_labels(backend, i
         set_unresolved_two_electron_center(atom, True)
     else:
         atom.SetImplicitHCount(1)
-    assert _validate(mol, backend)
+    _assert_validity(mol, True)
 
 
 def _short_azo_hydrazone(*, nn=1.289, left_cn=1.398, right_cn=1.362):
@@ -506,7 +487,6 @@ def _short_azo_hydrazone(*, nn=1.289, left_cn=1.398, right_cn=1.362):
     return mol
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "options,expected",
     [
@@ -521,17 +501,14 @@ def _short_azo_hydrazone(*, nn=1.289, left_cn=1.398, right_cn=1.362):
         ({"left_cn": 0}, True),
     ],
 )
-def test_short_nn_requires_both_long_cn_bonds(backend, options, expected):
+def test_short_nn_requires_both_long_cn_bonds(options, expected):
     mol = _short_azo_hydrazone(**options)
-    before = build_resonance_state_key(pybel.Molecule(mol))
-    assert _validate(mol, backend) is expected
-    assert build_resonance_state_key(pybel.Molecule(mol)) == before
+    _assert_validity(mol, expected, check_graph=True)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize("index", [1, 2, 3, 4])
 @pytest.mark.parametrize("label", ["charged", "radical", "deferred", "implicit_h"])
-def test_short_nn_preserves_other_electronic_states(backend, index, label):
+def test_short_nn_preserves_other_electronic_states(index, label):
     mol = _short_azo_hydrazone()
     atom = mol.GetAtom(index)
     if label == "charged":
@@ -542,12 +519,11 @@ def test_short_nn_preserves_other_electronic_states(backend, index, label):
         set_unresolved_two_electron_center(atom, True)
     else:
         atom.SetImplicitHCount(1)
-    assert _validate(mol, backend)
+    _assert_validity(mol, True)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize("variant", ["ring", "azo", "substituted_n", "rigid_transform"])
-def test_short_nn_retains_azo_and_cyclic_alternatives(backend, variant):
+def test_short_nn_retains_azo_and_cyclic_alternatives(variant):
     mol = _short_azo_hydrazone()
     if variant == "ring":
         mol.AddBond(5, 7, 1)
@@ -560,16 +536,15 @@ def test_short_nn_retains_azo_and_cyclic_alternatives(backend, variant):
     else:
         for atom in ob.OBMolAtomIter(mol):
             atom.SetVector(atom.GetZ() + 7, atom.GetX() - 4, atom.GetY() + 12)
-    assert _validate(mol, backend) is (variant != "rigid_transform")
+    _assert_validity(mol, variant != "rigid_transform")
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize("index", [5, 7])
 @pytest.mark.parametrize("element", [7, 8, 16])
-def test_short_nn_abstains_for_additional_heteroatom_conjugation(backend, index, element):
+def test_short_nn_abstains_for_additional_heteroatom_conjugation(index, element):
     mol = _short_azo_hydrazone()
     mol.GetAtom(index).SetAtomicNum(element)
-    assert _validate(mol, backend)
+    _assert_validity(mol, True)
 
 
 def _thiohydrazone(*, nn=1.33, cn=1.32, cs=1.74, left_element=6):
@@ -588,7 +563,6 @@ def _thiohydrazone(*, nn=1.33, cn=1.32, cs=1.74, left_element=6):
     return mol
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "options,expected",
     [
@@ -602,17 +576,14 @@ def _thiohydrazone(*, nn=1.33, cn=1.32, cs=1.74, left_element=6):
         ({"left_element": 1}, True),
     ],
 )
-def test_thiohydrazone_requires_all_three_lengths_and_carbon_substitution(
-    backend, options, expected
-):
-    assert _validate(_thiohydrazone(**options), backend) is expected
+def test_thiohydrazone_requires_all_three_lengths_and_carbon_substitution(options, expected):
+    _assert_validity(_thiohydrazone(**options), expected)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "variant", ["radical", "deferred", "charged", "implicit_h", "capped_s", "ring", "missing"]
 )
-def test_thiohydrazone_screen_abstains_on_other_electronic_or_topological_states(backend, variant):
+def test_thiohydrazone_screen_abstains_on_other_electronic_or_topological_states(variant):
     mol = _thiohydrazone()
     if variant == "radical":
         set_unpaired_electron_count(mol.GetAtom(2), 1)
@@ -630,7 +601,7 @@ def test_thiohydrazone_screen_abstains_on_other_electronic_or_topological_states
     else:
         for atom in ob.OBMolAtomIter(mol):
             atom.SetVector(0, 0, 0)
-    assert _validate(mol, backend)
+    _assert_validity(mol, True)
 
 
 def _paired_carbonyl(*, cc=1.49, co=1.22, angle=123, ring_cc=1.415, ring_co=1.32, cyclic=True):
@@ -659,7 +630,6 @@ def _paired_carbonyl(*, cc=1.49, co=1.22, angle=123, ring_cc=1.415, ring_co=1.32
     return mol
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "options,expected",
     [
@@ -676,15 +646,14 @@ def _paired_carbonyl(*, cc=1.49, co=1.22, angle=123, ring_cc=1.415, ring_co=1.32
         ({"cyclic": False}, True),
     ],
 )
-def test_bent_ketene_requires_neighboring_ring_carbonyl_evidence(backend, options, expected):
-    assert _validate(_paired_carbonyl(**options), backend) is expected
+def test_bent_ketene_requires_neighboring_ring_carbonyl_evidence(options, expected):
+    _assert_validity(_paired_carbonyl(**options), expected)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "variant", ["radical", "deferred", "charged", "implicit_h", "capped_o", "missing", "nan"]
 )
-def test_paired_carbonyl_screen_abstains_outside_closed_shell_explicit_motif(backend, variant):
+def test_paired_carbonyl_screen_abstains_outside_closed_shell_explicit_motif(variant):
     mol = _paired_carbonyl()
     if variant == "radical":
         set_unpaired_electron_count(mol.GetAtom(7), 1)
@@ -700,7 +669,7 @@ def test_paired_carbonyl_screen_abstains_outside_closed_shell_explicit_motif(bac
     else:
         for atom in ob.OBMolAtomIter(mol):
             atom.SetVector(0, 0, 0 if variant == "missing" else float("nan"))
-    assert _validate(mol, backend)
+    _assert_validity(mol, True)
 
 
 def _radical_hydrazone_path(size, variant):

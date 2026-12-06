@@ -12,6 +12,8 @@
 #include "molgr/compat/openbabel_iter.h"
 
 #include <algorithm>
+#include <array>
+#include <optional>
 #include <cctype>
 #include <chrono>
 #include <cstdint>
@@ -153,119 +155,88 @@ namespace
         return std::make_unique<OpenBabel::MolgrForceFieldUFF>();
     }
 
-    /// Reusable force-field instance and the setup fingerprints last applied on this thread.
+    using SetupBond = std::array<int, 4>;
+
+    struct SetupKeys
+    {
+        // Exact typing environment, with undirected bonds sorted by endpoint.
+        std::vector<std::array<int, 6>> atoms;
+        std::vector<SetupBond> bonds;
+        // Open Babel compares atom degrees and bond records in input order.
+        std::vector<std::array<int, 2>> openbabel_atoms;
+        std::vector<SetupBond> openbabel_bonds;
+
+        bool RequiresReset(const SetupKeys &previous) const
+        {
+            return openbabel_atoms == previous.openbabel_atoms &&
+                   openbabel_bonds == previous.openbabel_bonds &&
+                   (atoms != previous.atoms || bonds != previous.bonds);
+        }
+
+        // Only the optional atom typing LRU needs a string key.
+        std::string AtomTypingKey() const
+        {
+            std::string key;
+            key.reserve(32 + atoms.size() * 28 + bonds.size() * 24);
+            const auto append_records = [&](const auto &records)
+            {
+                AppendValue(key, static_cast<int>(records.size()));
+                key.push_back(':');
+                for (const auto &record : records)
+                {
+                    for (int field : record)
+                    {
+                        AppendValue(key, field);
+                        key.push_back(',');
+                    }
+                    key.back() = ';';
+                }
+            };
+            key += "A";
+            append_records(atoms);
+            key += "|B";
+            append_records(bonds);
+            return key;
+        }
+    };
+
     struct ReusableForceField
     {
         std::unique_ptr<OpenBabel::MolgrForceFieldUFF> instance;
-        std::string last_exact_setup_key;
-        std::string last_openbabel_setup_key;
+        std::optional<SetupKeys> previous;
     };
 
-    /// Encode the topology properties that Open Babel uses when deciding whether to reuse setup.
-    /// @param mol Molecular graph supplying the coordinates, connectivity and atom labels.
-    /// @return Molecular fingerprint for deciding whether force-field setup can be reused.
-    std::string BuildOpenBabelSetupKey(const OpenBabel::OBMol &mol)
+    SetupKeys BuildSetupKeys(OpenBabel::OBMol &mol)
     {
-        OpenBabel::OBMol &mutable_mol = MutableMol(mol);
-        std::string key;
-        key.reserve(
-            32 +
-            static_cast<std::size_t>(mutable_mol.NumAtoms()) * 12 +
-            static_cast<std::size_t>(mutable_mol.NumBonds()) * 16);
-
-        key += "A";
-        AppendValue(key, static_cast<int>(mutable_mol.NumAtoms()));
-        key.push_back(':');
-        FOR_ATOMS_OF_MOL(atom_iter, mutable_mol)
+        molgr::vendor::openbabel_threading::EnsureHybridizationPerceived(mol);
+        molgr::vendor::openbabel_threading::PrepareForceFieldAromaticity(mol);
+        SetupKeys keys;
+        keys.atoms.reserve(mol.NumAtoms());
+        keys.openbabel_atoms.reserve(mol.NumAtoms());
+        FOR_ATOMS_OF_MOL(atom, mol)
         {
-            AppendValue(key, static_cast<int>(atom_iter->GetAtomicNum()));
-            key.push_back(',');
-            AppendValue(key, static_cast<int>(atom_iter->GetExplicitDegree()));
-            key.push_back(';');
+            const int element = atom->GetAtomicNum();
+            const int degree = atom->GetExplicitDegree();
+            keys.atoms.push_back({element, atom->GetFormalCharge(),
+                                  molgr::utils::GetUnpairedElectronCount(*atom),
+                                  static_cast<int>(atom->GetHyb()), degree, atom->IsAromatic()});
+            keys.openbabel_atoms.push_back({element, degree});
         }
 
-        key += "|B";
-        AppendValue(key, static_cast<int>(mutable_mol.NumBonds()));
-        key.push_back(':');
-        FOR_BONDS_OF_MOL(bond_iter, mutable_mol)
+        keys.bonds.reserve(mol.NumBonds());
+        keys.openbabel_bonds.reserve(mol.NumBonds());
+        FOR_BONDS_OF_MOL(bond, mol)
         {
-            AppendValue(key, static_cast<int>(bond_iter->GetIdx()));
-            key.push_back(',');
-            AppendValue(key, static_cast<int>(bond_iter->GetBondOrder()));
-            key.push_back(',');
-            AppendValue(key, static_cast<int>(bond_iter->GetBeginAtom()->GetAtomicNum()));
-            key.push_back(',');
-            AppendValue(key, static_cast<int>(bond_iter->GetEndAtom()->GetAtomicNum()));
-            key.push_back(';');
+            const int begin = bond->GetBeginAtomIdx();
+            const int end = bond->GetEndAtomIdx();
+            const int order = bond->GetBondOrder();
+            keys.bonds.push_back({std::min(begin, end), std::max(begin, end), order,
+                                  bond->IsAromatic()});
+            keys.openbabel_bonds.push_back({static_cast<int>(bond->GetIdx()), order,
+                                            keys.atoms[begin - 1][0], keys.atoms[end - 1][0]});
         }
-        return key;
-    }
-
-    /// Encode the full molecular typing environment relevant to a reusable UFF setup.
-    /// @param mol Molecular graph supplying the coordinates, connectivity and atom labels.
-    /// @return Molecular fingerprint for deciding whether force-field setup can be reused.
-    std::string BuildExactForceFieldSetupKey(const OpenBabel::OBMol &mol)
-    {
-        OpenBabel::OBMol &mutable_mol = MutableMol(mol);
-        molgr::vendor::openbabel_threading::EnsureHybridizationPerceived(mutable_mol);
-        std::string key;
-        key.reserve(
-            32 +
-            static_cast<std::size_t>(mutable_mol.NumAtoms()) * 28 +
-            static_cast<std::size_t>(mutable_mol.NumBonds()) * 24);
-
-        key += "A";
-        AppendValue(key, static_cast<int>(mutable_mol.NumAtoms()));
-        key.push_back(':');
-        FOR_ATOMS_OF_MOL(atom_iter, mutable_mol)
-        {
-            AppendValue(key, static_cast<int>(atom_iter->GetAtomicNum()));
-            key.push_back(',');
-            AppendValue(key, atom_iter->GetFormalCharge());
-            key.push_back(',');
-            AppendValue(key, molgr::utils::GetUnpairedElectronCount(*atom_iter));
-            key.push_back(',');
-            AppendValue(key, static_cast<int>(atom_iter->GetHyb()));
-            key.push_back(',');
-            AppendValue(key, static_cast<int>(atom_iter->GetExplicitDegree()));
-            key.push_back(',');
-            AppendValue(key, molgr::vendor::openbabel_threading::AtomIsAromatic(*atom_iter));
-            key.push_back(';');
-        }
-
-        std::vector<std::tuple<int, int, int, bool>> bond_keys;
-        bond_keys.reserve(static_cast<std::size_t>(mutable_mol.NumBonds()));
-        FOR_BONDS_OF_MOL(bond_iter, mutable_mol)
-        {
-            int begin_idx = bond_iter->GetBeginAtom()->GetIdx();
-            int end_idx = bond_iter->GetEndAtom()->GetIdx();
-            if (begin_idx > end_idx)
-            {
-                std::swap(begin_idx, end_idx);
-            }
-            bond_keys.emplace_back(
-                begin_idx,
-                end_idx,
-                static_cast<int>(bond_iter->GetBondOrder()),
-                molgr::vendor::openbabel_threading::BondIsAromatic(*bond_iter));
-        }
-        std::sort(bond_keys.begin(), bond_keys.end());
-
-        key += "|B";
-        AppendValue(key, static_cast<int>(bond_keys.size()));
-        key.push_back(':');
-        for (const auto &bond_key : bond_keys)
-        {
-            AppendValue(key, std::get<0>(bond_key));
-            key.push_back(',');
-            AppendValue(key, std::get<1>(bond_key));
-            key.push_back(',');
-            AppendValue(key, std::get<2>(bond_key));
-            key.push_back(',');
-            AppendValue(key, std::get<3>(bond_key));
-            key.push_back(';');
-        }
-        return key;
+        std::sort(keys.bonds.begin(), keys.bonds.end());
+        return keys;
     }
 
     /// @param force_field Force field to prepare for evaluation.
@@ -289,23 +260,6 @@ namespace
         return entry;
     }
 
-    /// Detect an exact typing-environment change that Open Babel's setup fingerprint would miss.
-    /// @param last_exact_setup_key Exact molecular typing-environment fingerprint for this setup.
-    /// @param last_openbabel_setup_key Topology fingerprint used by the Open Babel setup check.
-    /// @param exact_setup_key Exact molecular typing-environment fingerprint for this setup.
-    /// @param openbabel_setup_key Topology fingerprint used by the Open Babel setup check.
-    /// @return True when the reusable evaluator needs an explicit reset.
-    bool ShouldResetForceFieldForSetup(
-        const std::string &last_exact_setup_key,
-        const std::string &last_openbabel_setup_key,
-        const std::string &exact_setup_key,
-        const std::string &openbabel_setup_key)
-    {
-        return !last_exact_setup_key.empty() &&
-               last_exact_setup_key != exact_setup_key &&
-               last_openbabel_setup_key == openbabel_setup_key;
-    }
-
     /// Invalidate the force-field setup before the next molecular evaluation.
     /// @param force_field Force field to prepare for evaluation.
     void ResetForceFieldSetup(OpenBabel::OBForceField &force_field)
@@ -318,26 +272,14 @@ namespace
 
     /// Reset stale setup data when a cached evaluator would otherwise reuse the wrong atom typing.
     /// @param entry Thread-local evaluator and its most recent setup fingerprints.
-    /// @param exact_setup_key Exact molecular typing-environment fingerprint for this setup.
-    /// @param openbabel_setup_key Topology fingerprint used by the Open Babel setup check.
-    void PrepareReusableForceFieldForSetup(
-        ReusableForceField &entry,
-        const std::string &exact_setup_key,
-        const std::string &openbabel_setup_key)
+    /// @param keys Exact and Open Babel fingerprints of the working graph.
+    void PrepareReusableForceFieldForSetup(ReusableForceField &entry, const SetupKeys &keys)
     {
-        if (entry.instance == nullptr ||
-            !ShouldResetForceFieldForSetup(
-                entry.last_exact_setup_key,
-                entry.last_openbabel_setup_key,
-                exact_setup_key,
-                openbabel_setup_key))
+        if (entry.instance && entry.previous && keys.RequiresReset(*entry.previous))
         {
-            return;
+            ResetForceFieldSetup(*entry.instance);
+            entry.previous.reset();
         }
-
-        ResetForceFieldSetup(*entry.instance);
-        entry.last_exact_setup_key.clear();
-        entry.last_openbabel_setup_key.clear();
     }
 
     /// Append a field delimiter to the molecular score key.
@@ -436,8 +378,9 @@ namespace
         const std::string candidate_force_field_name = "uff";
 
         const auto setup_key_started = Clock::now();
-        const std::string exact_setup_key = BuildExactForceFieldSetupKey(working_mol);
-        const std::string openbabel_setup_key = BuildOpenBabelSetupKey(working_mol);
+        auto keys = BuildSetupKeys(working_mol);
+        const bool cache_types = config.cpp_backend.enable_uff_atom_typing_cache;
+        auto typing_key = cache_types ? keys.AtomTypingKey() : std::string{};
         if (timing_reducer != nullptr)
         {
             timing_reducer->AddForceFieldSetupKeyMs(
@@ -448,10 +391,7 @@ namespace
 
         ReusableForceField &reusable_force_field =
             ThreadLocalForceField(candidate_force_field_name);
-        PrepareReusableForceFieldForSetup(
-            reusable_force_field,
-            exact_setup_key,
-            openbabel_setup_key);
+        PrepareReusableForceFieldForSetup(reusable_force_field, keys);
 
         OpenBabel::MolgrForceFieldUFF *force_field_ptr =
             reusable_force_field.instance.get();
@@ -461,9 +401,7 @@ namespace
                 "Could not evaluate fixed UFF force-field energy: unavailable");
         }
         force_field_ptr->SetLogLevel(OBFF_LOGLVL_NONE);
-        force_field_ptr->ConfigureAtomTypingCache(
-            config.cpp_backend.enable_uff_atom_typing_cache,
-            exact_setup_key);
+        force_field_ptr->ConfigureAtomTypingCache(cache_types, std::move(typing_key));
         const auto setup_started = Clock::now();
         setup_ok = force_field_ptr->Setup(working_mol);
         if (setup_ok)
@@ -472,12 +410,11 @@ namespace
         }
         setup_ms =
             std::chrono::duration<double, std::milli>(Clock::now() - setup_started).count();
-        reusable_force_field.last_exact_setup_key = exact_setup_key;
-        reusable_force_field.last_openbabel_setup_key = openbabel_setup_key;
+        reusable_force_field.previous = std::move(keys);
         if (setup_ok)
         {
             const auto energy_started = Clock::now();
-            raw_energy = force_field_ptr->Energy();
+            raw_energy = force_field_ptr->EnergyForRanking();
             energy_ms =
                 std::chrono::duration<double, std::milli>(Clock::now() - energy_started).count();
             raw_unit = force_field_ptr->GetUnit();

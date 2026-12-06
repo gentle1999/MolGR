@@ -108,3 +108,41 @@ __all__ = [
     "set_unpaired_electron_count",
     "set_unresolved_two_electron_center",
 ]
+
+
+_ELECTRON_PROPERTIES = (
+    UNPAIRED_ELECTRON_COUNT_PROP,
+    LONE_PAIR_COUNT_PROP,
+    UNRESOLVED_TWO_ELECTRON_CENTER_PROP,
+)
+
+
+def _compact_zero_labels(mol: ob.OBMol) -> bool:
+    """Omit explicit zero triples on a private, fully initialized ligand.
+
+    The ordinary getters already read a missing field as zero. Keep every
+    nonzero field authoritative, including direct edits to OBPairData.
+    Restore explicit zeros before sharing a state outside the search.
+    """
+    compacted = False
+    for i in range(1, mol.NumAtoms() + 1):
+        atom = mol.GetAtom(i)
+        if (
+            get_unpaired_electron_count(atom)
+            or get_lone_pair_count(atom)
+            or has_unresolved_two_electron_center(atom)
+        ):
+            continue
+        for attribute in _ELECTRON_PROPERTIES:
+            atom.DeleteData(attribute)
+        compacted = True
+    return compacted
+
+
+def _restore_zero_labels(mol: ob.OBMol) -> None:
+    """Materialize omitted fields on an initialized ligand without overwriting edits."""
+    for i in range(1, mol.NumAtoms() + 1):
+        atom = mol.GetAtom(i)
+        for attribute in _ELECTRON_PROPERTIES:
+            if not atom.HasData(attribute):
+                atom.CloneData(_electron_label(attribute, 0))

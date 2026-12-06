@@ -1351,6 +1351,40 @@ namespace OpenBabel {
     return energy;
   }
 
+  namespace
+  {
+    // Preserve the distance derivative's rounding and the short-distance clamp
+    // used in the original ranking evaluation.
+    double VdwDistance(const double *a, const double *b, double *force_a, double *force_b)
+    {
+      double distance = OBForceField::VectorDistanceDerivative(a, b, force_a, force_b);
+      return distance < 1.0e-3 ? 1.0e-3 : distance;
+    }
+
+    double VdwPotential(double kab, double kaSquared, double distanceSquared,
+                        double &term6, double &term12)
+    {
+      term6 = kaSquared / distanceSquared;
+      term6 = term6 * term6 * term6;
+      term12 = term6 * term6;
+      return kab * (term12 - 2.0 * term6);
+    }
+  }
+
+  double MolgrForceFieldUFF::VdwRankingEnergy()
+  {
+    if (_cutoff || ignore_atom_ || GetLogLevel() != OBFF_LOGLVL_NONE)
+      return E_VDW<true>();
+
+    double energy = 0.0;
+    for (const auto &pair : _vdwcalculations) {
+      double force_a[3], force_b[3], term6, term12;
+      const double distance = VdwDistance(pair.pos_a, pair.pos_b, force_a, force_b);
+      energy += VdwPotential(pair.kab, pair.kaSquared, SQUARE(distance), term6, term12);
+    }
+    return energy;
+  }
+
   template<bool gradients>
   void MolgrFFVDWCalculationUFF::Compute()
   {
@@ -1363,11 +1397,7 @@ namespace OpenBabel {
     double term6, term12, dE, term7, term13, rabSquared = 0.0;
 
     if (gradients) {
-      rab = OBForceField::VectorDistanceDerivative(pos_a, pos_b, force_a, force_b);
-
-      if (rab < 1.0e-3)
-        rab = 1.0e-3;
-
+      rab = VdwDistance(pos_a, pos_b, force_a, force_b);
       rabSquared = SQUARE(rab);
     } else {
       // Get distance squared (saves a sqrt and multiply)
@@ -1383,11 +1413,7 @@ namespace OpenBabel {
 
     // TODO: This actually should include zetas (not always exactly 6-12 for VDW paper)
 
-    term6 = kaSquared / rabSquared; // ^2
-    term6 = term6 * term6 * term6; // ^6
-    term12 = term6 * term6; // ^12
-
-    energy = kab * ((term12) - (2.0 * term6));
+    energy = VdwPotential(kab, kaSquared, rabSquared, term6, term12);
 
     if (gradients) {
       term13 = term12 / rab; // ^13
@@ -1401,7 +1427,7 @@ namespace OpenBabel {
   template<bool gradients>
   double MolgrForceFieldUFF::E_VDW()
   {
-    vector<MolgrFFVDWCalculationUFF>::iterator i;
+    MolgrFFVDWCalculationUFF calc{};
     double energy = 0.0;
 
     IF_OBFF_LOGLVL_HIGH {
@@ -1413,23 +1439,32 @@ namespace OpenBabel {
     }
 
     unsigned int j = 0;
-    for (i = _vdwcalculations.begin(); i != _vdwcalculations.end(); ++i, ++j) {
+    for (auto i = _vdwcalculations.begin(); i != _vdwcalculations.end(); ++i, ++j) {
       // Cut-off check
       if (_cutoff)
         if (!_vdwpairs.BitIsSet(j))
           continue;
 
-      i->template Compute<gradients>();
-      energy += i->energy;
+      if (IgnoreCalculation(i->a->GetIdx(), i->b->GetIdx())) continue;
+      calc.a = i->a;
+      calc.b = i->b;
+      calc.pos_a = i->pos_a;
+      calc.pos_b = i->pos_b;
+      calc.idx_a = i->a->GetIdx();
+      calc.idx_b = i->b->GetIdx();
+      calc.kab = i->kab;
+      calc.kaSquared = i->kaSquared;
+      calc.Compute<gradients>();
+      energy += calc.energy;
 
       if (gradients) {
-        AddGradient((*i).force_a, (*i).idx_a);
-        AddGradient((*i).force_b, (*i).idx_b);
+        AddGradient(calc.force_a, calc.idx_a);
+        AddGradient(calc.force_b, calc.idx_b);
       }
 
       IF_OBFF_LOGLVL_HIGH {
-        snprintf(_logbuf, BUFF_SIZE, "%-5s %-5s %8.3f  %8.3f  %8.3f\n", (*i).a->GetType(), (*i).b->GetType(),
-                 (*i).rab, (*i).kab, (*i).energy);
+        snprintf(_logbuf, BUFF_SIZE, "%-5s %-5s %8.3f  %8.3f  %8.3f\n", calc.a->GetType(), calc.b->GetType(),
+                 calc.rab, calc.kab, calc.energy);
         OBFFLog(_logbuf);
       }
     }
@@ -1925,7 +1960,6 @@ namespace OpenBabel {
     MolgrFFAngleCalculationUFF anglecalc;
     MolgrFFTorsionCalculationUFF torsioncalc;
     MolgrFFOOPCalculationUFF oopcalc;
-    MolgrFFVDWCalculationUFF vdwcalc;
 
     IF_OBFF_LOGLVL_LOW
       OBFFLog("\nS E T T I N G   U P   C A L C U L A T I O N S\n\n");
@@ -1963,27 +1997,18 @@ namespace OpenBabel {
       return normalized;
     };
 
-    /// Combine the cached endpoint parameters for one nonbonded pair.
-    const auto setup_cached_vdw_calculation =
-      [&](OBAtom *atom_a, OBAtom *atom_b, MolgrFFVDWCalculationUFF &cached_vdwcalc)
-      {
-        const unsigned int atom_a_idx = atom_a->GetIdx();
-        const unsigned int atom_b_idx = atom_b->GetIdx();
-        if (atom_parameters[atom_a_idx] == NULL || atom_parameters[atom_b_idx] == NULL)
-          return false;
+    std::vector<OBAtom *> atoms(atom_count + 1);
+    std::vector<double *> positions(atom_count + 1);
+    std::vector<unsigned char> ignored(atom_count + 1);
+    const bool has_groups = HasGroups();
 
-        cached_vdwcalc.Ra = atom_vdw_radii[atom_a_idx];
-        cached_vdwcalc.ka = atom_vdw_well_depths[atom_a_idx];
-        cached_vdwcalc.Rb = atom_vdw_radii[atom_b_idx];
-        cached_vdwcalc.kb = atom_vdw_well_depths[atom_b_idx];
-        cached_vdwcalc.a = atom_a;
-        cached_vdwcalc.b = atom_b;
-        cached_vdwcalc.kab = KCAL_TO_KJ * sqrt(cached_vdwcalc.ka * cached_vdwcalc.kb);
-        cached_vdwcalc.kaSquared = cached_vdwcalc.Ra * cached_vdwcalc.Rb;
-        cached_vdwcalc.ka = sqrt(cached_vdwcalc.kaSquared);
-        cached_vdwcalc.SetupPointers();
-        return true;
-      };
+    const auto append_vdw_pair = [&](unsigned int first, unsigned int second)
+    {
+      _vdwcalculations.push_back({
+        atoms[first], atoms[second], positions[first], positions[second],
+        KCAL_TO_KJ * sqrt(atom_vdw_well_depths[first] * atom_vdw_well_depths[second]),
+        atom_vdw_radii[first] * atom_vdw_radii[second]});
+    };
 
     // Clear previous calculations
     _bondcalculations.clear();
@@ -2022,6 +2047,9 @@ namespace OpenBabel {
 
       const unsigned int atom_idx = atom->GetIdx();
       const int cached_coordination = GetCoordination(&*atom, parameterB->_ipar[0]);
+      atoms[atom_idx] = &*atom;
+      positions[atom_idx] = atom->GetCoordinate();
+      ignored[atom_idx] = constraints_.IsIgnored(atom_idx);
       atom_parameters[atom_idx] = parameterB;
       atom_coordination[atom_idx] = cached_coordination;
       atom_vdw_radii[atom_idx] = parameterB->_dpar[2];
@@ -2298,9 +2326,7 @@ namespace OpenBabel {
         // large coordination sphere (e.g., [ReH9]-2 or [Ce(NO3)6]-2)
         // just resort to using VDW 1-3 interactions to push atoms into place
         // there's not much else we can do without real parameters
-        if (setup_cached_vdw_calculation(a, c, vdwcalc)) {
-          _vdwcalculations.push_back(vdwcalc);
-        }
+        append_vdw_pair(a->GetIdx(), c->GetIdx());
         // We're not installing an angle term for this set
         // We can't even approximate one.
         // The downside is that we can't easily handle lone pairs.
@@ -2732,30 +2758,23 @@ namespace OpenBabel {
       OBFFLog("SETTING UP VAN DER WAALS CALCULATIONS...\n");
 
     for (unsigned int atom_a_idx = 1; atom_a_idx <= atom_count; ++atom_a_idx) {
-      a = _mol.GetAtom(atom_a_idx);
-      if (a == NULL)
-        continue;
+      if (ignored[atom_a_idx]) continue;
       for (unsigned int atom_b_idx = atom_a_idx + 1; atom_b_idx <= atom_count; ++atom_b_idx) {
-        b = _mol.GetAtom(atom_b_idx);
-        if (b == NULL)
-          continue;
-
-        // skip this vdw if the atoms are ignored
-        if ( constraints_.IsIgnored(a->GetIdx()) || constraints_.IsIgnored(b->GetIdx()) )
+        if (ignored[atom_b_idx] || vdw_excluded[pair_offset(atom_a_idx, atom_b_idx)])
           continue;
 
         // if there are any groups specified, check if the two atoms are in a single _interGroup or if
         // two two atoms are in one of the _interGroups pairs.
-        if (HasGroups()) {
+        if (has_groups) {
           bool validVDW = false;
           for (unsigned int i=0; i < _interGroup.size(); ++i) {
-            if (_interGroup[i].BitIsSet(a->GetIdx()) && _interGroup[i].BitIsSet(b->GetIdx()))
+            if (_interGroup[i].BitIsSet(atom_a_idx) && _interGroup[i].BitIsSet(atom_b_idx))
               validVDW = true;
           }
           for (unsigned int i=0; i < _interGroups.size(); ++i) {
-            if (_interGroups[i].first.BitIsSet(a->GetIdx()) && _interGroups[i].second.BitIsSet(b->GetIdx()))
+            if (_interGroups[i].first.BitIsSet(atom_a_idx) && _interGroups[i].second.BitIsSet(atom_b_idx))
               validVDW = true;
-            if (_interGroups[i].first.BitIsSet(b->GetIdx()) && _interGroups[i].second.BitIsSet(a->GetIdx()))
+            if (_interGroups[i].first.BitIsSet(atom_b_idx) && _interGroups[i].second.BitIsSet(atom_a_idx))
               validVDW = true;
           }
 
@@ -2763,13 +2782,7 @@ namespace OpenBabel {
             continue;
         }
 
-        if (vdw_excluded[pair_offset(atom_a_idx, atom_b_idx)]) {
-          continue;
-        }
-
-        if (setup_cached_vdw_calculation(a, b, vdwcalc)) {
-          _vdwcalculations.push_back(vdwcalc);
-        }
+        append_vdw_pair(atom_a_idx, atom_b_idx);
       }
     }
 
@@ -2948,6 +2961,16 @@ namespace OpenBabel {
 
   double MolgrForceFieldUFF::Energy(bool gradients)
   {
+    return EvaluateEnergy(gradients, false);
+  }
+
+  double MolgrForceFieldUFF::EnergyForRanking()
+  {
+    return EvaluateEnergy(true, true);
+  }
+
+  double MolgrForceFieldUFF::EvaluateEnergy(bool gradients, bool ranking)
+  {
     ActivateThreadLocalInstance();
     double energy;
 
@@ -2960,7 +2983,7 @@ namespace OpenBabel {
       energy += E_Angle<true>();
       energy += E_Torsion<true>();
       energy += E_OOP<true>();
-      energy += E_VDW<true>();
+      energy += ranking ? VdwRankingEnergy() : E_VDW<true>();
     } else {
       energy  = E_Bond<false>();
       energy += E_Angle<false>();

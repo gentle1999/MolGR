@@ -224,3 +224,97 @@ def test_force_field_resets_shared_uff_when_exact_setup_key_changes() -> None:
 
     assert neutral_energy != pytest.approx(charged_energy)
     assert charged_energy == pytest.approx(380.44249055506697)
+
+
+def test_setup_checks_exact_keys_only_for_possible_reuse(monkeypatch):
+    ff = force_field_module
+    old = pybel.readstring("smi", "CO")
+    same = old.clone
+    same.OBMol.GetAtom(2).SetVector(2.0, 0, 0)
+    charged = same.clone
+    charged.OBMol.GetAtom(2).SetFormalCharge(-1)
+    keys, resets = [], []
+    build = ff._build_force_field_setup_key
+
+    def counted(mol):
+        keys.append(mol)
+        return build(mol)
+
+    class Plugin:
+        rebuild = True
+
+        def IsSetupNeeded(self, mol):
+            return self.rebuild
+
+        def Setup(self, mol):
+            resets.append(mol.NumAtoms())
+
+    plugin = Plugin()
+    monkeypatch.setattr(ff, "_force_field_setup_state", {})
+    monkeypatch.setattr(ff, "_build_force_field_setup_key", counted)
+
+    def prepare(mol):
+        key = ff._prepare_force_field_for_setup("uff", plugin, mol)
+        ff._force_field_setup_state["uff"] = (mol, key)
+
+    prepare(old.OBMol)
+    prepare(old.OBMol)
+    assert resets == [0] and not keys
+    plugin.rebuild = False
+    prepare(same.OBMol)
+    assert resets == [0] and len(keys) == 2
+    prepare(charged.OBMol)
+    assert resets == [0, 0] and len(keys) == 3
+
+
+def test_setup_state_uses_private_graph_and_invalidates_after_failure(monkeypatch):
+    ff = force_field_module
+    source = pybel.readstring("smi", "CS(C)=O")
+    source.addh()
+    ff.ob.OBBuilder().Build(source.OBMol)
+    monkeypatch.setattr(ff, "_force_field_setup_state", {})
+
+    def evaluate():
+        return ff._build_force_field_evaluation(ff.OmolForceFieldContext(source))
+
+    original = evaluate()
+    private, _ = ff._force_field_setup_state["uff"]
+    source.OBMol.GetAtom(2).SetFormalCharge(-2)
+    assert private.GetAtom(2).GetFormalCharge() == 0
+    changed = evaluate()
+    assert original.raw_energy != changed.raw_energy
+    with monkeypatch.context() as mp:
+        mp.setattr(ff.ob.OBForceField, "Setup", lambda self, mol: False)
+        with pytest.raises(ValueError, match="setup_failed"):
+            evaluate()
+    assert "uff" not in ff._force_field_setup_state
+    assert evaluate() == changed
+    ff.force_field_evaluation_cache_clear()
+    assert not ff._force_field_setup_state
+
+
+@pytest.mark.parametrize("smi", ["c1ccccc1", "C=CC#N", "[2H]O[2H]", "CS(C)=O", "N.N"])
+def test_working_graph_matches_eager_uff_setup(smi):
+    ff = force_field_module
+    mol = pybel.readstring("smi", smi)
+    mol.addh()
+    ff.ob.OBBuilder().Build(mol.OBMol)
+    for scale in (1.0, 1.02):
+        atom = mol.OBMol.GetAtom(1)
+        atom.SetVector(atom.GetX() * scale, atom.GetY(), atom.GetZ())
+        ctx = ff.OmolForceFieldContext(mol)
+        _ = ctx.score_key
+        working = mol.clone
+        working.OBMol.SetAromaticPerceived(False)
+        candidate = working.clone
+        key = ff._build_force_field_setup_key(candidate.OBMol)
+        plugin = ff.ob.OBForceField.FindForceField("uff")
+        ff._reset_force_field_setup(plugin)
+        assert plugin.Setup(candidate.OBMol)
+        expected = plugin.Energy()
+        ff.force_field_evaluation_cache_clear()
+        actual = ff._build_force_field_evaluation(ctx)
+        prepared, _ = ff._force_field_setup_state["uff"]
+        assert ff._build_force_field_setup_key(prepared) == key
+        assert actual.raw_energy.hex() == expected.hex()
+        assert actual.heavy_atom_count == sum(a.atomicnum != 1 for a in mol)

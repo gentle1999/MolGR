@@ -243,7 +243,7 @@ def test_metal_selection_basis_explains_filter_and_lexicographic_rejection() -> 
                 "passes_metal_discordance_filter": True,
                 "organic_charge_localization_penalty": 2.0,
                 "organic_charge_localization_margin_exceeded": True,
-                "selection_key": [0, 1, 0, 0, 0, 0, 0.0, 0.0, 0, 0.0, 0, 8.0, 2],
+                "selection_key": [0, 0.0, 1, 0, 0, 0, 0, 0.0, 0.0, 0, 0, 8.0, 2],
             },
         },
     ]

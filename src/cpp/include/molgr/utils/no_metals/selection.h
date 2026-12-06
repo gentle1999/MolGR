@@ -4,6 +4,7 @@
 #include "molgr/state.h"
 #include "molgr/utils/organic_topology.h"
 
+#include <optional>
 #include <tuple>
 #include <vector>
 
@@ -16,6 +17,21 @@ namespace molgr
             using NoMetalTopologySelectionKey =
                 std::tuple<int, int, int, int, int, double, double, double, double>;
             using NoMetalGraphTieBreakKey = std::vector<int>;
+
+            using GeometryKey = std::tuple<int, int, int>;
+            using StructuralKey = std::tuple<int, int, int, int, int, double, double, double, double, int, int>;
+
+            // Valid for a finalized ligand within one ranking call and configuration.
+            struct LigandRankTerms
+            {
+                std::optional<StructuralKey> structure;
+                std::optional<double> energy;
+                std::optional<NoMetalGraphTieBreakKey> graph;
+            };
+
+            /// Write previously computed topology metrics to the ligand diagnostics.
+            void StoreNoMetalCandidateTopology(molgr::state::ReconstructionState &candidate,
+                const molgr::organic_topology::OrganicTopologyMetrics &metrics);
 
             /// Compute and store aromaticity and conjugation metrics on the ligand candidate.
             /// @param candidate Candidate electronic assignment being evaluated.
@@ -59,8 +75,13 @@ namespace molgr
             /// @param candidate Candidate electronic assignment being evaluated.
             /// @param config Settings for the current reconstruction or scoring operation.
             /// @return Lexicographic ranking terms, in candidate selection order.
-            std::tuple<int,int,int,int,int,double,double,double,double,int,int> NoMetalCandidateStructuralKey(
+            StructuralKey NoMetalCandidateStructuralKey(
                 molgr::state::ReconstructionState &candidate, const molgr::config::MolGRConfig &config);
+
+            /// Compose the same structural key from previously measured ligand features.
+            StructuralKey NoMetalCandidateStructuralKey(
+                molgr::state::ReconstructionState &candidate, const GeometryKey &geometry,
+                const organic_topology::OrganicTopologyMetrics &topology);
 
             /// @param candidate Candidate electronic assignment being evaluated.
             /// @return A backend-independent key for exact no-metal score ties.

@@ -58,12 +58,23 @@ def walk_radical_resonances(
 ) -> None:
     """Traverse resonance states and let the caller decide whether each node should expand."""
 
+    _walk_from_root(omol, max_depth, traversal_policy, visit, None)
+
+
+def _walk_from_root(
+    omol: pybel.Molecule,
+    max_depth: int,
+    traversal_policy: Optional[ResonanceTraversalPolicy],
+    visit: Optional[Callable[[ResonanceSearchNode], bool]],
+    root_key: ResonanceStateKey | None,
+) -> None:
     if isinstance(traversal_policy, resonance_utils._LIMITED_DISCREPANCY_POLICY_TYPES):
         _walk_radical_resonances_limited_discrepancy(
             omol,
             max_depth=max_depth,
             traversal_policy=cast(LimitedDiscrepancyResonanceTraversalPolicy, traversal_policy),
             visit=visit,
+            root_key=root_key,
         )
         return
 
@@ -72,6 +83,7 @@ def walk_radical_resonances(
         max_depth=max_depth,
         traversal_policy=traversal_policy,
         visit=visit,
+        root_key=root_key,
     )
 
 
@@ -81,9 +93,10 @@ def _walk_radical_resonances_bfs(
     max_depth: int,
     traversal_policy: Optional[ResonanceTraversalPolicy],
     visit: Optional[Callable[[ResonanceSearchNode], bool]],
+    root_key: ResonanceStateKey | None,
 ) -> None:
     visitor = visit if visit is not None else (lambda _node: True)
-    root_key, bond_index_map = resonance_utils._build_resonance_search_context(omol)
+    root_key, bond_index_map = resonance_utils._build_resonance_search_context(omol, root_key)
     seen = {root_key}
     frontier: Deque[Tuple[pybel.Molecule, ResonanceStateKey, int]] = deque([(omol, root_key, 0)])
 
@@ -135,9 +148,10 @@ def _walk_radical_resonances_limited_discrepancy(
     max_depth: int,
     traversal_policy: LimitedDiscrepancyResonanceTraversalPolicy,
     visit: Optional[Callable[[ResonanceSearchNode], bool]],
+    root_key: ResonanceStateKey | None,
 ) -> None:
     visitor = visit if visit is not None else (lambda _node: True)
-    root_key, bond_index_map = resonance_utils._build_resonance_search_context(omol)
+    root_key, bond_index_map = resonance_utils._build_resonance_search_context(omol, root_key)
     best_discrepancy_by_state = {root_key: 0}
     emitted_states = set()
     frontier: List[Tuple[int, int, int, pybel.Molecule, ResonanceStateKey]] = [

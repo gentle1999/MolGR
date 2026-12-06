@@ -256,7 +256,9 @@ def test_no_metal_exact_score_ties_use_graph_key_not_enumeration_order(monkeypat
     monkeypatch.setattr(
         reconstruct_without_metals.neighbor_radicals,
         "enumerate_neighbor_radical_seeds",
-        lambda state, *, exact_discrepancy=None: [state] if exact_discrepancy == 0 else [],
+        lambda state, *, exact_discrepancy=None, _seed_keys=None: (
+            [state] if exact_discrepancy == 0 else []
+        ),
     )
     monkeypatch.setattr(
         reconstruct_without_metals.no_metal_resonance,
@@ -465,7 +467,9 @@ def test_no_metal_pipeline_stops_after_first_valid_discrepancy_layer(monkeypatch
     monkeypatch.setattr(
         reconstruct_without_metals.neighbor_radicals,
         "enumerate_neighbor_radical_seeds",
-        lambda state, *, exact_discrepancy=None: branch_seeds if exact_discrepancy == 0 else [],
+        lambda state, *, exact_discrepancy=None, _seed_keys=None: (
+            branch_seeds if exact_discrepancy == 0 else []
+        ),
     )
 
     def search(states, **kwargs):
@@ -511,7 +515,7 @@ def test_no_metal_pipeline_widens_with_one_shared_resonance_session(monkeypatch)
         lambda state: prepared_state,
     )
 
-    def enumerate_layer(state, *, exact_discrepancy=None):
+    def enumerate_layer(state, *, exact_discrepancy=None, _seed_keys=None):
         del state
         return [layer_zero] if exact_discrepancy == 0 else [layer_one]
 
@@ -632,3 +636,315 @@ def test_resonance_traversal_labels_prune_only_dominated_paths() -> None:
     assert no_metal_resonance._register_traversal_label(labels, state_key, (1, 2))
     assert no_metal_resonance._register_traversal_label(labels, state_key, (1, 0))
     assert labels[state_key] == [(1, 0)]
+
+
+def test_deeper_search_can_expand_evaluated_parent_and_keeps_raw_indices():
+    module = no_metal_resonance
+    root = _state(pybel.readstring("smi", "C"))
+    child = pybel.readstring("smi", "N")
+    state_key = module.resonance_utils.build_resonance_state_key
+    node = module.resonance_utils.ResonanceSearchNode
+    evaluated = {(state_key(root.omol), root.given_charge)}
+    checks = []
+
+    def walk(omol, *, visit, **kw):
+        if visit(node(omol, state_key(omol), 0)):
+            visit(node(child, state_key(child), 1))
+
+    def normalize(omol, charge):
+        checks.append(omol.OBMol.GetAtom(1).GetAtomicNum())
+        return omol, charge, False
+
+    def search(state):
+        return module.search_resonance_candidates(
+            [state],
+            evaluated=evaluated,
+            walk_stage=walk,
+            full_normalization_stage=normalize,
+            validation_stage=lambda *args: True,
+            score_stage=lambda *args, **kw: 0.0,
+            topology_annotation_stage=lambda *args, **kw: None,
+        )
+
+    result = search(root)
+    assert checks == [7]
+    assert len(result) == 1
+    assert result[0].metadata["resonance_index"] == 1
+    assert result[0].metadata["resonance_raw_index"] == 1
+    # A different remaining charge must allow evaluation of the same raw graph.
+    checks.clear()
+    assert len(search(replace(root, given_charge=1))) == 2
+    assert checks == [6, 7]
+
+
+def test_seed_graph_key_is_read_once_across_optional_stages(monkeypatch):
+    m = no_metal_resonance
+    original = _state(pybel.readstring("smi", "C"))
+    clone = replace(original, omol=original.omol.clone)
+    charged = replace(clone, given_charge=-1)
+    key = m._candidate_key
+    reads = []
+
+    def count(s):
+        reads.append(id(s))
+        return key(s)
+
+    monkeypatch.setattr(m, "_candidate_key", count)
+    seeds = [original, clone, charged]
+    result = m.build_resonance_seed_pool(seeds)
+    assert [id(s) for s in result] == [id(original), id(charged)]
+    assert reads == [id(s) for s in seeds]
+
+
+def test_shared_seed_index_matches_independent_expansion_order():
+    m = no_metal_resonance
+    boron, _ = _boron_neighbor_seed(2, 2, 0)
+    carbene = _state(pybel.readstring("smi", "[C]C=C"))
+    set_unresolved_two_electron_center(carbene.omol.OBMol.GetAtom(1), True)
+    seeds = [boron, carbene, boron]
+    phase = "relocate_carbene_radical_for_resonance"
+    reference = m.expand_resonance_seed_pool_stage(
+        m.expand_boron_neighbor_radical_seeds(seeds),
+        phase=phase,
+        stage=m.clean_carbene_neighbor_unsaturated,
+        uses_charge_budget=False,
+    )
+    assert any(phase in x.phase_history for x in reference)
+    assert any("reduce_boron_neighbor_bond_for_radical" in x.phase_history for x in reference)
+
+    def summarize(xs):
+        return [(m._candidate_key(x), x.phase_history) for x in xs]
+
+    assert summarize(m.build_resonance_seed_pool(seeds)) == summarize(reference)
+
+
+def test_marker_indices_come_from_normalized_graph_before_validation(monkeypatch):
+    m = no_metal_resonance
+    state = _state(pybel.readstring("smi", "CCC"))
+    set_unresolved_two_electron_center(state.omol.OBMol.GetAtom(2), True)
+
+    def normalize(graph, q):
+        for idx in (1, 2, 3):
+            set_unresolved_two_electron_center(graph.OBMol.GetAtom(idx), idx != 2)
+        return graph, q, True
+
+    def validate(graph, *args):
+        for idx in (1, 3):
+            atom = graph.OBMol.GetAtom(idx)
+            set_unresolved_two_electron_center(atom, False)
+            set_unpaired_electron_count(atom, 2 if idx == 3 else 0)
+        return True
+
+    # Reading the marker while constructing the graph key is necessary.
+    # The local alias was previously used for a second scan after deduplication.
+    monkeypatch.setattr(
+        m, "has_unresolved_two_electron_center", lambda _: pytest.fail("duplicate scan")
+    )
+    (candidate,) = m.search_resonance_candidates(
+        [state],
+        full_normalization_stage=normalize,
+        validation_stage=validate,
+        score_stage=lambda *a, **kw: 0.0,
+        topology_annotation_stage=lambda *a, **kw: None,
+    )
+    assert candidate.metadata["unresolved_two_electron_singlet_centers"] == 1
+    assert candidate.metadata["unresolved_two_electron_triplet_centers"] == 1
+
+
+def test_metal_scoring_reuses_frozen_ligand_topology(monkeypatch) -> None:
+    from molgr.fallback.utils.metals import scoring
+
+    benzene = pybel.readstring("smi", "c1ccccc1")
+    benzene.addh()
+    state = _state(benzene)
+    config = MolGRConfig()
+    score = scoring._compute_organic_electronic_state_metrics
+    original = no_metal_selection.compute_organic_topology_metrics
+    calls = []
+
+    def counted(mol, cfg):
+        calls.append(mol)
+        return original(mol, cfg)
+
+    monkeypatch.setattr(no_metal_selection, "compute_organic_topology_metrics", counted)
+    monkeypatch.setattr(scoring, "compute_organic_topology_metrics", counted)
+    no_metal_selection._annotate_no_metal_candidate_topology(state, config=config)
+    reused = score(state, config)
+    assert reused.aromatic_atom_count == 6
+    assert len(calls) == 1
+    assert score(benzene, config) == reused
+    assert len(calls) == 2
+    config.organic_topology.aromatic_stability_benzene_score = 0.25
+    assert score(state, config).aromatic_stability_score == pytest.approx(0.25)
+    set_unpaired_electron_count(benzene.OBMol.GetAtom(1), 1)
+    revised = replace(state, omol_revision=state.omol_revision + 1)
+    assert score(revised, config) == score(benzene, config)
+    assert len(calls) == 5
+
+
+def test_normalized_pool_deduplicates_structured_graph_with_charge(monkeypatch):
+    m = no_metal_resonance
+    seeds = [_state(pybel.readstring("smi", x)) for x in ("C", "N", "O")]
+    seeds[2] = replace(seeds[2], given_charge=-1)
+    target = pybel.readstring("smi", "CO")
+    normalized = m.resonance_utils.build_resonance_state_key(target)
+    session = m._ResonanceSearchSession()
+    monkeypatch.setattr(
+        m.resonance_utils, "_format_processed_resonance_key", lambda _: pytest.fail("formatted")
+    )
+
+    def validate(graph, *args):
+        # Changing the live graph must leave the saved pre-validation key intact.
+        graph.OBMol.GetAtom(1).SetFormalCharge(1)
+        return True
+
+    rows = m.search_resonance_candidates(
+        seeds,
+        session=session,
+        full_normalization_stage=lambda graph, q: (target.clone, q, True),
+        validation_stage=validate,
+        score_stage=lambda *a, **kw: None,
+        topology_annotation_stage=lambda *a, **kw: None,
+    )
+    assert session.seen_processed_states == {(normalized, 0), (normalized, -1)}
+    assert [s.metadata["resonance_raw_index"] for s in rows] == [0, 2]
+
+
+def test_organic_min_reads_graph_only_for_tied_scores(monkeypatch):
+    s = no_metal_selection
+    calls = []
+    graph_key = s._no_metal_candidate_graph_tie_break_key
+
+    def count(candidate):
+        calls.append(id(candidate))
+        return graph_key(candidate)
+
+    monkeypatch.setattr(s, "_no_metal_candidate_graph_tie_break_key", count)
+    monkeypatch.setattr(s, "_no_metal_candidate_selection_key", lambda c, **kw: (c.given_charge,))
+    higher = replace(_state(pybel.readstring("smi", "N")), given_charge=1)
+    first = _state(pybel.readstring("smi", "O"))
+    second = _state(pybel.readstring("smi", "C"))
+    equal = replace(second, omol=second.omol.clone)
+    assert s.select_best_no_metal_candidate([higher, first]) is first
+    assert not calls
+    assert s.select_best_no_metal_candidate([higher, first, second, equal]) is second
+    assert sorted(calls) == sorted(map(id, [first, second, equal]))
+    first.omol.OBMol.GetAtom(1).SetAtomicNum(5)
+    assert s.select_best_no_metal_candidate([second, first]) is first
+
+
+def test_deferred_graph_key_sort_and_heap_have_stable_ties(monkeypatch):
+    from heapq import heapify, heappop
+
+    s = no_metal_selection
+    monkeypatch.setattr(s, "_no_metal_candidate_selection_key", lambda c, **kw: (c.given_charge,))
+    states = [_state(pybel.readstring("smi", x)) for x in ("O", "CC", "O", "C", "C", "C=C")]
+    states[-1] = replace(states[-1], given_charge=-1)
+    expected = sorted(
+        range(len(states)),
+        key=lambda i: (
+            states[i].given_charge,
+            s._no_metal_candidate_graph_tie_break_key(states[i]),
+        ),
+    )
+    keys = [s._deferred_ligand_keys(st, None) for st in states]
+    assert sorted(range(len(states)), key=keys.__getitem__) == expected
+    heap = [(key, i) for i, key in enumerate(keys)]
+    heapify(heap)
+    assert [heappop(heap)[1] for _ in states] == expected
+
+
+def test_neighbor_terminal_keys_pass_to_first_walk_only(monkeypatch):
+    n = no_metal_resonance
+    r = n.resonance_utils
+    keys = r._SeedGraphKeys()
+    seeds = neighbor_radicals.enumerate_neighbor_radical_seeds(
+        _state(_oxygen_radical_pair()), _seed_keys=keys
+    )
+    assert len(seeds) > 1 and len(keys) == len(seeds)
+    read = r.build_resonance_state_key
+    snapshot = {seed.omol: read(seed.omol) for seed in seeds}
+    monkeypatch.setattr(n, "_candidate_key", lambda st: pytest.fail("reread terminal seed"))
+    seeds = n.build_resonance_seed_pool(seeds, _seed_keys=keys)
+    assert dict(keys) == snapshot
+
+    def watch(m):
+        # Only a private normalized copy may be read. The first traversal
+        # takes its root key out of the handoff before any SMARTS can run.
+        assert m not in snapshot
+        return read(m)
+
+    monkeypatch.setattr(r, "build_resonance_state_key", watch)
+    n.search_resonance_candidates(seeds, _seed_keys=keys)
+    assert not keys
+    monkeypatch.setattr(r, "build_resonance_state_key", read)
+    # The public traversal always makes a fresh observation.
+    seed = seeds[0].omol
+    set_lone_pair_count(seed.OBMol.GetAtom(1), 2)
+    seed.OBMol.GetBond(0).SetBondOrder(3)
+    observed = []
+    n.walk_radical_resonances(seed, max_depth=0, visit=lambda node: observed.append(node.state_key))
+    assert observed == [read(seed)] and observed[0] != snapshot[seed]
+
+
+def test_seed_key_handoff_discards_unperceived_aromatic_graph():
+    n = no_metal_resonance
+    r = n.resonance_utils
+    mol = pybel.readstring("smi", "c1ccccc1")
+    keys = r._SeedGraphKeys()
+    keys[mol] = r.build_resonance_state_key(mol)
+    mol.OBMol.SetAromaticPerceived(False)
+    assert keys.take(mol) is None
+    assert not keys
+
+
+@pytest.mark.parametrize("traced", [True, False])
+def test_trace_and_custom_policy_use_fresh_root_keys(monkeypatch, traced):
+    from contextlib import nullcontext
+
+    from molgr.fallback.state import OmolTraceRecorder, trace_omol_state_machine
+
+    r = no_metal_resonance.resonance_utils
+    seed = _state(pybel.readstring("smi", "C"))
+    keys = r._SeedGraphKeys()
+    keys[seed.omol] = r.build_resonance_state_key(seed.omol)
+    seen = []
+
+    def search(seeds, **kwargs):
+        seen.append(kwargs["_seed_keys"])
+        return []
+
+    policy = no_metal_resonance._default_resonance_traversal_policy() if traced else lambda c, m: m
+    monkeypatch.setattr(no_metal_resonance, "search_resonance_candidates", search)
+    with trace_omol_state_machine(OmolTraceRecorder()) if traced else nullcontext():
+        reconstruct_without_metals._expand_resonance_layer(
+            [seed], traversal_policy=policy, config=None, seed_keys=keys
+        )
+    assert seen == [None]
+
+
+def test_recovery_rekeys_edited_graph_then_shares_only_survivors(monkeypatch):
+    from molgr.fallback.utils.no_metals import recovery
+
+    n = no_metal_resonance
+    r = n.resonance_utils
+    source = _state(pybel.readstring("smi", "CC"))
+    original = r.build_resonance_state_key(source.omol)
+    keys = r._SeedGraphKeys()
+
+    def edit(graph, q, *args):
+        graph.OBMol.GetBond(0).SetBondOrder(2)
+        set_unpaired_electron_count(graph.OBMol.GetAtom(1), 1)
+        return graph, q - 1, True
+
+    restored = recovery.enumerate_bond_break_recovery_seeds(
+        [source, source], _seed_keys=keys, break_stage=edit
+    )
+    assert len(restored) == len(keys) == 1
+    survivor = restored[0]
+    assert survivor.given_charge == -1 and survivor.omol is not source.omol
+    fresh = r.build_resonance_state_key(survivor.omol)
+    assert keys[survivor.omol] == fresh != original
+    assert r.build_resonance_state_key(source.omol) == original
+    monkeypatch.setattr(n, "_candidate_key", lambda state: pytest.fail("reread recovery seed"))
+    assert n.build_resonance_seed_pool(restored, _seed_keys=keys) == restored

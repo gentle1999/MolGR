@@ -114,6 +114,13 @@ namespace molgr
                 const auto metrics = molgr::organic_topology::ComputeOrganicTopologyMetrics(
                     candidate.Mol(),
                     config.organic_topology);
+                StoreNoMetalCandidateTopology(candidate, metrics);
+                return metrics;
+            }
+
+            void StoreNoMetalCandidateTopology(molgr::state::ReconstructionState &candidate,
+                const molgr::organic_topology::OrganicTopologyMetrics &metrics)
+            {
                 candidate.metadata["organic_aromatic_atom_count"] = metrics.aromatic_atom_count;
                 candidate.metadata["organic_aromatic_ring_count"] = metrics.aromatic_ring_count;
                 candidate.metadata["organic_aromatic_stability_score"] = metrics.aromatic_stability_score;
@@ -125,7 +132,6 @@ namespace molgr
                     metrics.hyperconjugative_donor_count;
                 candidate.metadata["organic_hyperconjugation_score"] =
                     metrics.hyperconjugation_score;
-                return metrics;
             }
 
             double ScoreReconstructionCandidate(
@@ -156,12 +162,12 @@ namespace molgr
                 return {azinium_count + quinodiimine_count, FormalChargeAbsoluteSum(mol), long_carbonyl_count};
             }
 
-            NoMetalTopologySelectionKey NoMetalCandidateTopologySelectionKey(
-                molgr::state::ReconstructionState &candidate,
-                const molgr::config::MolGRConfig &config)
+            static NoMetalTopologySelectionKey TopologyKey(
+                molgr::state::ReconstructionState &candidate, const GeometryKey &geometry_key,
+                const organic_topology::OrganicTopologyMetrics &metrics)
             {
-                const auto metrics = AnnotateNoMetalCandidateTopology(candidate, config);
-                const int formal_charge_absolute_sum = FormalChargeAbsoluteSum(candidate.Mol());
+                const auto [geometry, absolute_charge, long_carbonyl_count] = geometry_key;
+                const int formal_charge_absolute_sum = absolute_charge;
                 const double conjugation_charge_penalty =
                     static_cast<double>(formal_charge_absolute_sum) / 2.0;
                 const double adjusted_max_conjugated_component_size =
@@ -181,8 +187,6 @@ namespace molgr
                     adjusted_conjugated_atom_count;
                 candidate.metadata["organic_adjusted_conjugated_bond_count"] =
                     adjusted_conjugated_bond_count;
-                const auto [geometry, absolute_charge, long_carbonyl_count] =
-                    NoMetalCandidateGeometryKey(candidate);
                 return {
                     geometry,
                     absolute_charge,
@@ -196,12 +200,25 @@ namespace molgr
                 };
             }
 
-            std::tuple<int, int, int, int, int, double, double, double, double, int, int>
-            NoMetalCandidateStructuralKey(
-                molgr::state::ReconstructionState &candidate,
-                const molgr::config::MolGRConfig &config)
+            NoMetalTopologySelectionKey NoMetalCandidateTopologySelectionKey(
+                molgr::state::ReconstructionState &candidate, const molgr::config::MolGRConfig &config)
             {
-                const auto topology_key = NoMetalCandidateTopologySelectionKey(candidate, config);
+                const auto topology = AnnotateNoMetalCandidateTopology(candidate, config);
+                return TopologyKey(candidate, NoMetalCandidateGeometryKey(candidate), topology);
+            }
+
+            StructuralKey NoMetalCandidateStructuralKey(
+                molgr::state::ReconstructionState &candidate, const molgr::config::MolGRConfig &config)
+            {
+                const auto topology = AnnotateNoMetalCandidateTopology(candidate, config);
+                return NoMetalCandidateStructuralKey(candidate, NoMetalCandidateGeometryKey(candidate), topology);
+            }
+
+            StructuralKey NoMetalCandidateStructuralKey(
+                molgr::state::ReconstructionState &candidate, const GeometryKey &geometry,
+                const organic_topology::OrganicTopologyMetrics &topology)
+            {
+                const auto topology_key = TopologyKey(candidate, geometry, topology);
                 const int excess_radical_labels = ExcessRadicalLabels(candidate);
                 const auto hyperconjugation_it =
                     candidate.metadata.find("organic_hyperconjugation_score");

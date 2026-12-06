@@ -14,6 +14,10 @@ from rdkit import Chem
 from molgr.utils import _legacy_equivalence as equivalence
 
 
+# Only the frozen comparison engine uses this search. Public evaluation has its own suite.
+pytestmark = pytest.mark.exhaustive
+
+
 @pytest.mark.parametrize(
     ("multiple_bond", "octet_form"),
     [

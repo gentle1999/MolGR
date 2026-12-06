@@ -20,7 +20,7 @@ from molgr.fallback.utils.electrons import (
     get_unpaired_electron_count,
     has_unresolved_two_electron_center,
 )
-from molgr.fallback.utils.ob_graph import mol_atoms, mol_bonds
+from molgr.fallback.utils.ob_graph import indexed_atoms, indexed_bonds
 
 
 AtomLabels = Tuple[int, int, Optional[int], int, int, bool, int, float, float, float]
@@ -60,10 +60,10 @@ def _features(
             a.GetY(),
             a.GetZ(),
         )
-        for a in mol_atoms(mol)
+        for a in indexed_atoms(mol)
     )
     bonds = []
-    for bond in mol_bonds(mol):
+    for bond in indexed_bonds(mol):
         begin, end = bond.GetBeginAtomIdx(), bond.GetEndAtomIdx()
         pair = (min(begin, end), max(begin, end))
         bonds.append((*pair, None if pair in pairs else bond.GetBondOrder()))
@@ -82,7 +82,7 @@ def clear(candidates: Sequence[MetalCandidateState]) -> None:
 def annotate(candidates: Sequence[MetalCandidateState]) -> None:
     """Count neutral isodiazene assignments with a geometry-matched, charge-balanced hydrazido partner."""
     clear(candidates)
-    features = [_features(c) for c in candidates]
+    features = [c.rank_sites(_features) for c in candidates]
     counts = [c.metadata.get("metal_discordance_structural_count", 0.0) for c in candidates]
     for candidate, (sites, signature), count in zip(candidates, features, counts):
         if not sites:

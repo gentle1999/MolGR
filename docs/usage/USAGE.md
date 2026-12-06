@@ -22,8 +22,7 @@ mol = xyz_to_rdmol(
 )
 ```
 
-Both backends use the installed native extension. Disabling postprocessing does
-not change the charge/spin targets or disable the default SMILES graph check.
+Both backends use the installed native extension. The postprocessing flags are independent of the charge and spin targets and the optional SMILES graph check.
 
 ## Configure a call independently
 
@@ -51,6 +50,6 @@ Omitting `config` uses the mutable global `molgr.config.CONFIG`; an explicit ins
 
 Reconstruction returns an RDKit molecule with the input 3D coordinates and all explicit hydrogen atoms. SMILES strings and SDF files are derived exports. Each format and its writer settings determine which properties survive conversion.
 
-Successful outputs undergo SMILES graph round-trip validation in the installed RDKit version by default. Use `molgr.mol_from_smiles()` to retain explicit hydrogen nodes and localized bond orders. For RDKit aromatic output, pass `kekulize=False` to both reconstruction and reading. Ordinary SMILES does not preserve 3D coordinates or all of MolGR's electronic-state information; retain the original Mol or export an appropriate structure file when geometry matters.
+Set `config.interface.require_smiles_roundtrip = True` to validate successful outputs by writing and reading explicit-H SMILES with the installed RDKit. Use `molgr.mol_from_smiles()` to retain explicit hydrogen nodes and localized bond orders. For RDKit aromatic output, pass `kekulize=False` to both reconstruction and reading. Ordinary SMILES does not preserve 3D coordinates or all of MolGR's electronic-state information; retain the original Mol or export an appropriate structure file when geometry matters.
 
 See the [SMILES round-trip contract](../smiles-roundtrip.md) for details, `SMILES_ROUNDTRIP_FAILED` diagnostics, and optional stereochemistry validation.

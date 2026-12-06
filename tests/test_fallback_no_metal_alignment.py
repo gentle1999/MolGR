@@ -3360,7 +3360,7 @@ def test_fallback_no_metal_reuses_resonance_score_metadata(monkeypatch: pytest.M
     monkeypatch.setattr(
         no_metal_resonance_module,
         "build_resonance_seed_pool",
-        lambda states: list(states),
+        lambda states, **kwargs: list(states),
     )
     monkeypatch.setattr(
         no_metal_resonance_module,
@@ -3468,7 +3468,7 @@ def test_no_metal_pipeline_searches_all_neighbor_seeds_in_one_pool(
     monkeypatch.setattr(
         no_metal_resonance_module,
         "build_resonance_seed_pool",
-        lambda states: list(states),
+        lambda states, **kwargs: list(states),
     )
 
     def search_all(states, **kwargs):
@@ -3621,7 +3621,7 @@ def test_no_metal_resonance_selection_prefers_aromatic_topology_before_force_fie
     monkeypatch.setattr(
         no_metal_resonance_module,
         "build_resonance_seed_pool",
-        lambda states: list(states),
+        lambda states, **kwargs: list(states),
     )
     monkeypatch.setattr(
         no_metal_resonance_module,
@@ -3705,7 +3705,7 @@ def test_no_metal_resonance_selection_scores_conjugation_and_charge_separately(
     monkeypatch.setattr(
         no_metal_resonance_module,
         "build_resonance_seed_pool",
-        lambda states: list(states),
+        lambda states, **kwargs: list(states),
     )
     monkeypatch.setattr(
         no_metal_resonance_module,

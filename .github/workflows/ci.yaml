@@ -214,7 +214,12 @@ jobs:
 
       - name: Run standard suite with representative fixtures
         if: env.TEST_SUITE == 'standard'
-        run: uv run --no-sync --python ${{ matrix.python-version }} python -m pytest --no-cov -m "not exhaustive and not stress"
+        run: uv run --no-sync --python ${{ matrix.python-version }} python -m pytest --no-cov -m "not exhaustive and not stress" --junitxml=pytest-results.xml
+
+      - name: Report pytest module counts and timings
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && hashFiles('pytest-results.xml') != '' }}
+        shell: bash
+        run: uv run --no-sync --python ${{ matrix.python-version }} python scripts/ci_pytest_summary.py | tee -a "$GITHUB_STEP_SUMMARY"
 
   build-release-wheels:
     needs: get-metadata

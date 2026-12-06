@@ -19,7 +19,7 @@ from molgr.fallback.utils.electrons import (
     get_unpaired_electron_count,
     has_unresolved_two_electron_center,
 )
-from molgr.fallback.utils.ob_graph import mol_atoms, mol_bonds
+from molgr.fallback.utils.ob_graph import indexed_atoms, indexed_bonds
 from molgr.fallback.utils.organic_topology import (
     OrganicTopologyMetrics,
     compute_organic_topology_metrics,
@@ -46,16 +46,25 @@ class _LigandTopologyEvaluator:
         return compute_organic_topology_metrics(omol, OrganicTopologyConfig(*self.settings))
 
 
+def ligand_topology_metrics(
+    candidate: ReconstructionState,
+    *,
+    config: MolGRConfig | None = None,
+) -> OrganicTopologyMetrics:
+    """Read topology for a frozen ligand revision and the current scoring settings."""
+    resolved_config = CONFIG if config is None else config
+    return candidate.get_cached_omol_value(
+        "organic_topology_metrics",
+        _LigandTopologyEvaluator(astuple(resolved_config.organic_topology)),
+    )
+
+
 def _annotate_no_metal_candidate_topology(
     candidate: ReconstructionState,
     *,
     config: MolGRConfig | None = None,
 ) -> OrganicTopologyMetrics:
-    resolved_config = CONFIG if config is None else config
-    metrics = candidate.get_cached_omol_value(
-        "organic_topology_metrics",
-        _LigandTopologyEvaluator(astuple(resolved_config.organic_topology)),
-    )
+    metrics = ligand_topology_metrics(candidate, config=config)
     candidate.metadata["organic_aromatic_atom_count"] = metrics.aromatic_atom_count
     candidate.metadata["organic_aromatic_ring_count"] = metrics.aromatic_ring_count
     candidate.metadata["organic_aromatic_stability_score"] = metrics.aromatic_stability_score
@@ -78,7 +87,7 @@ def _formal_charge_absolute_sum(candidate: ReconstructionState) -> int:
             "organic_formal_charge_absolute_sum",
             lambda omol: sum(
                 abs(int(atom_iter.GetFormalCharge()))
-                for atom_iter in mol_atoms(cast(ob.OBMol, omol.OBMol))
+                for atom_iter in indexed_atoms(cast(ob.OBMol, omol.OBMol))
             ),
         )
     )
@@ -91,7 +100,7 @@ def _excess_radical_labels(candidate: ReconstructionState) -> int:
             "organic_radical_label_sum",
             lambda omol: sum(
                 get_unpaired_electron_count(atom_iter)
-                for atom_iter in mol_atoms(cast(ob.OBMol, omol.OBMol))
+                for atom_iter in indexed_atoms(cast(ob.OBMol, omol.OBMol))
             ),
         )
     )
@@ -127,7 +136,7 @@ def _no_metal_candidate_selection_key(
     long_carbonyl_count = sum(
         bond.GetBondOrder() == 2
         and is_elongated_carbonyl_pair(bond.GetBeginAtom(), bond.GetEndAtom())
-        for bond in mol_bonds(cast(ob.OBMol, candidate.omol.OBMol))
+        for bond in indexed_bonds(cast(ob.OBMol, candidate.omol.OBMol))
     )
     candidate.metadata["organic_long_carbonyl_multiple_bond_count"] = long_carbonyl_count
     azinium_count = azinium_geometry_conflict_count(candidate.omol.OBMol)
@@ -163,7 +172,7 @@ def _no_metal_candidate_graph_tie_break_key(
     obmol = cast(ob.OBMol, candidate.omol.OBMol)
     atoms = tuple(
         value
-        for atom in mol_atoms(obmol)
+        for atom in indexed_atoms(obmol)
         for value in (
             int(atom.GetIdx()),
             int(atom.GetAtomicNum()),
@@ -181,11 +190,42 @@ def _no_metal_candidate_graph_tie_break_key(
                 max(int(bond.GetBeginAtomIdx()), int(bond.GetEndAtomIdx())),
                 int(bond.GetBondOrder()),
             )
-            for bond in mol_bonds(obmol)
+            for bond in indexed_bonds(obmol)
         )
         for value in (begin_idx, end_idx, order)
     )
     return (int(obmol.NumAtoms()), *atoms, len(bonds) // 3, *bonds)
+
+
+class _DeferredGraphKey:
+    """Serialize a finalized ligand only when earlier ranking terms tie.
+
+    The key only lives within one ranking operation. The ligand graph must
+    remain unchanged while the keys are being compared.
+    """
+
+    __slots__ = ("_candidate", "_key")
+
+    def __init__(self, candidate: ReconstructionState) -> None:
+        self._candidate = candidate
+        self._key: tuple[int, ...] | None = None
+
+    def value(self) -> tuple[int, ...]:
+        if self._key is None:
+            self._key = _no_metal_candidate_graph_tie_break_key(self._candidate)
+        return self._key
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, _DeferredGraphKey):
+            return NotImplemented
+        return self.value() == other.value()
+
+    def __lt__(self, other: _DeferredGraphKey) -> bool:
+        return self.value() < other.value()
+
+
+def _deferred_ligand_keys(candidate: ReconstructionState, config: MolGRConfig | None) -> tuple:
+    return _no_metal_candidate_selection_key(candidate, config=config), _DeferredGraphKey(candidate)
 
 
 def select_best_no_metal_candidate(
@@ -199,10 +239,7 @@ def select_best_no_metal_candidate(
         return None
     return min(
         candidates,
-        key=lambda candidate: (
-            _no_metal_candidate_selection_key(candidate, config=config),
-            _no_metal_candidate_graph_tie_break_key(candidate),
-        ),
+        key=lambda candidate: _deferred_ligand_keys(candidate, config),
     )
 
 

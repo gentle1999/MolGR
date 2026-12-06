@@ -27,7 +27,8 @@ from molgr.fallback.utils.metals import preparation, scoring, search
 from molgr.fallback.utils.no_metals import preparation as no_metal_preparation
 from molgr.fallback.utils.no_metals import selection as no_metal_selection
 from molgr.fallback.utils.organic_topology import compute_organic_topology_metrics
-from molgr.interface import xyz_to_rdmol
+from molgr.interface import _finalize_rdmol, xyz_to_rdmol
+from molgr.utils.converter import mol_data_to_rdkit, pybel_to_rdmol
 from scripts.tmqmg_fixture_data import fixture
 
 
@@ -256,9 +257,40 @@ def test_on_seesaw_phosphoranide_avoids_reducing_aryl_rings() -> None:
     assert results[0] == results[1]
 
 
-@pytest.mark.parametrize("case", _backend_parity_cases(), ids=lambda case: case["case_id"])
+_REVIEWED_NO_CHARGES = {"FAKDOL": 1, "BIBZEV": 1, "BOBYAS": 1, "PEDNIY": -1, "RASBOC": 1}
+
+
+# These local assignments are also the standard representatives for their recovery classes.
+_REVIEWED_RECOVERY_BONDS = {
+    "ALUSEI": ([(42, 43)], 1, (-1, -1), 4),
+    "BOWPEL": ([(14, 52), (33, 54)], 2, (0, 0), 2),
+    "COCJOT": ([(1, 2), (4, 5)], 1, (-1, -1), 4),
+    "FUDRIF": ([(5, 7), (6, 10)], 1, (-1, -1), 6),
+    "JAYGEV": ([(1, 24)], 2, (0, 0), 0),
+    "RITCIG": ([(1, 16)], 1, (-1, -1), 4),
+    "XASJEK": ([(2, 12)], 1, (-1, -1), 2),
+    "YEVWAX": ([(1, 2), (15, 16)], 1, (-1, -1), 6),
+}
+
+
+def _recovery_parity_params():
+    """Exercise every recovery mechanism, expanding to all its structures in full runs."""
+    seen = set()
+    for case in _backend_parity_cases():
+        mechanism = case["selection_classification"]
+        marks = (
+            (pytest.mark.exhaustive,)
+            if mechanism in seen and case["case_id"] not in _REVIEWED_NO_CHARGES
+            else ()
+        )
+        if case["case_id"] not in _REVIEWED_RECOVERY_BONDS:
+            yield pytest.param(case, id=case["case_id"], marks=marks)
+        seen.add(mechanism)
+
+
+@pytest.mark.parametrize("case", list(_recovery_parity_params()))
 def test_recovery_candidates_and_final_graph_match_between_backends(
-    case: dict[str, str], monkeypatch: pytest.MonkeyPatch
+    case: dict[str, str],
 ) -> None:
     """Check production recovery paths without treating either graph as a reference."""
     xyz = (_PROJECT_ROOT / "tests/data/tmqmg/backend_parity" / case["xyz_file"]).read_text()
@@ -268,17 +300,20 @@ def test_recovery_candidates_and_final_graph_match_between_backends(
     cpp = _core.dev.pipeline.reconstruct_with_metals.debug_scored_candidate_summaries(
         xyz, charge, 0, config=config
     )
-    captured = []
-    select = scoring.select_best_candidate
+    _, captured, best = _python_scored_candidates(xyz, charge, 0, config=config)
+    _assert_recovery_candidate_parity(cpp, captured, best)
 
-    def capture(candidates, **kwargs):
-        best = select(candidates, **kwargs)
-        captured.extend(candidates)
-        return best
+    mols = [
+        xyz_to_rdmol(xyz, charge, 1, backend=backend, config=config)
+        for backend in ("cpp", "python")
+    ]
+    assert Chem.MolToSmiles(Chem.RemoveHs(mols[0])) == Chem.MolToSmiles(Chem.RemoveHs(mols[1]))
+    case_id = case["case_id"]
+    if case_id in _REVIEWED_NO_CHARGES:
+        _assert_reviewed_nitrosyl(case_id, charge, cpp, captured, best, mols)
 
-    monkeypatch.setattr(scoring, "select_best_candidate", capture)
-    best = reconstruct_with_metals.xyz2omol_state(xyz, charge, 0, config=config)
-    monkeypatch.setattr(scoring, "select_best_candidate", select)
+
+def _assert_recovery_candidate_parity(cpp, captured, best):
     assert best is not None
     assert len(cpp["candidates"]) == len(captured) > 0
     for native, fallback in zip(cpp["candidates"], captured):
@@ -304,18 +339,6 @@ def test_recovery_candidates_and_final_graph_match_between_backends(
             fallback.metadata["combination_index"] == best.metadata["combination_index"]
         )
 
-    results = [
-        _canonical_reconstructed_smiles(
-            xyz,
-            backend=backend,
-            total_charge=charge,
-            total_radical_electrons=0,
-            config=config,
-        )
-        for backend in ("cpp", "python")
-    ]
-    assert results[0] == results[1]
-
 
 def _load_tmqmg_xyz(case_id: str) -> str:
     return fixture(case_id)["xyz"]
@@ -324,21 +347,13 @@ def _load_tmqmg_xyz(case_id: str) -> str:
 @pytest.mark.parametrize(
     ("case_id", "pairs", "order", "charges", "metal_charge"),
     [
-        ("BOWPEL", [(14, 52), (33, 54)], 2, (0, 0), 2),
         ("EGEHIJ", [(6, 73)], 2, (0, 0), 3),
         ("GOHCOY", [(3, 10)], 2, (0, 0), 2),
-        ("JAYGEV", [(1, 24)], 2, (0, 0), 0),
-        ("YEVWAX", [(1, 2), (15, 16)], 1, (-1, -1), 6),
-        ("ALUSEI", [(42, 43)], 1, (-1, -1), 4),
         ("FOXZOH", [(1, 2), (3, 4)], 1, (-1, -1), 6),
-        ("RITCIG", [(1, 16)], 1, (-1, -1), 4),
-        ("FUDRIF", [(5, 7), (6, 10)], 1, (-1, -1), 6),
         ("TILXIX", [(2, 5), (3, 18)], 1, (-1, -1), 6),
         ("KUPMOX", [(5, 8)], 1, (-1, -1), 6),
         ("SIPDEB", [(5, 6)], 1, (-1, -1), 4),
         ("AVEPEW", [(6, 43), (5, 9)], 1, (-1, -1), 4),
-        ("COCJOT", [(1, 2), (4, 5)], 1, (-1, -1), 4),
-        ("XASJEK", [(2, 12)], 1, (-1, -1), 2),
     ],
 )
 def test_carbonyl_and_peroxide_local_reconstruction(case_id, pairs, order, charges, metal_charge):
@@ -350,14 +365,56 @@ def test_carbonyl_and_peroxide_local_reconstruction(case_id, pairs, order, charg
     config.cpp_backend.target_bucket_parallel_max_threads = 1
     for backend in ("cpp", "python"):
         mol = xyz_to_rdmol(xyz, int(case["charge"]), 1, backend=backend, config=config)
-        assert Chem.GetFormalCharge(mol) == int(case["charge"])
-        assert sum(a.GetNumRadicalElectrons() for a in mol.GetAtoms()) == 0
-        for i, j in pairs:
-            assert mol.GetBondBetweenAtoms(i, j).GetBondTypeAsDouble() == order
-            assert tuple(mol.GetAtomWithIdx(k).GetFormalCharge() for k in (i, j)) == charges
-        if metal_charge is not None:
-            metals = [a for a in mol.GetAtoms() if a.GetSymbol() == case["metal_center"]]
-            assert len(metals) == 1 and metals[0].GetFormalCharge() == metal_charge
+        _assert_local_bonds(
+            mol, int(case["charge"]), case["metal_center"], pairs, order, charges, metal_charge
+        )
+
+
+def _assert_local_bonds(mol, charge, metal_center, pairs, order, charges, metal_charge):
+    assert Chem.GetFormalCharge(mol) == charge
+    assert sum(a.GetNumRadicalElectrons() for a in mol.GetAtoms()) == 0
+    for i, j in pairs:
+        assert mol.GetBondBetweenAtoms(i, j).GetBondTypeAsDouble() == order
+        assert tuple(mol.GetAtomWithIdx(k).GetFormalCharge() for k in (i, j)) == charges
+    if metal_charge is not None:
+        metals = [a for a in mol.GetAtoms() if a.GetSymbol() == metal_center]
+        assert len(metals) == 1 and metals[0].GetFormalCharge() == metal_charge
+
+
+@pytest.mark.parametrize("case_id", _REVIEWED_RECOVERY_BONDS)
+def test_candidate_ranking_and_reviewed_bonds_share_one_reconstruction(case_id):
+    case = next(c for c in _backend_parity_cases() if c["case_id"] == case_id)
+    xyz = (_PROJECT_ROOT / "tests/data/tmqmg/backend_parity" / case["xyz_file"]).read_text()
+    charge = int(case["charge"])
+    config = MolGRConfig()
+    config.cpp_backend.max_threads = 1
+    config.cpp_backend.target_bucket_parallel_max_threads = 1
+
+    cpp = _core.dev.pipeline.reconstruct_with_metals.debug_scored_candidate_summaries(
+        xyz, charge, 0, config=config, include_molecule=True
+    )
+    _, candidates, winner = _python_scored_candidates(xyz, charge, 0, config=config)
+    _assert_recovery_candidate_parity(cpp, candidates, winner)
+    assert cpp["molecule_data"] is not None and winner.combined_omol is not None
+
+    signatures = []
+    for backend, raw_graph in (
+        ("cpp", mol_data_to_rdkit(cpp["molecule_data"])),
+        ("python", pybel_to_rdmol(winner.combined_omol)),
+    ):
+        mol = _finalize_rdmol(
+            raw_graph,
+            xyz,
+            backend=backend,
+            make_dative_bonds=True,
+            make_stereochemistry=True,
+            config=config,
+        )
+        _assert_local_bonds(mol, charge, case["metal_center"], *_REVIEWED_RECOVERY_BONDS[case_id])
+        if case_id == "JAYGEV":
+            assert mol.HasSubstructMatch(Chem.MolFromSmarts("[#6-]=[#7+]"))
+        signatures.append(Chem.MolToSmiles(Chem.RemoveHs(mol)))
+    assert signatures[0] == signatures[1]
 
 
 @pytest.mark.parametrize("case_id", ["ITUCUW", "QEJSIK"])
@@ -371,9 +428,8 @@ def test_cumulene_exception_preserves_aromatic_macrocycle(case_id):
         assert not mol.HasSubstructMatch(Chem.MolFromSmarts("[#6]=[#6]=[#6]"))
 
 
-@pytest.mark.parametrize("case_id", ["JAYGEV", "QEHQUP"])
-def test_accepted_nhc_charge_separated_representation_is_retained(case_id):
-    case = next(c for c in _backend_parity_cases() if c["case_id"] == case_id)
+def test_qehqup_retains_charge_separated_nhc():
+    case = next(c for c in _backend_parity_cases() if c["case_id"] == "QEHQUP")
     xyz = (_PROJECT_ROOT / "tests/data/tmqmg/backend_parity" / case["xyz_file"]).read_text()
     pattern = Chem.MolFromSmarts("[#6-]=[#7+]")
     for backend in ("cpp", "python"):
@@ -391,24 +447,9 @@ def test_elongated_o2_normalization_respects_charge_and_spin(charge, multiplicit
         assert mol.GetBondBetweenAtoms(0, 1).GetBondTypeAsDouble() == order
 
 
-@pytest.mark.parametrize(
-    ("case_id", "expected_charge"),
-    [("FAKDOL", 1), ("BIBZEV", 1), ("BOBYAS", 1), ("PEDNIY", -1), ("RASBOC", 1)],
-)
-def test_terminal_nitrosyl_selection_and_backend_metrics(case_id, expected_charge):
-    """Assert reviewed local NO behavior without freezing unrelated ligand states."""
-    case = next(c for c in _backend_parity_cases() if c["case_id"] == case_id)
-    xyz = (_PROJECT_ROOT / "tests/data/tmqmg/backend_parity" / case["xyz_file"]).read_text()
-    charge = int(case["charge"])
-    config = MolGRConfig()
-    config.cpp_backend.max_threads = 1
-    config.cpp_backend.target_bucket_parallel_max_threads = 1
-    cpp = _core.dev.pipeline.reconstruct_with_metals.debug_scored_candidate_summaries(
-        xyz, charge, 0, config=config
-    )
-    _, candidates, best = _python_scored_candidates(xyz, charge, 0)
-    assert best is not None
-    assert len(cpp["candidates"]) == len(candidates)
+def _assert_reviewed_nitrosyl(case_id, charge, cpp, candidates, best, mols):
+    """Check the reviewed NO assignment on the same scored pool and final graphs."""
+    expected_charge = _REVIEWED_NO_CHARGES[case_id]
     for native, fallback in zip(cpp["candidates"], candidates):
         assert (
             native["nitrosyl_geometry_site_count"]
@@ -426,8 +467,7 @@ def test_terminal_nitrosyl_selection_and_backend_metrics(case_id, expected_charg
             assert native["selection_key"] == pytest.approx(fallback.metadata["selection_key"])
     assert best.metadata["nitrosyl_geometry_site_count"] == (expected_charge == 1)
     outputs = []
-    for backend in ("cpp", "python"):
-        mol = xyz_to_rdmol(xyz, charge, 1, backend=backend, config=config)
+    for mol in mols:
         assert Chem.GetFormalCharge(mol) == charge
         assert sum(a.GetNumRadicalElectrons() for a in mol.GetAtoms()) == 0
         organic = Chem.RWMol(mol)
@@ -483,7 +523,9 @@ def _canonical_reconstructed_smiles(
     )
 
 
-def _python_scored_candidates(xyz_block: str, total_charge: int, total_radical_electrons: int):
+def _python_scored_candidates(
+    xyz_block: str, total_charge: int, total_radical_electrons: int, *, config=None
+):
     # Capture the production pool after geometry-supported seeds have been scored.
     from unittest.mock import patch
 
@@ -497,7 +539,8 @@ def _python_scored_candidates(xyz_block: str, total_charge: int, total_radical_e
         selected = original(pool, **kwargs)
         return selected
 
-    config = MolGRConfig()
+    if config is None:
+        config = MolGRConfig()
     with patch.object(scoring, "select_best_candidate", capture):
         best = reconstruct_with_metals.xyz2omol_state(
             xyz_block,
@@ -1464,6 +1507,65 @@ def test_equalized_three_carbon_candidate_selection_matches_backends():
             assert cpp[key] == python.metadata[key]
 
 
+@pytest.mark.parametrize(
+    "first_cc_length,ring,conflict,winner",
+    [(1.47, False, 1, 2), (1.42, False, 0, 0), (1.47, True, 0, 2)],
+    ids=["inverted-bond-lengths", "similar-bond-lengths", "aromatic-terminal-carbon"],
+)
+def test_alkoxy_allylic_geometry_in_minimal_mo_complex(first_cc_length, ring, conflict, winner):
+    """A synthetic Mo complex isolates the C–C–C–O motif and its two assignments."""
+    # Complete the terminal carbon with two H atoms or a five-membered ring.
+    # In the latter case the reduced assignment contains an aromatic Cp anion.
+    terminus = (
+        """C -2.292899 1.132624 0
+H -1.959161 2.159765 0
+C -3.624378 0.700000 0
+H -4.498117 1.334808 0
+C -3.624378 -0.700000 0
+H -4.498117 -1.334808 0
+C -2.292899 -1.132624 0
+H -1.959161 -2.159765 0"""
+        if ring
+        else "H -2.01 0.94 0\nH -2.01 -0.94 0"
+    )
+    xyz = f"""{19 if ring else 13}
+
+Mo -0.30 0.40 2.0
+C -{first_cc_length} 0 0
+C 0 0 0
+C 0.70 1.22 0
+O 2.03 1.22 0
+C 2.80 2.46 0
+H 0.54 -0.94 0
+H 0.16 2.16 0
+H 3.87 2.21 0
+H 2.55 3.04 0.89
+H 2.55 3.04 -0.89
+{terminus}
+"""
+    summaries = _core.dev.pipeline.reconstruct_with_metals.debug_scored_candidate_summaries(
+        xyz, 1, 0, config=MolGRConfig()
+    )["candidates"]
+    by_valence = {s["metal_states"][0]["valence"]: s for s in summaries}
+    key = "metal_alkoxy_allylic_geometry_conflict_count"
+    for valence, orders, charges, expected in (
+        (0, (2, 1, 2), (0, 0, 0, 1), conflict),
+        (2, (1, 2, 1), (-1, 0, 0, 0), 0),
+    ):
+        candidate = by_valence[valence]
+        bonds = {(i, j): n for i, j, n, _ in candidate["no_metal_bond_signature"]}
+        assert tuple(bonds[i, i + 1] for i in (1, 2, 3)) == orders
+        assert tuple(a[1] for a in candidate["no_metal_atom_signature"][:4]) == charges
+        assert candidate[key] == expected
+    assert by_valence[winner]["selected"]
+
+    details = []
+    _core.pipeline.reconstruct_with_metals.xyz2omol_candidates(
+        xyz, 1, 0, config=MolGRConfig(), score_details=details
+    )
+    assert details[0]["metal_states"][0][2] == winner
+
+
 @pytest.mark.parametrize("case_id", ["GILPUQ", "GIMGOC"])
 def test_alkoxy_allylic_candidate_counts_and_selection_match_backends(case_id):
 
@@ -1725,3 +1827,40 @@ def test_nitrosonium_formal_charge_scoring_matches_backends(case_id, symbol, val
         assert cpp["score"] == pytest.approx(python.score)
     assert scoring.select_best_candidate(list(reversed(candidates))) is best
     assert scoring.select_best_candidate(candidates) is best
+
+
+@pytest.mark.parametrize("case_id", ["ICIHUX", "NICRUP", "GILPUQ"])
+def test_ranked_ligand_topology_matches_fresh_perception(case_id):
+    """Compare every electronic assignment sharing a skeleton to a fresh ligand graph."""
+    from molgr.utils.converter import mol_data_to_pybel
+
+    case = fixture(case_id)
+    config = MolGRConfig()
+    details = []
+    candidates = _core.pipeline.reconstruct_with_metals.xyz2omol_candidates(
+        case["xyz"], case["charge"], case["multiplicity"] - 1, config=config, score_details=details
+    )
+    assert len(candidates) == len(details) > 1
+    for data, detail in zip(candidates, details):
+        molecule = mol_data_to_pybel(data)
+        ligand = molecule.OBMol
+        for index in range(ligand.NumAtoms(), 0, -1):
+            atom = ligand.GetAtom(index)
+            if atom.IsMetal():
+                ligand.DeleteAtom(atom)
+        ligand.SetHybridizationPerceived(False)
+        ligand.SetAromaticPerceived(False)
+        fresh = _core.dev.utils.compute_organic_topology_metrics_ptr(
+            _get_ptr(ligand), config=config
+        )
+        for term in (
+            "aromatic_atom_count",
+            "aromatic_ring_count",
+            "aromatic_stability_score",
+            "conjugated_atom_count",
+            "conjugated_bond_count",
+            "max_conjugated_component_size",
+            "hyperconjugative_donor_count",
+            "hyperconjugation_score",
+        ):
+            assert detail["ligand_metrics"][f"organic_{term}"] == fresh[term]

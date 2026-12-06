@@ -36,6 +36,7 @@ from .batch import (  # noqa: E402
     ReconstructionBatchResult,
     iter_xyz_to_rdmol_batch,
 )
+from .candidates import CandidateScoreDetails, RankedCandidate  # noqa: E402
 from .config import (  # noqa: E402
     CONFIG,
     CppBackendConfig,
@@ -55,6 +56,7 @@ from .diagnostics import (  # noqa: E402
     ReconstructionError,
     ReconstructionFailureCode,
 )
+from .interface import xyz_to_rdmol, xyz_to_rdmol_candidates  # noqa: E402
 from .utils.post_process import make_dative_bond  # noqa: E402
 from .utils.smiles import (  # noqa: E402
     SmilesRoundtripError,
@@ -85,6 +87,10 @@ def set_log_level(level: core.LogLevel) -> None:
 
 __all__ = [
     "CONFIG",
+    "CandidateScoreDetails",
+    "RankedCandidate",
+    "xyz_to_rdmol",
+    "xyz_to_rdmol_candidates",
     "CppBackendConfig",
     "MetalRadicalInferenceConfig",
     "MetalScoringConfig",

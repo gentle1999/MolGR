@@ -1482,7 +1482,7 @@ def test_select_best_candidate_preserves_conjugated_atoms_and_bonds_before_aroma
     result = metal_scoring_module.select_best_candidate([over_reduced, preferred])
 
     assert result is preferred
-    assert preferred.metadata["selection_key"][:5] == (0.0, 0, 0, 0, 4)
+    assert preferred.metadata["selection_key"][:6] == (0.0, 0.0, 0, 0, 0, 4)
     assert preferred.metadata["metal_discordance_aromatic_atom_deficit_count"] == 4
     assert over_reduced.metadata["metal_discordance_conjugated_atom_deficit_count"] == 2
     assert over_reduced.metadata["metal_discordance_conjugated_bond_deficit_count"] == 3
@@ -1527,7 +1527,7 @@ def test_select_best_candidate_uses_aromatic_deficit_to_break_score_ties() -> No
     result = metal_scoring_module.select_best_candidate([over_oxidized, neutral])
 
     assert result is neutral
-    assert neutral.metadata["selection_key"][:7] == (0.0, 0, 0, 0, 0, 0, 0.0)
+    assert neutral.metadata["selection_key"][:8] == (0.0, 0.0, 0, 0, 0, 0, 0, 0.0)
 
 
 def test_select_best_candidate_uses_charge_localization_to_break_remaining_ties() -> None:
@@ -1569,7 +1569,7 @@ def test_select_best_candidate_uses_charge_localization_to_break_remaining_ties(
     result = metal_scoring_module.select_best_candidate([over_oxidized, preferred])
 
     assert result is preferred
-    assert preferred.metadata["selection_key"][-6:] == (0, 0, 0.0, 0, 10.0, 1)
+    assert preferred.metadata["selection_key"][-6:] == (0.0, 0.0, 0, 0, 10.0, 1)
     assert preferred.metadata["organic_charge_localization_margin_exceeded"] is False
     assert over_oxidized.metadata["organic_charge_localization_margin_exceeded"] is True
 
@@ -1613,8 +1613,8 @@ def test_select_best_candidate_uses_charge_localization_before_conjugation() -> 
     result = metal_scoring_module.select_best_candidate([more_conjugated, lower_charge_penalty])
 
     assert result is lower_charge_penalty
-    assert lower_charge_penalty.metadata["selection_key"][:4] == (0.0, 0, 1, 1)
-    assert more_conjugated.metadata["selection_key"][:4] == (0.0, 1, 0, 0)
+    assert lower_charge_penalty.metadata["selection_key"][:5] == (0.0, 0.0, 0, 1, 1)
+    assert more_conjugated.metadata["selection_key"][:5] == (0.0, 0.0, 1, 0, 0)
 
 
 def test_select_best_candidate_uses_hyperconjugation_after_charge_localization_margin() -> None:
@@ -1661,8 +1661,8 @@ def test_select_best_candidate_uses_hyperconjugation_after_charge_localization_m
     assert result is more_hyperconjugated
     assert more_hyperconjugated.metadata["organic_hyperconjugation_deficit"] == 0
     assert less_hyperconjugated.metadata["organic_hyperconjugation_deficit"] == 4
-    assert more_hyperconjugated.metadata["selection_key"][-6:] == (0, 0, 0.0, 0, 20.0, 0)
-    assert less_hyperconjugated.metadata["selection_key"][-6:] == (0, 4, 0.0, 0, 10.0, 1)
+    assert more_hyperconjugated.metadata["selection_key"][-6:] == (0.0, 0.0, 0, 0, 20.0, 0)
+    assert less_hyperconjugated.metadata["selection_key"][-6:] == (0.0, 0.0, 4, 0, 10.0, 1)
 
 
 @pytest.mark.parametrize(
@@ -1852,8 +1852,8 @@ def test_select_best_candidate_uses_charge_localization_before_radical_localizat
     result = metal_scoring_module.select_best_candidate([radical_localized, charge_localized])
 
     assert result is radical_localized
-    assert radical_localized.metadata["selection_key"][1] == 0
-    assert charge_localized.metadata["selection_key"][1] == 1
+    assert radical_localized.metadata["selection_key"][2] == 0
+    assert charge_localized.metadata["selection_key"][2] == 1
 
 
 @pytest.mark.parametrize("ligand_conjugated_atoms", [6, 8])
@@ -4075,3 +4075,19 @@ def test_iminium_dithiocarbonyl_compensation_stays_local_and_closed_shell(kind, 
         metal_scoring_module._is_locally_charge_compensated_nonmetal_cation(mol.GetAtom(1))
         is expected
     )
+
+
+def test_later_unseen_ligand_group_inherits_first_representatives_reference() -> None:
+    source = make_metal_candidate_state((), (), 0, 0, combination_index=0)
+    source.metadata["organic_charge_localization_penalty"] = 0.3
+    other = make_metal_candidate_state((), (), 0, 0, combination_index=1)
+    other.metadata["organic_charge_localization_penalty"] = 0.9
+    ranking = metal_scoring_module.MetalRankingContext()
+    ranking.freeze([other, source])
+    alternative = replace(other, metadata=other.metadata.copy())
+    alternative.metadata["organic_singlet_two_electron_center_count"] = 1
+    alternative.metadata["organic_charge_localization_penalty"] = 0.1
+    ranking.freeze([alternative])
+    reference = ranking.reference_for(alternative)
+    assert reference.combination_index == 0
+    assert reference.penalty == 0.3

@@ -516,6 +516,81 @@ def test_limited_discrepancy_search_prefers_lower_cost_duplicate_state(monkeypat
     assert resonances[1:] == ["state-a", "shared-state"]
 
 
+def test_sibling_moves_share_geometry_but_keep_their_own_bond_orders() -> None:
+    seed = _make_seed("C=CC(O)C=C", (3,))
+    coordinates = (
+        (-2, 1, 0),
+        (-1, 0.2, 0.1),
+        (0, 1, 0.2),
+        (0, 2.2, 0.4),
+        (1, 0.1, 0.5),
+        (2, 0.9, 0.8),
+    )
+    for i, xyz in enumerate(coordinates, 1):
+        seed.OBMol.GetAtom(i).SetVector(*xyz)
+    key, bonds = resonance_utils_module._build_resonance_search_context(seed)
+    moves = [
+        ResonanceTraversalMove(move.idxs, move.next_state_key)
+        for move in resonance_utils_module._enumerate_one_step_resonance_moves(seed, key, bonds)
+    ]
+    order = resonance_utils_module._order_uff_lite_gain_moves
+    ranked = order(seed, moves)
+    assert [move.path for move, _ in ranked] == [(3, 2, 1), (3, 5, 6)]
+    assert ranked == order(seed, list(reversed(moves)))
+    assert ranked == [order(seed, [move])[0] for move, _ in ranked]
+    # Scores from the original per-move UFF-lite calculation at these coordinates.
+    assert [score for _, score in ranked] == pytest.approx([3.145830103, 9.595532872])
+
+
+@pytest.mark.parametrize(
+    "smiles, radicals, expected_second_hit",
+    [("C", (), False), ("[O].[CH3]", (1, 2), True)],
+)
+def test_second_positive_pass_reuses_only_an_unchanged_fixed_point(
+    monkeypatch, smiles, radicals, expected_second_hit
+) -> None:
+    from functools import wraps
+
+    original = resonance_utils_module.eliminate_positive_charges
+    budgets = []
+
+    @wraps(original)
+    def count(omol, charge, target):
+        budgets.append(charge)
+        return original(omol, charge, target)
+
+    monkeypatch.setattr(resonance_utils_module, "eliminate_positive_charges", count)
+    machine = OmolStateMachine(_make_seed(smiles, radicals))
+    recorder = OmolTraceRecorder()
+    with trace_omol_state_machine(recorder):
+        resonance_utils_module._run_process_resonance(machine, emit_summary=True)
+    assert budgets == ([0, 1] if expected_second_hit else [0])
+    phase = "process_resonance_eliminate_positive_charges_2"
+    event = next(r["event"] for r in recorder.records.values() if r["phase"] == phase)
+    assert event["hit"] is expected_second_hit
+    assert event["charge_after"] == machine.given_charge == 0
+
+
+@pytest.mark.parametrize(
+    "smiles, radicals, expected_charges",
+    [("C", (), [0]), ("[O].[CH3]", (1, 2), [-1, 1])],
+)
+def test_native_charge_normalization_retains_an_enabled_second_pass(
+    smiles, radicals, expected_charges
+) -> None:
+    from molgr import _core
+
+    seed = _make_seed(smiles, radicals)
+    ptr, budget = _core.dev.pipeline.resonance.process_resonance_ptr(int(seed.OBMol.this), 0)
+    try:
+        result = _core.utils.extract_molecule_data(ptr)
+        assert budget == 0
+        assert [a.formal_charge for a in result.atoms] == expected_charges
+        assert all(a.radical_num == 0 for a in result.atoms)
+    finally:
+        _core.free_obmol_ptr(ptr)
+
+
 def test_process_resonance_matches_equivalent_clone_states_without_cache() -> None:
     seed = _make_seed("C=CC=C", (2,))
     first_resonance, first_charge, _ = process_resonance(seed, 0)
@@ -766,16 +841,8 @@ def test_search_resonance_candidates_dedups_processed_states(monkeypatch) -> Non
         "walk_radical_resonances",
         walk_resonances,
     )
-    monkeypatch.setattr(
-        resonance_utils_module,
-        "build_resonance_state_key",
-        lambda omol: (id(omol),),
-    )
-    monkeypatch.setattr(
-        resonance_utils_module,
-        "build_processed_resonance_key",
-        lambda omol: "same-processed-state",
-    )
+    # The walker gives the clones different raw keys. Their normalized
+    # structures have the same real processed key.
 
     def validate(*args, **kwargs):
         nonlocal validate_calls
@@ -843,3 +910,62 @@ def test_resonance_pipeline_no_longer_exposes_incumbent_bound_helpers() -> None:
     )
     assert not hasattr(no_metal_module, "_recover_resonance_candidates_with_incumbent_bound")
     assert not hasattr(no_metal_module, "_recover_resonance_candidates")
+
+
+def test_move_order_cache_reuses_order_and_keeps_local_successors(monkeypatch):
+    r = resonance_utils_module
+    seed = _make_seed("C=CC(O)C=C", (3,))
+    key, bonds = r._build_resonance_search_context(seed)
+    ctx = ResonanceTraversalContext(seed, seed, key, 0, 2)
+    cache = {}
+    policy = r._LimitedDiscrepancyUffLiteGainTraversalPolicy(0, cache)
+    moves = r._enumerate_one_step_resonance_moves(seed, key, bonds)
+    assert len(moves) == 2
+    calls = []
+
+    def reverse(_mol, candidates):
+        calls.append(1)
+        return [(m, 0) for m in reversed(candidates)]
+
+    monkeypatch.setattr(r, "_order_uff_lite_gain_moves", reverse)
+    apply = r._apply_resonance_traversal_policy
+    assert apply(ctx, moves, policy) == moves[::-1]
+    local = r._enumerate_one_step_resonance_moves(seed, key, bonds)
+    wider = replace(policy, max_discrepancy=3)
+    result = apply(replace(ctx, depth=1), local, wider)
+    assert result[0] is local[1] and result[1] is local[0]
+    assert len(calls) == len(cache) == 1
+    # Changes to path order or perceived aromaticity must force a new comparison.
+    assert apply(ctx, local[::-1], wider) == local
+    seed.OBMol.GetBond(0).SetAromatic(True)
+    assert apply(ctx, local, wider) == local[::-1]
+    assert len(calls) == len(cache) == 3
+    fresh = replace(policy, move_order_cache={})
+    assert apply(ctx, local, fresh) == local[::-1]
+    assert len(calls) == 4
+
+
+def test_move_order_cache_bypasses_custom_policy_and_respects_capacity(monkeypatch):
+    r = resonance_utils_module
+    seed = _make_seed("C=CC(O)C=C", (3,))
+    key, bonds = r._build_resonance_search_context(seed)
+    ctx = ResonanceTraversalContext(seed, seed, key, 0, 2)
+    moves = r._enumerate_one_step_resonance_moves(seed, key, bonds)
+    cache = {}
+    policy = r._LimitedDiscrepancyUffLiteGainTraversalPolicy(0, cache)
+    apply = r._apply_resonance_traversal_policy
+    monkeypatch.setattr(r, "_MOVE_ORDER_CAPACITY", 1)
+    monkeypatch.setattr(r, "_order_uff_lite_gain_moves", lambda mol, xs: [(x, 0) for x in xs])
+    assert apply(ctx, moves, policy) == moves
+    assert apply(ctx, moves[::-1], policy) == moves[::-1]
+    assert len(cache) == 1
+
+    class Custom(type(policy)):
+        def __call__(self, context, moves):
+            return moves[::-1] if context.depth else []
+
+    custom = Custom(0, cache)
+    assert apply(ctx, moves, custom) == []
+    assert apply(ctx, moves[:1], custom) == []
+    assert apply(replace(ctx, depth=1), moves, custom) == moves[::-1]
+    assert len(cache) == 1

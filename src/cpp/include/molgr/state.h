@@ -18,6 +18,8 @@
 
 namespace molgr
 {
+    namespace organic_topology { struct HybridizationSnapshot; }
+
     namespace state
     {
         using MetadataValue = std::variant<int, double, bool, std::string>;
@@ -53,6 +55,8 @@ namespace molgr
             mutable std::optional<std::pair<int, molgr::ChargedAtomSnapshotList>>
                 post_reinsertion_charged_atom_snapshots_cache;
             mutable std::shared_ptr<const PreheatedNoMetalScoreBundle> preheated_score_bundle;
+
+            mutable std::shared_ptr<const organic_topology::HybridizationSnapshot> hybridization_snapshot;
 
             /// Construct an empty reconstruction state ready to receive its graph or electronic targets.
             ReconstructionState() = default;

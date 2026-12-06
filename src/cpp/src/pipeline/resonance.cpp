@@ -2,7 +2,9 @@
 
 #include "molgr/utils/conversions.h"
 #include "molgr/vendor/openbabel_copy.h"
+#include "molgr/vendor/openbabel_threading.h"
 
+#include <cstring>
 #include <deque>
 #include <map>
 #include <memory>
@@ -13,6 +15,44 @@
 
 namespace
 {
+    template <typename... Fields>
+    constexpr std::size_t PackedSize(const std::tuple<Fields...> &)
+    {
+        return (sizeof(Fields) + ...);
+    }
+
+    // Serialize the existing incremental state key without padding or a second
+    // electronic-label scan. The current bond flags cover lazy perception after
+    // an incremental move. Traversal clones share atom order and explicit H.
+    std::string MoveCacheKey(const molgr::resonance::ResonanceStateKey &state, OpenBabel::OBMol &mol)
+    {
+        constexpr auto atom_size = PackedSize(molgr::resonance::ResonanceAtomKey{});
+        constexpr auto bond_size = PackedSize(molgr::resonance::ResonanceBondKey{}) + sizeof(int);
+        std::string key(sizeof(std::size_t) + state.atom_keys.size() * atom_size +
+                        state.bond_keys.size() * bond_size, '\0');
+        auto *p = key.data();
+        auto put = [&](auto x) { std::memcpy(p, &x, sizeof(x)); p += sizeof(x); };
+        auto fields = [&](auto... x) { (put(x), ...); };
+        put(state.atom_keys.size());
+        for (const auto &atom : state.atom_keys) std::apply(fields, atom);
+        int i = 0;
+        for (const auto &bond : state.bond_keys)
+        {
+            std::apply(fields, bond);
+            put(static_cast<int>(mol.GetBond(i++)->GetFlags()));
+        }
+        return key;
+    }
+
+    struct VisitRecord
+    {
+        int best_discrepancy;
+        bool emitted = false;
+    };
+
+    // Map iterators remain valid when a better path updates an already queued state.
+    using VisitedStates = std::map<molgr::reconstruct::ResonanceStateKey, VisitRecord>;
+
     /// A pending resonance state with its discrepancy, depth and insertion order.
     struct QueueEntry
     {
@@ -20,7 +60,7 @@ namespace
         int depth = 0;
         int order = 0;
         std::shared_ptr<OpenBabel::OBMol> omol;
-        molgr::reconstruct::ResonanceStateKey state_key;
+        VisitedStates::iterator state;
     };
 
     /// Prioritize lower discrepancy, then shorter paths and earlier insertion in the resonance queue.
@@ -97,44 +137,39 @@ namespace molgr
             int max_depth,
             ResonanceVisitCallback visit,
             const LimitedDiscrepancyTraversalConfig &traversal_config,
-            const molgr::config::MolGRConfig &config)
+            const molgr::config::MolGRConfig &config,
+            molgr::resonance::TargetSearchCache *cache)
         {
             if (!visit)
             {
                 visit = [](const ResonanceSearchNode &) { return true; };
             }
 
-            const auto [root_key, bond_index_map] = BuildResonanceSearchContext(mol);
-            std::map<ResonanceStateKey, int> best_discrepancy_by_state{{root_key, 0}};
-            std::set<ResonanceStateKey> emitted_states;
+            auto [root_key, bond_index_map] = BuildResonanceSearchContext(mol);
+            VisitedStates visited;
+            const auto root = visited.emplace(std::move(root_key), VisitRecord{0}).first;
             std::priority_queue<QueueEntry, std::vector<QueueEntry>, QueueEntryGreater> frontier;
-            frontier.push(QueueEntry{
-                0,
-                0,
-                0,
-                molgr::utils::CloneMolTopologyShared(mol),
-                root_key});
+            frontier.push(QueueEntry{0, 0, 0, molgr::utils::CloneMolTopologyShared(mol), root});
 
             int push_order = 0;
             while (!frontier.empty())
             {
-                QueueEntry current_entry = std::move(frontier.top());
+                const auto current_entry = frontier.top();
                 frontier.pop();
 
-                const auto best_it = best_discrepancy_by_state.find(current_entry.state_key);
-                if (best_it == best_discrepancy_by_state.end() ||
-                    current_entry.discrepancy != best_it->second)
+                auto &[state_key, record] = *current_entry.state;
+                if (current_entry.discrepancy != record.best_discrepancy)
                 {
                     continue;
                 }
 
                 bool should_expand = true;
-                if (emitted_states.find(current_entry.state_key) == emitted_states.end())
+                if (!record.emitted)
                 {
-                    emitted_states.insert(current_entry.state_key);
+                    record.emitted = true;
                     should_expand = visit(ResonanceSearchNode{
                         *current_entry.omol,
-                        current_entry.state_key,
+                        state_key,
                         current_entry.depth,
                         current_entry.discrepancy,
                         current_entry.omol,
@@ -146,16 +181,37 @@ namespace molgr
                     continue;
                 }
 
-                const auto moves = EnumerateOneStepResonanceMoves(
-                    *current_entry.omol,
-                    current_entry.state_key,
-                    bond_index_map);
-                const auto selected_moves = SelectLimitedDiscrepancyMoves(
-                    *current_entry.omol,
-                    moves,
-                    traversal_config,
-                    config);
-                for (std::size_t move_rank = 0; move_rank < selected_moves.size(); ++move_rank)
+                using Cache = molgr::resonance::TargetSearchCache;
+                std::string key;
+                const std::vector<Cache::Move> *saved = nullptr;
+                if (cache)
+                {
+                    // Enumeration prepares ring and aromatic flags even on an empty frontier.
+                    molgr::vendor::openbabel_threading::PrepareForSmartsMatching(*current_entry.omol);
+                    key = MoveCacheKey(state_key, *current_entry.omol);
+                    const auto found = cache->moves.find(key);
+                    if (found != cache->moves.end()) saved = &found->second;
+                }
+                std::vector<IndexedResonanceTraversalMove> selected_moves;
+                if (!saved)
+                {
+                    const auto moves = EnumerateOneStepResonanceMoves(
+                        *current_entry.omol, state_key, bond_index_map);
+                    selected_moves = SelectLimitedDiscrepancyMoves(
+                        *current_entry.omol, moves, traversal_config, config);
+                    if (cache && cache->moves.size() < Cache::capacity)
+                    {
+                        auto &entries = cache->moves[std::move(key)];
+                        entries.reserve(selected_moves.size());
+                        for (const auto &move : selected_moves)
+                        {
+                            const auto &target = move.next_state_key.atom_keys[std::get<2>(move.idxs) - 1];
+                            entries.push_back({move.idxs, std::get<4>(target)});
+                        }
+                    }
+                }
+                const auto count = saved ? saved->size() : selected_moves.size();
+                for (std::size_t move_rank = 0; move_rank < count; ++move_rank)
                 {
                     const int next_discrepancy =
                         current_entry.discrepancy + static_cast<int>(move_rank);
@@ -164,21 +220,24 @@ namespace molgr
                         break;
                     }
 
-                    const auto &move = selected_moves[move_rank];
-                    const auto best_known_it = best_discrepancy_by_state.find(move.next_state_key);
-                    if (best_known_it != best_discrepancy_by_state.end() &&
-                        best_known_it->second <= next_discrepancy)
+                    const auto &atoms = saved ? (*saved)[move_rank].atoms : selected_moves[move_rank].idxs;
+                    auto next_key = saved
+                        ? molgr::resonance::IncrementResonanceStateKey(
+                              state_key, bond_index_map, atoms, (*saved)[move_rank].unresolved)
+                        : std::move(selected_moves[move_rank].next_state_key);
+                    const auto [next, inserted] = visited.try_emplace(
+                        std::move(next_key), VisitRecord{next_discrepancy});
+                    if (!inserted && next->second.best_discrepancy <= next_discrepancy)
                     {
                         continue;
                     }
-
-                    best_discrepancy_by_state[move.next_state_key] = next_discrepancy;
+                    next->second.best_discrepancy = next_discrepancy;
                     frontier.push(QueueEntry{
                         next_discrepancy,
                         current_entry.depth + 1,
                         ++push_order,
-                        MaterializeOneStepResonancePtr(*current_entry.omol, move.idxs),
-                        move.next_state_key,
+                        MaterializeOneStepResonancePtr(*current_entry.omol, atoms),
+                        next,
                     });
                 }
             }

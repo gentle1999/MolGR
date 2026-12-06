@@ -10,7 +10,11 @@ from openbabel import openbabel as ob
 from openbabel import pybel
 
 from molgr.config import CONFIG, MolGRConfig
-from molgr.fallback.pipeline.resonance import ResonanceTraversalPolicy, walk_radical_resonances
+from molgr.fallback.pipeline.resonance import (
+    ResonanceTraversalPolicy,
+    _walk_from_root,
+    walk_radical_resonances,
+)
 from molgr.fallback.stages.clean import clean_carbene_neighbor_unsaturated
 from molgr.fallback.stages.fresh import assign_charge_radical_for_atom
 from molgr.fallback.stages.preprocess import validate_omol
@@ -29,7 +33,7 @@ from molgr.fallback.utils.electrons import (
     set_unpaired_electron_count,
     set_unresolved_two_electron_center,
 )
-from molgr.fallback.utils.ob_graph import mol_atoms, mol_bonds
+from molgr.fallback.utils.ob_graph import indexed_atoms, indexed_bonds
 
 from .selection import _annotate_no_metal_candidate_topology, _score_reconstruction_candidate
 
@@ -44,13 +48,16 @@ _MAX_BORON_NEIGHBOR_SEEDS = 256
 
 def _default_resonance_traversal_policy(
     config: MolGRConfig | None = None,
+    *,
+    move_order_cache: resonance_utils._MoveOrderCache | None = None,
 ) -> ResonanceTraversalPolicy:
     resolved_config = CONFIG if config is None else config
     max_discrepancy = max(0, int(resolved_config.resonance.limited_discrepancy_max_discrepancy))
     traversal_score = resolved_config.resonance.traversal_score
     if traversal_score == "uff_lite_gain":
-        return resonance_utils.make_limited_discrepancy_uff_lite_gain_traversal_policy(
+        return resonance_utils._LimitedDiscrepancyUffLiteGainTraversalPolicy(
             max_discrepancy=max_discrepancy,
+            move_order_cache=move_order_cache,
         )
     if traversal_score == "input_order":
         return resonance_utils.make_limited_discrepancy_input_order_traversal_policy(
@@ -87,47 +94,55 @@ class _ResonanceSearchSession:
 
     seen_raw_states: set[tuple[object, int]] = field(default_factory=set)
     labels_by_state: dict[tuple[object, int], list[tuple[int, int]]] = field(default_factory=dict)
-    seen_processed_states: set[tuple[str, int]] = field(default_factory=set)
+    seen_processed_states: set[tuple[resonance_utils.ResonanceStateKey, int]] = field(
+        default_factory=set
+    )
     next_raw_index: int = 0
 
 
-def _candidate_key(state: ReconstructionState) -> tuple[object, int]:
+def _candidate_key(state: ReconstructionState) -> tuple[resonance_utils.ResonanceStateKey, int]:
     return resonance_utils.build_resonance_state_key(state.omol), state.given_charge
 
 
 def _index_unique_states(
     states: Iterable[ReconstructionState],
-) -> dict[tuple[object, int], ReconstructionState]:
+    seed_keys: resonance_utils._SeedGraphKeys | None = None,
+) -> dict[tuple[resonance_utils.ResonanceStateKey, int], ReconstructionState]:
     """Keep the first seed for each resonance graph and remaining charge, in input order."""
 
-    unique: dict[tuple[object, int], ReconstructionState] = {}
+    unique: dict[tuple[resonance_utils.ResonanceStateKey, int], ReconstructionState] = {}
     for state in states:
-        unique.setdefault(_candidate_key(state), state)
+        known = None if seed_keys is None else seed_keys.take(state.omol)
+        key = _candidate_key(state) if known is None else (known, state.given_charge)
+        unique.setdefault(key, state)
     return unique
 
 
 def build_resonance_seed_pool(
     neighbor_seeds: Sequence[ReconstructionState],
+    *,
+    _seed_keys: resonance_utils._SeedGraphKeys | None = None,
 ) -> list[ReconstructionState]:
     """Add optional budgeted electronic states and resonance normalizations."""
 
-    pool = expand_boron_neighbor_radical_seeds(neighbor_seeds)
-    stages = (
-        ("relocate_carbene_radical_for_resonance", clean_carbene_neighbor_unsaturated, False),
+    unique = _index_unique_states(neighbor_seeds, _seed_keys)
+    _append_boron_neighbor_radical_seeds(unique)
+    _append_resonance_variants(
+        unique,
+        phase="relocate_carbene_radical_for_resonance",
+        stage=clean_carbene_neighbor_unsaturated,
+        uses_charge_budget=False,
     )
-    for phase, stage, uses_charge_budget in stages:
-        pool = expand_resonance_seed_pool_stage(
-            pool,
-            phase=phase,
-            stage=stage,
-            uses_charge_budget=uses_charge_budget,
-        )
-    return pool
+    if _seed_keys is not None:
+        _seed_keys.clear()
+        for (key, _), state in unique.items():
+            _seed_keys[state.omol] = key
+    return list(unique.values())
 
 
 def _boron_neighbor_radical_bonds(omol: pybel.Molecule) -> list[tuple[int, int]]:
     pairs = []
-    for bond in mol_bonds(cast(ob.OBMol, omol.OBMol)):
+    for bond in indexed_bonds(cast(ob.OBMol, omol.OBMol)):
         if bond.GetBondOrder() != 2 or bond.IsAromatic():
             continue
         boron, neighbor = cast(ob.OBAtom, bond.GetBeginAtom()), cast(ob.OBAtom, bond.GetEndAtom())
@@ -161,7 +176,8 @@ def _reduce_boron_neighbor_bond(
     mol = cast(ob.OBMol, omol.OBMol)
     if (
         given_charge <= 0
-        or sum(get_unpaired_electron_count(a) for a in mol_atoms(mol)) >= total_radical_electrons
+        or sum(get_unpaired_electron_count(a) for a in indexed_atoms(mol))
+        >= total_radical_electrons
         or (boron_idx, neighbor_idx) not in _boron_neighbor_radical_bonds(omol)
     ):
         return omol, given_charge, False
@@ -211,10 +227,16 @@ def expand_boron_neighbor_radical_seeds(
     enumeration, retaining all original seeds even when already over the cap.
     """
     unique = _index_unique_states(states)
+    _append_boron_neighbor_radical_seeds(unique)
+    return list(unique.values())
+
+
+def _append_boron_neighbor_radical_seeds(
+    unique: dict[tuple[resonance_utils.ResonanceStateKey, int], ReconstructionState],
+) -> None:
+    if not any(s.given_charge > 0 and s.total_radical_electrons > 0 for s in unique.values()):
+        return
     pool = list(unique.values())
-    if not any(s.given_charge > 0 and s.total_radical_electrons > 0 for s in pool):
-        return pool
-    seen = set(unique)
     next_index = 0
     while next_index < len(pool) and len(pool) < _MAX_BORON_NEIGHBOR_SEEDS:
         state = pool[next_index]
@@ -224,7 +246,7 @@ def expand_boron_neighbor_radical_seeds(
         if (
             sum(
                 get_unpaired_electron_count(atom)
-                for atom in mol_atoms(cast(ob.OBMol, state.omol.OBMol))
+                for atom in indexed_atoms(cast(ob.OBMol, state.omol.OBMol))
             )
             >= state.total_radical_electrons
         ):
@@ -243,12 +265,11 @@ def expand_boron_neighbor_radical_seeds(
                 continue
             candidate = machine.freeze_like(state)
             key = _candidate_key(candidate)
-            if key not in seen:
-                seen.add(key)
+            if key not in unique:
+                unique[key] = candidate
                 pool.append(candidate)
             if len(pool) >= _MAX_BORON_NEIGHBOR_SEEDS:
                 break
-    return pool
 
 
 def expand_resonance_seed_pool_stage(
@@ -261,6 +282,19 @@ def expand_resonance_seed_pool_stage(
     """Retain every input seed and add the changed result of one optional stage."""
 
     unique = _index_unique_states(states)
+    _append_resonance_variants(
+        unique, phase=phase, stage=stage, uses_charge_budget=uses_charge_budget
+    )
+    return list(unique.values())
+
+
+def _append_resonance_variants(
+    unique: dict[tuple[resonance_utils.ResonanceStateKey, int], ReconstructionState],
+    *,
+    phase: str,
+    stage: _OmolStage | _OmolChargeStage,
+    uses_charge_budget: bool,
+) -> None:
     # Only the cloned graph is normalized; the original seed keys remain valid.
     for state in list(unique.values()):
         machine = OmolStateMachine.from_reconstruction_state(state).branch(
@@ -277,7 +311,6 @@ def expand_resonance_seed_pool_stage(
         if hit:
             candidate = machine.freeze_like(state)
             unique.setdefault(_candidate_key(candidate), candidate)
-    return list(unique.values())
 
 
 def _register_traversal_label(
@@ -303,7 +336,9 @@ def search_resonance_candidates(
     resonance_traversal_policy: Optional[ResonanceTraversalPolicy] = None,
     config: MolGRConfig | None = None,
     session: _ResonanceSearchSession | None = None,
+    evaluated: set[tuple[object, int]] | None = None,
     walk_stage: Callable[..., None] | None = None,
+    _seed_keys: resonance_utils._SeedGraphKeys | None = None,
     full_normalization_stage: _OmolChargeStage | None = None,
     validation_stage: Callable[[pybel.Molecule, int, int], bool] | None = None,
     score_stage: Callable[..., float] | None = None,
@@ -357,6 +392,14 @@ def search_resonance_candidates(
                 )
             if raw_key not in search_session.seen_raw_states:
                 search_session.seen_raw_states.add(raw_key)
+                if evaluated is not None:
+                    if raw_key in evaluated:
+                        # Preserve local indices and allow expansion under the
+                        # new depth/discrepancy even when evaluation failed.
+                        search_session.next_raw_index += 1
+                        resonance_index += 1
+                        return should_expand
+                    evaluated.add(raw_key)
                 raw_candidates.append(
                     _RawResonanceCandidate(
                         seed=state,
@@ -370,12 +413,18 @@ def search_resonance_candidates(
             resonance_index += 1
             return should_expand
 
-        walk_stage(
-            state.omol,
-            max_depth=resonance_max_depth,
-            traversal_policy=resonance_traversal_policy,
-            visit=collect,
-        )
+        known = None if _seed_keys is None else _seed_keys.take(state.omol)
+        if known is not None and walk_stage is walk_radical_resonances:
+            _walk_from_root(
+                state.omol, resonance_max_depth, resonance_traversal_policy, collect, known
+            )
+        else:
+            walk_stage(
+                state.omol,
+                max_depth=resonance_max_depth,
+                traversal_policy=resonance_traversal_policy,
+                visit=collect,
+            )
 
     candidates: list[ReconstructionState] = []
     for raw in raw_candidates:
@@ -396,10 +445,8 @@ def search_resonance_candidates(
                 "full_resonance_normalization",
                 full_normalization_stage,
             )
-        processed_key = (
-            resonance_utils.build_processed_resonance_key(machine.omol),
-            machine.given_charge,
-        )
+        normalized = resonance_utils.build_resonance_state_key(machine.omol)
+        processed_key = (normalized, machine.given_charge)
         if processed_key in search_session.seen_processed_states:
             machine.trace_checkpoint(
                 "discard_duplicate_processed_resonance_candidate",
@@ -407,11 +454,9 @@ def search_resonance_candidates(
             )
             continue
         search_session.seen_processed_states.add(processed_key)
-        unresolved_indices = [
-            int(atom.GetIdx())
-            for atom in mol_atoms(cast(ob.OBMol, machine.omol.OBMol))
-            if has_unresolved_two_electron_center(atom)
-        ]
+        # normalized uses OBMol atom index order. Validation resolves the
+        # deferred markers, so capture their positions from the pre-validation key.
+        unresolved_indices = [i for i, atom in enumerate(normalized[0], 1) if atom[4]]
         if not validation_stage(
             machine.omol,
             raw.seed.total_charge,

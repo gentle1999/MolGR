@@ -13,7 +13,7 @@ from molgr.fallback.utils.electrons import (
     has_unresolved_two_electron_center,
     set_unpaired_electron_count,
 )
-from molgr.fallback.utils.ob_graph import mol_atoms, mol_bonds
+from molgr.fallback.utils.ob_graph import indexed_atoms, mol_bonds
 
 
 def _bond_breaking_electron_budget(obmol: ob.OBMol) -> int:
@@ -21,7 +21,7 @@ def _bond_breaking_electron_budget(obmol: ob.OBMol) -> int:
 
     return sum(
         get_unpaired_electron_count(atom) + (2 if has_unresolved_two_electron_center(atom) else 0)
-        for atom in mol_atoms(obmol)
+        for atom in indexed_atoms(obmol)
     )
 
 

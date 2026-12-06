@@ -16,6 +16,7 @@
 #include "molgr/compat/openbabel_iter.h"
 
 #include <algorithm>
+#include <array>
 #include <map>
 #include <set>
 #include <tuple>
@@ -306,6 +307,43 @@ namespace molgr
                 }});
         }
 
+        // [*]-,=[Nv3,Ov2,Pv3,Sv2]. Identify eligible second atoms and
+        // their neighbors, then visit wildcard atoms in SMARTS traversal order.
+        // AllUnique keeps the first orientation when both ends qualify.
+        static std::vector<std::array<int, 2>> PositiveDipoleSites(OBMol &mol)
+        {
+            molgr::vendor::openbabel_threading::PrepareForSmartsMatching(mol);
+            constexpr unsigned char target = 1, source = 2;
+            std::vector<unsigned char> roles(mol.NumAtoms() + 1);
+            FOR_ATOMS_OF_MOL(atom, mol)
+            {
+                const auto z = atom->GetAtomicNum();
+                const unsigned valence = (z == 7 || z == 15) ? 3 : (z == 8 || z == 16) ? 2 : 0;
+                // In bracket expressions Open Babel parses P as an element
+                // test, while N, O and S also require a nonaromatic atom.
+                if (!valence || atom->GetTotalValence() != valence || (z != 15 && atom->IsAromatic()))
+                    continue;
+                roles[atom->GetIdx()] |= target;
+                FOR_NBORS_OF_ATOM(neighbor, &*atom)
+                    roles[neighbor->GetIdx()] |= source;
+            }
+            std::vector<std::array<int, 2>> sites;
+            for (unsigned i = 1; i < roles.size(); ++i)
+            {
+                if (!(roles[i] & source)) continue;
+                OBAtom *atom = mol.GetAtom(i);
+                FOR_BONDS_OF_ATOM(bond, atom)
+                {
+                    const unsigned j = bond->GetNbrAtom(atom)->GetIdx();
+                    if (!(roles[j] & target) || ((roles[i] & target) && j < i))
+                        continue;
+                    if ((bond->GetBondOrder() == 1 || bond->GetBondOrder() == 2) && !bond->IsAromatic())
+                        sites.push_back({static_cast<int>(i), static_cast<int>(j)});
+                }
+            }
+            return sites;
+        }
+
         // Electron bookkeeping: rank cation actions from real radicals or, with a
         // remaining deficit of at least two, one pure unresolved 2e center.
         /// Rank cation actions from radicals or a pure unresolved 2e center.
@@ -383,14 +421,10 @@ namespace molgr
 
             if (tier5_allowed && real_radicals > 0)
             {
-                auto dipole_matches = molgr::smarts::FindAll(mol, molgr::smarts::PatternId::ELIM_POSITIVE_DIPOLE);
+                auto dipole_matches = PositiveDipoleSites(mol);
                 for (std::size_t match_order = 0; match_order < dipole_matches.size(); ++match_order)
                 {
                     const auto &idxs = dipole_matches[match_order];
-                    if (idxs.size() < 2)
-                    {
-                        continue;
-                    }
                     OBAtom *radical_atom = mol.GetAtom(idxs[0]);
                     OBAtom *charge_atom = mol.GetAtom(idxs[1]);
                     OBBond *bond = mol.GetBond(radical_atom, charge_atom);
@@ -895,6 +929,11 @@ namespace molgr
         // to raise the adjacent bond order and shift one formal-charge unit.
         bool Eliminate13DipolePostive(OBMol &mol, int &charge)
         {
+            if (charge < 0)
+            {
+                molgr::vendor::openbabel_threading::PrepareForSmartsMatching(mol);
+                return false;
+            }
             bool hit = false;
             auto matches = molgr::smarts::FindAll(
                 mol,
@@ -934,22 +973,25 @@ namespace molgr
             int &charge,
             int total_radical_electrons, const std::vector<int> &metal_distances)
         {
-            /// Count explicit unpaired electrons available after reserving the target spin and charge.
-            const auto available_unpaired_electrons = [&]()
-            {
-                int count = 0;
-                FOR_ATOMS_OF_MOL(atom_iter, mol)
-                {
-                    count += molgr::utils::GetUnpairedElectronCount(*atom_iter);
-                }
-                return count - total_radical_electrons - std::abs(charge);
-            };
-
             bool hit = false;
             while (true)
             {
+                molgr::vendor::openbabel_threading::PrepareForSmartsMatching(mol);
+                int electrons = 0;
+                bool has_ring_radical = false;
+                FOR_ATOMS_OF_MOL(atom, mol)
+                {
+                    const int radicals = molgr::utils::GetUnpairedElectronCount(*atom);
+                    electrons += radicals;
+                    if (radicals == 1 && atom->GetAtomicNum() == 6 &&
+                        atom->GetFormalCharge() == 0 && atom->IsInRing())
+                        has_ring_radical = true;
+                }
+                if (!has_ring_radical || electrons - total_radical_electrons - std::abs(charge) < 1)
+                    break;
+
                 auto matches = molgr::smarts::FindAll(mol, molgr::smarts::PatternId::ELIM_NEGATIVE_CP);
-                if (matches.empty() || available_unpaired_electrons() < 1)
+                if (matches.empty())
                 {
                     break;
                 }

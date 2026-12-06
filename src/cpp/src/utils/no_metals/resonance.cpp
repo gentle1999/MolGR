@@ -12,11 +12,13 @@
 #include "molgr/utils/resonance.h"
 #include "molgr/compat/openbabel_iter.h"
 #include "molgr/vendor/openbabel_copy.h"
+#include "molgr/vendor/openbabel_threading.h"
 
 #include <openbabel/bond.h>
 
 #include <algorithm>
 #include <chrono>
+#include <cstring>
 #include <cstddef>
 #include <map>
 #include <memory>
@@ -29,6 +31,7 @@
 
 namespace
 {
+    using molgr::vendor::openbabel_threading::RingPaths;
     using RawStateKey = molgr::no_metals::resonance::RawStateKey;
     using ProcessedStateKey = molgr::no_metals::resonance::ProcessedStateKey;
 
@@ -41,26 +44,16 @@ namespace
         std::shared_ptr<OpenBabel::OBMol> omol;
     };
 
-    /// Retain one representative of each distinct ligand electronic state.
-    /// @param states Ligand states from which to generate or select electronic alternatives.
-    /// @return Unique states in order of first occurrence.
-    std::vector<molgr::state::ReconstructionState> DeduplicateStates(
-        std::vector<molgr::state::ReconstructionState> states)
+    /// Register each seed once, keeping the first occurrence and its diagnostics.
+    void AppendUniqueSeed(std::vector<molgr::state::ReconstructionState> &pool,
+                          std::set<RawStateKey> &seen,
+                          molgr::state::ReconstructionState &&state)
     {
-        std::set<RawStateKey> seen;
-        std::vector<molgr::state::ReconstructionState> unique;
-        for (auto &state : states)
+        if (seen.emplace(molgr::resonance::BuildResonanceStateKey(state.Mol()),
+                         state.given_charge).second)
         {
-            RawStateKey key{
-                molgr::resonance::BuildResonanceStateKey(state.Mol()),
-                state.given_charge,
-            };
-            if (seen.insert(std::move(key)).second)
-            {
-                unique.push_back(std::move(state));
-            }
+            pool.push_back(std::move(state));
         }
-        return unique;
     }
 
     /// Sum explicitly assigned unpaired electrons across the molecular graph.
@@ -184,25 +177,15 @@ namespace
         return true;
     }
 
-    /// Keep original seeds and enumerate budgeted B=X reductions before traversal.
-    /// @param states Ligand states from which to generate or select electronic alternatives.
-    /// @return Seed pool including admissible boron-neighbor radical alternatives.
-    std::vector<molgr::state::ReconstructionState> ExpandBoronNeighborRadicalSeeds(
-        std::vector<molgr::state::ReconstructionState> states)
+    /// Enumerate B=X reductions, including combinations, within the charge and radical budgets.
+    void ExpandBoronNeighborRadicalSeeds(
+        std::vector<molgr::state::ReconstructionState> &pool, std::set<RawStateKey> &seen)
     {
-        // Keep originals and enumerate individual sites and their combinations.
-        // Each reduction consumes one positive-charge unit and one radical slot.
         constexpr std::size_t max_seeds = 256;
-        auto pool = DeduplicateStates(std::move(states));
         if (std::none_of(pool.begin(), pool.end(), [](const auto &state)
                          { return state.given_charge > 0 && state.total_radical_electrons > 0; }))
         {
-            return pool;
-        }
-        std::set<RawStateKey> seen;
-        for (const auto &state : pool)
-        {
-            seen.emplace(molgr::resonance::BuildResonanceStateKey(state.Mol()), state.given_charge);
+            return;
         }
         std::size_t next_index = 0;
         while (next_index < pool.size() && pool.size() < max_seeds)
@@ -226,29 +209,23 @@ namespace
                 {
                     continue;
                 }
-                auto candidate = machine.FreezeLike(state);
-                if (seen.emplace(molgr::resonance::BuildResonanceStateKey(candidate.Mol()),
-                                 candidate.given_charge).second)
-                {
-                    pool.push_back(std::move(candidate));
-                }
+                AppendUniqueSeed(pool, seen, machine.FreezeLike(state));
                 if (pool.size() >= max_seeds)
                 {
                     break;
                 }
             }
         }
-        return pool;
     }
 
-    /// Append carbene electronic alternatives to the current resonance candidate pool.
-    /// @param pool Ligand candidate pool extended in place.
+    /// Try the carbene move once on each seed present after boron expansion.
     void AppendCarbeneVariants(
-        std::vector<molgr::state::ReconstructionState> &pool)
+        std::vector<molgr::state::ReconstructionState> &pool, std::set<RawStateKey> &seen)
     {
-        std::vector<molgr::state::ReconstructionState> additions;
-        for (const auto &state : pool)
+        const auto seed_count = pool.size();
+        for (std::size_t index = 0; index < seed_count; ++index)
         {
+            const auto &state = pool[index];
             // This move consumes an unresolved two-electron center at its source.
             // A seed without one cannot produce a variant and needs no graph copy.
             bool has_center = false;
@@ -268,14 +245,9 @@ namespace
             if (machine.RunOmolStage("relocate_carbene_radical_for_resonance",
                                      molgr::reconstruct::CleanCarbeneNeighborUnsaturated))
             {
-                additions.push_back(machine.FreezeLike(state));
+                AppendUniqueSeed(pool, seen, machine.FreezeLike(state));
             }
         }
-        for (auto &state : additions)
-        {
-            pool.push_back(std::move(state));
-        }
-        pool = DeduplicateStates(std::move(pool));
     }
 
     /// Retain a traversal label only if an existing path to this state does not dominate it.
@@ -309,6 +281,104 @@ namespace
         return true;
     }
 
+    using SearchCache = molgr::resonance::TargetSearchCache;
+
+    // The cache is restricted to one indexed XYZ. Recovery can change the
+    // connectivity, so include the endpoints and ring flags of every bond.
+    std::string CleanupKey(OpenBabel::OBMol &mol)
+    {
+        std::string key;
+        key.resize((1 + mol.NumAtoms() * 6 + mol.NumBonds() * 4) * sizeof(int));
+        auto *p = key.data();
+        auto put = [&](int x) { std::memcpy(p, &x, sizeof(x)); p += sizeof(x); };
+        put(mol.NumAtoms());
+        FOR_ATOMS_OF_MOL(a, mol)
+        {
+            put(a->GetFormalCharge());
+            put(a->GetImplicitHCount());
+            put(molgr::utils::GetUnpairedElectronCount(*a));
+            put(molgr::utils::GetLonePairCount(*a));
+            put(molgr::utils::HasUnresolvedTwoElectronCenter(*a));
+            put(a->IsAromatic());
+        }
+        FOR_BONDS_OF_MOL(b, mol)
+        {
+            put(b->GetBeginAtomIdx());
+            put(b->GetEndAtomIdx());
+            put(b->GetBondOrder());
+            put(b->GetFlags());
+        }
+        return key;
+    }
+
+    // Cleanup changes electron labels and bond orders in place. Even a
+    // negative result refreshes aromatic flags. Keep the caller's molecule,
+    // ring objects, charge budget and phase history.
+    std::string CleanupLabels(OpenBabel::OBMol &mol, bool changed)
+    {
+        std::string labels;
+        labels.reserve(mol.NumAtoms() * (changed ? 1 + 4 * sizeof(int) : 1) +
+                       mol.NumBonds() * (changed ? 1 + sizeof(int) : 1));
+        auto put = [&](int x) { labels.append(reinterpret_cast<const char *>(&x), sizeof(x)); };
+        FOR_ATOMS_OF_MOL(a, mol)
+        {
+            labels.push_back(a->IsAromatic());
+            if (!changed) continue;
+            put(a->GetFormalCharge());
+            put(molgr::utils::GetUnpairedElectronCount(*a));
+            put(molgr::utils::GetLonePairCount(*a));
+            put(molgr::utils::HasUnresolvedTwoElectronCenter(*a));
+        }
+        FOR_BONDS_OF_MOL(b, mol)
+        {
+            labels.push_back(b->IsAromatic());
+            if (changed) put(b->GetBondOrder());
+        }
+        return labels;
+    }
+
+    bool RestoreCleanup(OpenBabel::OBMol &mol, const SearchCache::Cleanup &entry)
+    {
+        auto *p = entry.labels.data();
+        auto read = [&] { int x; std::memcpy(&x, p, sizeof(x)); p += sizeof(x); return x; };
+        FOR_ATOMS_OF_MOL(a, mol)
+        {
+            a->SetAromatic(*p++);
+            if (!entry.changed) continue;
+            a->SetFormalCharge(read());
+            int radicals = read(), pairs = read(), unresolved = read();
+            if (radicals != molgr::utils::GetUnpairedElectronCount(*a))
+                molgr::utils::SetUnpairedElectronCount(*a, radicals);
+            if (pairs != molgr::utils::GetLonePairCount(*a))
+                molgr::utils::SetLonePairCount(*a, pairs);
+            if (unresolved != molgr::utils::HasUnresolvedTwoElectronCenter(*a))
+                molgr::utils::SetUnresolvedTwoElectronCenter(*a, unresolved);
+        }
+        FOR_BONDS_OF_MOL(b, mol)
+        {
+            b->SetAromatic(*p++);
+            if (entry.changed) b->SetBondOrder(read());
+        }
+        return entry.changed;
+    }
+
+    bool CleanWithSharedRingPaths(OpenBabel::OBMol &mol, RingPaths &paths, SearchCache *cache)
+    {
+        molgr::vendor::openbabel_threading::PrepareSharedRingPaths(mol, paths);
+        if (!cache || !mol.HasSSSRPerceived() || mol.HasHybridizationPerceived())
+            return molgr::reconstruct::CleanResonances(mol);
+        molgr::vendor::openbabel_threading::PrepareForSmartsMatching(mol);
+        std::string key = CleanupKey(mol);
+        const auto found = cache->cleanups.find(key);
+        if (found != cache->cleanups.end())
+            return RestoreCleanup(mol, found->second);
+        const bool changed = molgr::reconstruct::CleanResonances(mol);
+        if (cache->cleanups.size() < SearchCache::capacity &&
+            mol.HasAromaticPerceived() && !mol.HasHybridizationPerceived())
+            cache->cleanups.emplace(std::move(key), SearchCache::Cleanup{changed, CleanupLabels(mol, changed)});
+        return changed;
+    }
+
     /// Normalize, deduplicate and validate a raw resonance graph against the ligand seed's targets.
     /// @param raw Resonance graph before charge cleanup and validation.
     /// @param seed Initial ligand state for this search.
@@ -316,13 +386,14 @@ namespace
     /// @param config Settings for the current reconstruction or scoring operation.
     /// @param metal_distances Nearest eligible metal-contact distances indexed by ligand atom, in
     ///     milliangstroms.
+    /// @param paths Shared ring paths for successive graphs descended from this seed.
     /// @return Prepared, distinct candidate states ready for evaluation.
     std::vector<molgr::state::ReconstructionState> PrepareCandidate(
         RawResonanceCandidate &raw,
         const molgr::state::ReconstructionState &seed,
         std::set<ProcessedStateKey> &seen_processed_states,
         const molgr::config::MolGRConfig &config,
-        const std::vector<int> &metal_distances)
+        const std::vector<int> &metal_distances, RingPaths &paths, molgr::resonance::TargetSearchCache *cache)
     {
         auto machine = molgr::state::OmolStateMachine::FromReconstructionState(seed);
         machine = machine.Branch(
@@ -341,64 +412,56 @@ namespace
             molgr::reconstruct::CleanPossible13Dipole,
             machine.given_charge,
             machine.total_radical_electrons);
+        // Only a failed precheck excludes both subsequent pair rules. A
+        // successful precheck with no 1,4 path still permits other paths.
+        bool eligible;
+        const auto skipAdjacent = +[](OpenBabel::OBMol &, int, int) { return false; };
+        const auto skip16 = +[](OpenBabel::OBMol &mol, int, int) {
+            molgr::vendor::openbabel_threading::PrepareForSmartsMatching(mol);
+            return false;
+        };
         machine.RunOmolStage(
             "process_resonance_clean_1_4_radicals",
-            molgr::reconstruct::Clean14Radicals,
+            molgr::reconstruct::Clean14RadicalsWithEligibility,
             machine.given_charge,
-            machine.total_radical_electrons);
+            machine.total_radical_electrons, eligible);
         machine.RunOmolStage(
             "process_resonance_clean_neighbor_radicals",
-            molgr::reconstruct::CleanNeighborRadicals,
+            eligible ? molgr::reconstruct::CleanNeighborRadicals : skipAdjacent,
             machine.given_charge,
             machine.total_radical_electrons);
         machine.RunOmolStage(
             "process_resonance_clean_1_6_radicals",
-            molgr::reconstruct::Clean16Radicals,
+            eligible ? molgr::reconstruct::Clean16Radicals : skip16,
             machine.given_charge,
             machine.total_radical_electrons);
         machine.RunOmolChargeStage(
             "process_resonance_eliminate_positive_charges_1",
-            [target_radical_electrons](OpenBabel::OBMol &mol, int &charge)
-            {
-                return molgr::reconstruct::EliminatePositiveChargesWithTarget(
-                    mol, charge, target_radical_electrons);
-            });
-        machine.RunOmolChargeStage(
+            molgr::reconstruct::EliminatePositiveChargesWithTarget, target_radical_electrons);
+        const bool negative_hit = machine.RunOmolChargeStage(
             "process_resonance_eliminate_negative_charges",
-            [target_radical_electrons, &metal_distances](OpenBabel::OBMol &mol, int &charge)
-            {
-                return molgr::reconstruct::EliminateNegativeCharges(
-                    mol,
-                    charge,
-                    target_radical_electrons, metal_distances);
-            });
-        machine.RunOmolChargeStage(
-            "process_resonance_eliminate_positive_charges_2",
-            [target_radical_electrons](OpenBabel::OBMol &mol, int &charge)
-            {
-                return molgr::reconstruct::EliminatePositiveChargesWithTarget(
-                    mol, charge, target_radical_electrons);
-            });
+            molgr::reconstruct::EliminateNegativeCharges, target_radical_electrons, metal_distances);
+        // The first positive pass runs to exhaustion. Keep the no-op phase in
+        // diagnostics when the intervening negative pass leaves that state intact.
+        const char *second_positive = "process_resonance_eliminate_positive_charges_2";
+        if (negative_hit)
+            machine.RunOmolChargeStage(second_positive, molgr::reconstruct::EliminatePositiveChargesWithTarget,
+                                       target_radical_electrons);
+        else
+            machine.Annotate(second_positive);
         machine.RunOmolStage(
             "process_resonance_clean_resonances",
-            molgr::reconstruct::CleanResonances);
+            CleanWithSharedRingPaths, paths, cache);
         machine.Annotate("full_resonance_normalization");
 
         std::vector<molgr::state::ReconstructionState> candidates;
-        std::vector<int> unresolved_indices;
         auto &validated_mol = machine.EnsureUniqueMol();
-        FOR_ATOMS_OF_MOL(atom_iter, validated_mol)
-        {
-            if (molgr::utils::HasUnresolvedTwoElectronCenter(*atom_iter))
-            {
-                unresolved_indices.push_back(atom_iter->GetIdx());
-            }
-        }
         ProcessedStateKey processed_key{
             molgr::resonance::BuildResonanceStateKey(validated_mol),
             machine.given_charge,
         };
-        if (!seen_processed_states.insert(std::move(processed_key)).second)
+        const auto [normalized, inserted] = seen_processed_states.insert(std::move(processed_key));
+        if (!inserted)
         {
             return candidates;
         }
@@ -409,20 +472,27 @@ namespace
         {
             return candidates;
         }
-        if (!unresolved_indices.empty())
+        // Validation resolves the markers in place. The normalized key retains their
+        // original positions, including a center consumed by an open-shell anion.
+        const auto &atoms_before_validation = normalized->first.atom_keys;
+        int unresolved_count = 0;
+        int triplet_center_count = 0;
+        for (std::size_t i = 0; i < atoms_before_validation.size(); ++i)
         {
-            int triplet_center_count = 0;
-            for (int atom_idx : unresolved_indices)
+            if (std::get<4>(atoms_before_validation[i]))
             {
-                if (molgr::utils::GetUnpairedElectronCount(
-                        *validated_mol.GetAtom(atom_idx)) == 2)
+                ++unresolved_count;
+                if (molgr::utils::GetUnpairedElectronCount(*validated_mol.GetAtom(i + 1)) == 2)
                 {
                     ++triplet_center_count;
                 }
             }
+        }
+        if (unresolved_count > 0)
+        {
             machine.Annotate("resolve_unresolved_two_electron_centers_at_validation");
             machine.metadata["unresolved_two_electron_singlet_centers"] =
-                static_cast<int>(unresolved_indices.size()) - triplet_center_count;
+                unresolved_count - triplet_center_count;
             machine.metadata["unresolved_two_electron_triplet_centers"] =
                 triplet_center_count;
         }
@@ -457,8 +527,15 @@ namespace molgr
             std::vector<molgr::state::ReconstructionState> BuildResonanceSeedPool(
                 std::vector<molgr::state::ReconstructionState> neighbor_seeds)
             {
-                auto pool = ExpandBoronNeighborRadicalSeeds(std::move(neighbor_seeds));
-                AppendCarbeneVariants(pool);
+                std::set<RawStateKey> seen;
+                std::vector<molgr::state::ReconstructionState> pool;
+                pool.reserve(neighbor_seeds.size());
+                for (auto &seed : neighbor_seeds)
+                {
+                    AppendUniqueSeed(pool, seen, std::move(seed));
+                }
+                ExpandBoronNeighborRadicalSeeds(pool, seen);
+                AppendCarbeneVariants(pool, seen);
                 return pool;
             }
 
@@ -470,7 +547,8 @@ namespace molgr
                 const molgr::config::MolGRConfig &config,
                 molgr::pipeline::perf::RunTimingReducer *timing_reducer,
                 ResonanceSearchSession *session,
-                const std::vector<int> &metal_distances, std::set<RawStateKey> *budget_raw_keys)
+                const std::vector<int> &metal_distances, std::set<RawStateKey> *budget_raw_keys,
+                molgr::resonance::TargetSearchCache *cache)
             {
                 ResonanceSearchSession local_session;
                 auto &search_session = session == nullptr ? local_session : *session;
@@ -523,7 +601,7 @@ namespace molgr
                             return should_expand;
                         },
                         reconstruct::LimitedDiscrepancyTraversalConfig{max_discrepancy},
-                        config);
+                        config, cache);
                 }
                 if (timing_reducer != nullptr)
                 {
@@ -538,14 +616,23 @@ namespace molgr
 
                 std::vector<molgr::state::ReconstructionState> candidates;
                 const auto prepare_started = std::chrono::steady_clock::now();
+                // Traversal and normalization change electron labels and bond orders.
+                // Each contiguous run from one seed shares its indexed connectivity.
+                RingPaths paths;
+                std::size_t current_seed = 0;
                 for (auto &raw : raw_candidates)
                 {
+                    if (current_seed != raw.seed_index)
+                    {
+                        paths.reset();
+                        current_seed = raw.seed_index;
+                    }
                     const auto &seed = states[raw.seed_index];
                     auto prepared_candidates = PrepareCandidate(
                         raw,
                         seed,
                         search_session.seen_processed_states,
-                        config, metal_distances);
+                        config, metal_distances, paths, cache);
                     for (auto &candidate : prepared_candidates)
                     {
                         candidates.push_back(std::move(candidate));

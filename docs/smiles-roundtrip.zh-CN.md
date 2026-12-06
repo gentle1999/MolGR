@@ -1,6 +1,6 @@
 # SMILES 往返校验
 
-MolGR 默认在重建结束时把分子图写成 SMILES，再用当前安装的 RDKit 读回。校验按写出时的原子对应关系逐项核对，确认显式氢、键级和配位键方向都保留下来。[English](smiles-roundtrip.md)
+设置 `config.interface.require_smiles_roundtrip = True` 后，MolGR 会在重建结束时把分子图写成 SMILES，再用当前安装的 RDKit 读回。校验按写出时的原子对应关系逐项核对，确认显式氢、键级和配位键方向都保留下来。[English](smiles-roundtrip.md)
 
 **0.1.11 新增** · `mol_from_smiles` 和 `validate_smiles_roundtrip`。
 
@@ -25,7 +25,7 @@ print(restored.GetNumAtoms(), restored.GetNumBonds())  # 3 2
 | --- | --- | --- |
 | `kekulize` | `True` | 重建、校验和读回使用同一设置。`True` 保留局域整数键级，读回时跳过芳香性重新赋值；`False` 使用 RDKit 的芳香键表示与常规芳香性感知。两种模式都保留显式氢。 |
 | `check_stereochemistry` | `False` | 仅用于 `validate_smiles_roundtrip`。设为 `True` 会额外核对映射后的四面体、双键及受支持的配位立体标记。 |
-| `config.interface.require_smiles_roundtrip` | `True` | 控制重建返回前是否自动执行图校验。单独调用校验函数时始终执行检查。 |
+| `config.interface.require_smiles_roundtrip` | `False` | 控制重建返回前是否自动执行图校验。单独调用校验函数时始终执行检查。 |
 
 重建参数 `make_stereochemistry=True` 根据三维坐标给原分子赋予立体标记。若要判断这些标记经过 SMILES 传递后能否恢复，可对该分子调用 `validate_smiles_roundtrip(mol, check_stereochemistry=True)`。
 
@@ -50,4 +50,4 @@ MolGR 根据当前 RDKit 的元素价态表处理部分金属受体，使最终�
 
 直接调用读取或校验函数会抛出 `molgr.SmilesRoundtripError`。`str(error)` 给出原因；若检测到原子字段改变，`error.details` 可包含从 1 开始的源原子编号、字段名及前后值。
 
-在默认重建策略下，同一问题通过 `ReconstructionError.diagnostics` 报告，代码为 `SMILES_ROUNDTRIP_FAILED`，阶段为 `rdkit.smiles_roundtrip`。批处理默认把诊断放入失败项的 `status`，并继续处理其他请求。标记为 `suspicious_fallback` 的回退图需要单独复核。[重建 API](reference/api.zh-CN.md#诊断与失败策略) · [读写与校验实现](../src/molgr/utils/smiles.py)
+启用自动校验后，单图接口按默认失败策略通过 `ReconstructionError.diagnostics` 报告校验失败，代码为 `SMILES_ROUNDTRIP_FAILED`，阶段为 `rdkit.smiles_roundtrip`。多候选接口会跳过未通过校验的图，继续查找后续候选。批处理默认把诊断放入失败项的 `status`，并继续处理其他请求。标记为 `suspicious_fallback` 的回退图需要单独复核。[重建 API](reference/api.zh-CN.md#诊断与失败策略) · [读写与校验实现](../src/molgr/utils/smiles.py)

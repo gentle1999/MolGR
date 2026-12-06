@@ -1,8 +1,21 @@
-from typing import List, Optional, Protocol, Sequence, SupportsInt, Tuple, cast
+from typing import (
+    Dict,
+    List,
+    Literal,
+    Optional,
+    Protocol,
+    Sequence,
+    Set,
+    SupportsInt,
+    Tuple,
+    Union,
+    cast,
+)
 
 from openbabel import openbabel as ob
 from openbabel import pybel
-from rdkit import Chem
+from rdkit import Chem, rdBase
+from rdkit.Chem import rdqueries
 
 from molgr import _core as core
 from molgr.fallback.utils.consts import NON_METAL_DICT
@@ -17,7 +30,7 @@ from molgr.fallback.utils.electrons import (
     set_unpaired_electron_count,
     set_unresolved_two_electron_center,
 )
-from molgr.fallback.utils.ob_graph import mol_atoms, mol_bonds
+from molgr.fallback.utils.ob_graph import indexed_atoms, indexed_bonds
 from molgr.utils._molecule_stereo import (
     apply_rdkit_stereo,
     extract_rdkit_stereo,
@@ -171,6 +184,24 @@ def _set_rdkit_unresolved_two_electron_center(atom: Chem.Atom, value: bool) -> N
     atom.SetBoolProp(UNRESOLVED_TWO_ELECTRON_CENTER_PROP, bool(value))
 
 
+def _atom_property_query(name: str) -> Chem.Mol:
+    """Match a property by presence, including explicit zero and False values."""
+    query = Chem.RWMol()
+    query.AddAtom(rdqueries.HasPropQueryAtom(name))
+    return query.GetMol()
+
+
+_ELECTRON_PROPERTY_LISTS = tuple(
+    (name, f"atom.{kind}.{name}", _atom_property_query(name), create_list)
+    for name, kind, create_list in (
+        (METAL_UNPAIRED_ELECTRONS_PROP, "iprop", Chem.CreateAtomIntPropertyList),
+        (UNPAIRED_ELECTRON_COUNT_PROP, "iprop", Chem.CreateAtomIntPropertyList),
+        (LONE_PAIR_COUNT_PROP, "iprop", Chem.CreateAtomIntPropertyList),
+        (UNRESOLVED_TWO_ELECTRON_CENTER_PROP, "bprop", Chem.CreateAtomBoolPropertyList),
+    )
+)
+
+
 def refresh_atom_electron_property_lists(rdmol: Chem.Mol) -> None:
     """Rebuild MolGR's SDF property lists in place from current atom annotations.
 
@@ -179,20 +210,10 @@ def refresh_atom_electron_property_lists(rdmol: Chem.Mol) -> None:
     electron annotation. Atom properties, formal charges and radicals are unchanged.
     """
 
-    fields = (
-        (METAL_UNPAIRED_ELECTRONS_PROP, "iprop", Chem.CreateAtomIntPropertyList),
-        (UNPAIRED_ELECTRON_COUNT_PROP, "iprop", Chem.CreateAtomIntPropertyList),
-        (LONE_PAIR_COUNT_PROP, "iprop", Chem.CreateAtomIntPropertyList),
-        (UNRESOLVED_TWO_ELECTRON_CENTER_PROP, "bprop", Chem.CreateAtomBoolPropertyList),
-    )
-    for name, kind, create_list in fields:
-        list_name = f"atom.{kind}.{name}"
+    for name, list_name, query, create_list in _ELECTRON_PROPERTY_LISTS:
         if rdmol.HasProp(list_name):
             rdmol.ClearProp(list_name)
-        if any(
-            atom.HasProp(name)
-            for atom in rdmol.GetAtoms()  # pyright: ignore[reportCallIssue]
-        ):
+        if rdmol.HasSubstructMatch(query):
             create_list(rdmol, name)
 
 
@@ -455,6 +476,220 @@ def mol_data_to_pybel(mol_data: core.utils.MoleculeData) -> pybel.Molecule:
     return pybel.Molecule(obmol)
 
 
+_CHARGED_QUERY = Chem.RWMol()
+_CHARGED_QUERY.AddAtom(rdqueries.FormalChargeEqualsQueryAtom(0, True))
+_NON_SINGLE = Chem.MolFromSmarts("*!-*")
+_AtomLabel = Tuple[int, int, int, int, bool]
+
+
+class _RankedAtomTemplate:
+    """Share a pristine bonded graph within one native candidate stream.
+
+    The native record and unsanitized template travel together. Never expose
+    the template itself to sanitization or to a caller. Each candidate gets
+    its own conformer, electron labels and full set of ordered bonds.
+    """
+
+    def __init__(self) -> None:
+        self._base: Optional[core.utils.MoleculeData] = None
+        self._kekule_h_indices: Tuple[int, ...] = ()
+        self._completed: Set[tuple] = set()
+        self._pending: tuple = ()
+        self._graph: Optional[Chem.Mol] = None
+        self._singles: List[Tuple[int, int, int]] = []
+        self._positions: Dict[Tuple[int, int], int] = {}
+        self._bonds: List[Tuple[int, int, int]] = []
+        self._radicals: Dict[int, int] = {}
+        self._base_labels: List[_AtomLabel] = []
+        self._labels: List[_AtomLabel] = []
+
+    def final_bond_key(self, mol: Chem.Mol) -> Optional[Tuple[Tuple[int, int, int], ...]]:
+        """Read final orders on the unchanged indexed covalent edges.
+
+        Only applicable immediately after localized template finalization.
+        Sanitation and Kekulization can change orders. Delegate special
+        bond types (including oriented dative bonds) to the general reader.
+        """
+        n = mol.GetNumBonds()
+        if n != len(self._singles):
+            return None
+        bonds = self._singles.copy()
+        for a, b in mol.GetSubstructMatches(_NON_SINGLE, uniquify=True, maxMatches=n):
+            if a > b:
+                a, b = b, a
+            kind = int(mol.GetBondBetweenAtoms(a, b).GetBondType())
+            pos = self._positions.get((a, b))
+            if pos is None or kind not in (2, 3, 4):
+                return None
+            bonds[pos] = (a, b, kind)
+        return tuple(bonds)
+
+    def final_atom_key(self, mol: Chem.Mol) -> Tuple[_AtomLabel, ...]:
+        """Complete the current template labels using final formal charges.
+
+        Only valid for the last successful conversion immediately after
+        localized finalization. That path retains indexed elements and
+        custom properties, and explicitly restores the RDKit radicals.
+        Start with neutral labels so charges removed by sanitization
+        disappear as well as newly introduced charges being recorded.
+        """
+        labels = self._labels.copy()
+        for (i,) in mol.GetSubstructMatches(
+            _CHARGED_QUERY, uniquify=False, maxMatches=mol.GetNumAtoms()
+        ):
+            atom = mol.GetAtomWithIdx(i)
+            z, _, count, pairs, unresolved = labels[i]
+            labels[i] = (z, atom.GetFormalCharge(), count, pairs, unresolved)
+        return tuple(labels)
+
+    def mark_finalized(self) -> None:
+        """Record the last template input after its final key has been computed."""
+        self._completed.add(self._pending)
+
+    def convert(
+        self, record: core.utils.MoleculeData
+    ) -> Union[Tuple[Chem.Mol, Dict[int, int]], Literal[False], None]:
+        """Prepare a private graph, returning None for general conversion.
+
+        False means the identical template input has already been finalized
+        within this stream. Unsuccessful attempts are never marked complete.
+        """
+        rows = core.utils._ranked_atom_edits(record, self._base)
+        if rows is None:
+            return None
+        reuse, geometry, edits, bonds = rows
+        bond_edits = []
+        if reuse:
+            # Preserve the native bond indices and endpoint orientation.
+            reuse = len(bonds) == len(self._bonds)
+            if reuse:
+                for j, (row, base) in enumerate(zip(bonds, self._bonds)):
+                    if row != base:
+                        if row[0] != base[0] or row[1] != base[1]:
+                            reuse = False
+                            break
+                        bond_edits.append((j, row[2]))
+            if not reuse:
+                rows = core.utils._ranked_atom_edits(record, None)
+                assert rows is not None
+                _, geometry, edits, bonds = rows
+        if reuse:
+            # Geometry, property presence and ordered endpoints match the
+            # pristine graph. These edits specify every remaining input field.
+            self._pending = (tuple(edits), tuple(bond_edits))
+            if self._pending in self._completed:
+                return False
+            mol = Chem.Mol(self._graph)
+            radicals = self._radicals.copy()
+            labels = self._base_labels.copy()
+        else:
+            mol = Chem.RWMol()
+            conf = Chem.Conformer(len(geometry))
+            radicals = {}
+            labels = [(0, 0, 0, 0, False)] * len(geometry)
+            for i, (element, isotope, x, y, z) in enumerate(geometry):
+                atom = Chem.Atom(element)
+                atom.SetNoImplicit(True)
+                atom.SetIsotope(isotope)
+                mol.AddAtom(atom)
+                conf.SetAtomPosition(i, (x, y, z))
+            mol.AddConformer(conf)
+        for i, charge, count, pairs, unresolved, presence in edits:
+            atom = mol.GetAtomWithIdx(i)
+            atom.SetFormalCharge(charge)
+            _set_rdkit_unpaired_electrons(atom, count, known=bool(presence & 1))
+            rd_count = atom.GetNumRadicalElectrons()
+            if rd_count:
+                radicals[i] = rd_count
+            else:
+                radicals.pop(i, None)
+            if presence & 2:
+                _set_rdkit_lone_pair_count(atom, pairs)
+            if presence & 4:
+                _set_rdkit_unresolved_two_electron_center(atom, unresolved)
+            if not reuse:
+                # The element and the property layout are fixed across template edits.
+                atom.SetProp("smilesSymbol", atom.GetSymbol())
+            atomic_num = atom.GetAtomicNum()
+            unpaired = count if presence & 1 and _is_metal_atomic_num(atomic_num) else rd_count
+            labels[i] = (
+                atomic_num,
+                0,
+                unpaired,
+                pairs if presence & 2 else 0,
+                bool(presence & 4 and unresolved),
+            )
+        if reuse:
+            for idx, order in bond_edits:
+                mol.GetBondWithIdx(idx).SetBondType(OB_RDKIT_BOND_ORDER_MAPPING[order])
+            result = mol
+        else:
+            assert isinstance(mol, Chem.RWMol)
+            for a, b, order in bonds:
+                mol.AddBond(a, b, OB_RDKIT_BOND_ORDER_MAPPING[order])
+            result = mol.GetMol()
+            self._singles = sorted((min(a, b), max(a, b), 1) for a, b, _ in bonds)
+            self._positions = {(a, b): i for i, (a, b, _) in enumerate(self._singles)}
+            self._pending = ((), ())
+            self._completed.clear()
+            self._bonds = bonds
+            self._kekule_h_indices = tuple(i for i, row in enumerate(geometry) if row[0] in (7, 15))
+            self._base_labels = labels
+            self._base, self._graph, self._radicals = record, mol, radicals.copy()
+        # Always sanitize a private copy with the candidate's own bond orders.
+        Chem.SanitizeMol(result)
+        Chem.Kekulize(result, clearAromaticFlags=True)
+        if _PRESERVES_ASSIGNED_RADICALS:
+            _restore_radical_counts(result, radicals)
+        # The template disables implicit H everywhere. Kekulize can re-enable
+        # it on aromatic N/P when removing an explicit H count (RDKit #141).
+        for i in self._kekule_h_indices:
+            result.GetAtomWithIdx(i).SetNoImplicit(True)
+        refresh_atom_electron_property_lists(result)
+        self._labels = labels
+        return result, radicals
+
+
+def _refresh_localized_candidate(mol: Chem.Mol, radicals: Dict[int, int]) -> None:
+    """Refresh an owned, already localized graph, retaining its radical counts.
+
+    This path is only used immediately after template conversion. A failed
+    candidate is discarded, so no intermediate labels need to be rolled back.
+    """
+    # Full sanitization initialized the symmetrized ring set. Kekulization
+    # changed bond orders but retained the ring edges and their indices.
+    # Discard computed properties such as numArom, keeping just ring info.
+    mol.ClearComputedProps(includeRings=False)
+    mol.UpdatePropertyCache(strict=False)
+    # With implicit H disabled, RDKit infers the counts for conjugation
+    # from localized valences. Restore the template counts only afterward.
+    Chem.AssignRadicals(mol)
+    Chem.SetConjugation(mol)
+    _restore_radical_counts(mol, radicals)
+    mol.UpdatePropertyCache(strict=False)
+
+
+# RDKit 2023.09 AssignRadicals skips atoms with an existing nonzero count.
+# From 2024.03 it recomputes counts on real atoms with implicit H disabled.
+_PRESERVES_ASSIGNED_RADICALS = rdBase.rdkitVersion.startswith("2023.")
+_RADICAL_QUERY = Chem.RWMol()
+_RADICAL_QUERY.AddAtom(rdqueries.NumRadicalElectronsEqualsQueryAtom(0, True))
+
+
+def _restore_radical_counts(mol: Chem.Mol, radicals: Dict[int, int]) -> None:
+    """Reconcile nonzero RDKit and template counts. An absent index means zero."""
+    missing = radicals.copy()
+    for (i,) in mol.GetSubstructMatches(
+        _RADICAL_QUERY, uniquify=False, maxMatches=mol.GetNumAtoms()
+    ):
+        atom = mol.GetAtomWithIdx(i)
+        wanted = missing.pop(i, 0)
+        if atom.GetNumRadicalElectrons() != wanted:
+            atom.SetNumRadicalElectrons(wanted)
+    for i, count in missing.items():
+        mol.GetAtomWithIdx(i).SetNumRadicalElectrons(count)
+
+
 def mol_data_to_rdkit(
     mol_data: core.utils.MoleculeData,
     sanitize: bool = True,
@@ -487,16 +722,20 @@ def mol_data_to_rdkit(
     ValueError
         A coordination bond has no direction for conversion to an RDKit dative bond.
     """
-    unpaired_electrons = [int(atom.radical_num) for atom in mol_data.atoms]
+    atoms = mol_data.atoms
+    conf = Chem.Conformer(len(atoms))
+    radicals = []
     rwmol = Chem.RWMol()
-    for atom in mol_data.atoms:
+    for atom in atoms:
         atom_id = rwmol.AddAtom(Chem.Atom(atom.atomic_num))
         rd_atom = rwmol.GetAtomWithIdx(atom_id)
+        conf.SetAtomPosition(atom_id, (atom.x, atom.y, atom.z))
         rd_atom.SetNoImplicit(True)
         rd_atom.SetIsotope(atom.isotope)
         rd_atom.SetFormalCharge(atom.formal_charge)
         presence = atom.electron_property_presence
         _set_rdkit_unpaired_electrons(rd_atom, atom.radical_num, known=bool(presence & 1))
+        radicals.append(rd_atom.GetNumRadicalElectrons())
         if presence & 2:
             _set_rdkit_lone_pair_count(rd_atom, atom.lone_pair_count)
         if presence & 4:
@@ -526,18 +765,17 @@ def mol_data_to_rdkit(
     if mol_data.stereo:
         apply_rdkit_stereo(rwmol, mol_data)
     rdmol = rwmol.GetMol()
-    conf = Chem.Conformer(rdmol.GetNumAtoms())
-    for atom_idx, atom in enumerate(mol_data.atoms):
-        conf.SetAtomPosition(atom_idx, (atom.x, atom.y, atom.z))
-    rdmol.RemoveAllConformers()
     rdmol.AddConformer(conf)
 
     if sanitize:
         rdmol = _sanitize_preserving_explicit_bonds(rdmol, kekulize=kekulize)
     elif kekulize:
         Chem.KekulizeIfPossible(rdmol)
-    _restore_rdkit_unpaired_electrons(rdmol, unpaired_electrons)
-    _finalize_metal_unpaired_electrons(rdmol)
+    # Sanitization preserves custom electron properties but can infer radicals.
+    for index, count in enumerate(radicals):
+        rdmol.GetAtomWithIdx(index).SetNumRadicalElectrons(count)
+    refresh_atom_electron_property_lists(rdmol)
+    rdmol.UpdatePropertyCache(strict=False)
     if mol_data.stereo:
         Chem.AssignStereochemistry(rdmol, cleanIt=False, force=True)
     return rdmol
@@ -571,10 +809,12 @@ def pybel_to_rdmol(
     obmol = cast(ob.OBMol, omol.OBMol)
     bonds = [
         (bond.GetBeginAtomIdx() - 1, bond.GetEndAtomIdx() - 1, bond.GetBondOrder())
-        for bond in mol_bonds(obmol)
+        for bond in indexed_bonds(obmol)
     ]
-    formal_charges: List[int] = [atom.GetFormalCharge() for atom in mol_atoms(obmol)]
-    formal_radicals: List[int] = [get_unpaired_electron_count(atom) for atom in mol_atoms(obmol)]
+    formal_charges: List[int] = [atom.GetFormalCharge() for atom in indexed_atoms(obmol)]
+    formal_radicals: List[int] = [
+        get_unpaired_electron_count(atom) for atom in indexed_atoms(obmol)
+    ]
     rwmol = Chem.RWMol(Chem.MolFromXYZBlock(omol.write("xyz")))
     for bond in bonds:
         rwmol.AddBond(
@@ -594,7 +834,7 @@ def pybel_to_rdmol(
     elif kekulize:
         Chem.KekulizeIfPossible(rdmol)
     _restore_rdkit_unpaired_electrons(rdmol, formal_radicals)
-    for atom_id, source in enumerate(mol_atoms(obmol)):
+    for atom_id, source in enumerate(indexed_atoms(obmol)):
         atom = rdmol.GetAtomWithIdx(atom_id)
         if source.HasData(LONE_PAIR_COUNT_PROP):
             _set_rdkit_lone_pair_count(atom, get_lone_pair_count(source))

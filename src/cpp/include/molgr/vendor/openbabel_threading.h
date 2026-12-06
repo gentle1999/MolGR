@@ -5,6 +5,9 @@
 #include <openbabel/mol.h>
 #include <openbabel/ring.h>
 
+#include <optional>
+#include <vector>
+
 namespace molgr
 {
     namespace vendor
@@ -28,6 +31,15 @@ namespace molgr
             /// Prepare the ring and aromaticity information required by SMARTS predicates.
             /// @param mol Molecule whose native perception data is updated in place.
             void PrepareForSmartsMatching(OpenBabel::OBMol &mol);
+            /// Perceive aromaticity on a disposable UFF working graph. Construct
+            /// the SSSR only when selecting roots requires individual ring paths.
+            void PrepareForceFieldAromaticity(OpenBabel::OBMol &mol);
+            using RingPaths = std::optional<std::vector<std::vector<int>>>;
+
+            /// Share locally perceived SSSR paths among topology clones of one resonance seed.
+            /// Requires identical atom and bond indexing and closure flags. Start with an empty
+            /// optional for each seed. Each graph owns its rings and perceives its own aromaticity.
+            void PrepareSharedRingPaths(OpenBabel::OBMol &mol, RingPaths &paths);
             /// Populate atom hybridization before geometry-dependent queries.
             /// @param mol Molecule whose native perception data is updated in place.
             void EnsureHybridizationPerceived(OpenBabel::OBMol &mol);

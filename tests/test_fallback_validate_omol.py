@@ -14,6 +14,7 @@ import pytest
 
 pytest.importorskip("openbabel")
 
+from geometry_validation import validation_results
 from openbabel import openbabel as ob
 from openbabel import pybel
 
@@ -106,7 +107,12 @@ def test_validate_omol_leaves_unresolved_center_unchanged_when_budget_is_impossi
     assert (get_unpaired_electron_count(atom), get_lone_pair_count(atom)) == (0, 0)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
+def _assert_center_resolution(mol, center, expected, charge=0, radicals=0):
+    for backend, graph, valid in validation_results(mol, charge, radicals):
+        assert valid is expected, backend
+        assert has_unresolved_two_electron_center(graph.GetAtom(center)) is not expected, backend
+
+
 @pytest.mark.parametrize(
     ("order", "length", "angle", "substituted_oxygen", "expected"),
     [
@@ -128,12 +134,8 @@ def test_validate_omol_leaves_unresolved_center_unchanged_when_budget_is_impossi
         (3, 0.0, 120.0, False, True),  # Missing geometry must abstain.
     ],
 )
-def test_local_co_geometry_candidate_validation(
-    backend, order, length, angle, substituted_oxygen, expected
-):
+def test_local_co_geometry_candidate_validation(order, length, angle, substituted_oxygen, expected):
     import math
-
-    from molgr import _core
 
     mol = ob.OBMol()
     carbon = mol.NewAtom()
@@ -157,15 +159,9 @@ def test_local_co_geometry_candidate_validation(
         mol.AddBond(2, neighbor.GetIdx(), 1)
     # Rejected geometry must not resolve deferred labels as a side effect.
     set_unresolved_two_electron_center(carbon, True)
-    if backend == "python":
-        result = validate_omol(pybel.Molecule(mol), 0, 0)
-    else:
-        result = _core.dev.stages.preprocess.validate_omol_ptr(int(mol.this), 0, 0)
-    assert result is expected
-    assert has_unresolved_two_electron_center(carbon) is not expected
+    _assert_center_resolution(mol, carbon.GetIdx(), expected)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     ("no_length", "cn_length", "order", "extra_hydrogen", "expected"),
     [
@@ -182,10 +178,8 @@ def test_local_co_geometry_candidate_validation(
     ],
 )
 def test_nitroso_geometry_does_not_exclude_oximate_or_other_no_sites(
-    backend, no_length, cn_length, order, extra_hydrogen, expected
+    no_length, cn_length, order, extra_hydrogen, expected
 ):
-    from molgr import _core
-
     mol = ob.OBMol()
     nitrogen = mol.NewAtom()
     nitrogen.SetAtomicNum(7)
@@ -205,15 +199,9 @@ def test_nitroso_geometry_does_not_exclude_oximate_or_other_no_sites(
         hydrogen.SetVector(0, 0, 1)
         mol.AddBond(extra_hydrogen, hydrogen.GetIdx(), 1)
     set_unresolved_two_electron_center(nitrogen, True)
-    if backend == "python":
-        result = validate_omol(pybel.Molecule(mol), 0, 0)
-    else:
-        result = _core.dev.stages.preprocess.validate_omol_ptr(int(mol.this), 0, 0)
-    assert result is expected
-    assert has_unresolved_two_electron_center(nitrogen) is not expected
+    _assert_center_resolution(mol, nitrogen.GetIdx(), expected)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "no_length,cn_length,cap_z,cap_degree,cap_order,no_order,expected",
     [
@@ -231,10 +219,8 @@ def test_nitroso_geometry_does_not_exclude_oximate_or_other_no_sites(
     ],
 )
 def test_borate_capped_oxime_geometry_scope_matches_backends(
-    backend, no_length, cn_length, cap_z, cap_degree, cap_order, no_order, expected
+    no_length, cn_length, cap_z, cap_degree, cap_order, no_order, expected
 ):
-    from molgr import _core
-
     mol = ob.OBMol()
     for atomic_num, xyz in (
         (7, (0, 0, 0)),
@@ -257,15 +243,9 @@ def test_borate_capped_oxime_geometry_scope_matches_backends(
         mol.AddBond(4, atom.GetIdx(), cap_order if i == 0 else 1)
     nitrogen = mol.GetAtom(1)
     set_unresolved_two_electron_center(nitrogen, True)
-    if backend == "python":
-        result = validate_omol(pybel.Molecule(mol), 0, 0)
-    else:
-        result = _core.dev.stages.preprocess.validate_omol_ptr(int(mol.this), 0, 0)
-    assert result is expected
-    assert has_unresolved_two_electron_center(nitrogen) is not expected
+    _assert_center_resolution(mol, nitrogen.GetIdx(), expected)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "nn_length,left_cn,right_cn,nn_order,left_z,extra_h,implicit_h,expected",
     [
@@ -288,10 +268,8 @@ def test_borate_capped_oxime_geometry_scope_matches_backends(
     ],
 )
 def test_hydrazone_nn_geometry_requires_both_short_cn_bonds(
-    backend, nn_length, left_cn, right_cn, nn_order, left_z, extra_h, implicit_h, expected
+    nn_length, left_cn, right_cn, nn_order, left_z, extra_h, implicit_h, expected
 ):
-    from molgr import _core
-
     mol = ob.OBMol()
     for atomic_num, xyz in (
         (7, (0, 0, 0)),
@@ -316,20 +294,11 @@ def test_hydrazone_nn_geometry_requires_both_short_cn_bonds(
     if implicit_h:
         nitrogen.SetImplicitHCount(1)
     set_unresolved_two_electron_center(nitrogen, True)
-    if backend == "python":
-        result = validate_omol(pybel.Molecule(mol), 0, 0)
-    else:
-        result = _core.dev.stages.preprocess.validate_omol_ptr(int(mol.this), 0, 0)
-    assert result is expected
-    # Rejected intermediates remain untouched and can continue exploration.
-    assert has_unresolved_two_electron_center(nitrogen) is not expected
+    _assert_center_resolution(mol, nitrogen.GetIdx(), expected)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize("ring_size", [4, 5, 12])
-def test_hydrazone_nn_screen_abstains_on_covalent_rings(backend, ring_size):
-    from molgr import _core
-
+def test_hydrazone_nn_screen_abstains_on_covalent_rings(ring_size):
     mol = ob.OBMol()
     for atomic_num, xyz in (
         (7, (0, 0, 0)),
@@ -356,15 +325,9 @@ def test_hydrazone_nn_screen_abstains_on_covalent_rings(backend, ring_size):
     # Do not precompute rings here: validation must request ring perception.
     nitrogen = mol.GetAtom(1)
     set_unresolved_two_electron_center(nitrogen, True)
-    if backend == "python":
-        result = validate_omol(pybel.Molecule(mol), 0, 0)
-    else:
-        result = _core.dev.stages.preprocess.validate_omol_ptr(int(mol.this), 0, 0)
-    assert result is True
-    assert not has_unresolved_two_electron_center(nitrogen)
+    _assert_center_resolution(mol, nitrogen.GetIdx(), True)
 
 
-@pytest.mark.parametrize("backend", ["python", "cpp"])
 @pytest.mark.parametrize(
     "kind,expected",
     [
@@ -385,10 +348,8 @@ def test_hydrazone_nn_screen_abstains_on_covalent_rings(backend, ring_size):
         ("deferred_o", True),
     ],
 )
-def test_nitronium_geometry_requires_resolved_closed_shell_terminal_no2(backend, kind, expected):
+def test_nitronium_geometry_requires_resolved_closed_shell_terminal_no2(kind, expected):
     import math
-
-    from molgr import _core
 
     angle = {"linear": 180, "near_linear": 151, "below_angle_bound": 149, "degenerate": 0}.get(
         kind, 125
@@ -427,9 +388,4 @@ def test_nitronium_geometry_requires_resolved_closed_shell_terminal_no2(backend,
     set_unresolved_two_electron_center(sentinel, True)
     charge = sum(a.GetFormalCharge() for a in ob.OBMolAtomIter(mol))
     radicals = sum(get_unpaired_electron_count(a) for a in ob.OBMolAtomIter(mol))
-    if backend == "python":
-        result = validate_omol(pybel.Molecule(mol), charge, radicals)
-    else:
-        result = _core.dev.stages.preprocess.validate_omol_ptr(int(mol.this), charge, radicals)
-    assert result is expected
-    assert has_unresolved_two_electron_center(sentinel) is not expected
+    _assert_center_resolution(mol, sentinel.GetIdx(), expected, charge, radicals)

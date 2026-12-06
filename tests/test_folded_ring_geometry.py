@@ -168,6 +168,17 @@ def test_folded_ring_balances_two_local_reductions_and_repeats_without_accumulat
         assert reduced.metadata["metal_discordance_structural_count"] == 0
 
 
+def test_ranked_folded_ring_penalty_tracks_the_remaining_partner(folded_candidates):
+    neutral, reduced = [_copy(folded_candidates[1][v]) for v in (0, 4)]
+    for partners, expected in (([reduced], 2), ([], 0), ([reduced], 2)):
+        voter = reconstruct_with_metals._rank_voter(neutral)
+        scoring._annotate_folded_ring_alternatives(
+            [voter, *(reconstruct_with_metals._rank_voter(p) for p in partners)]
+        )
+        assert voter.metadata[KEY] == expected
+        assert neutral.metadata[KEY] == 0
+
+
 def _tied_contributors(folded_candidates):
     candidates = [_copy(c) for c in folded_candidates[0] if c.metal_states[0].valence == 4]
     keys = [_no_metal_candidate_selection_key(c.no_metal_state) for c in candidates]
@@ -198,3 +209,89 @@ def test_contributor_tie_break_never_overrides_established_chemistry_priorities(
     else:
         good.metadata["metal_discordance_unsaturated_organic_cation_count"] += 1
     assert scoring.select_ligand_alternatives([good, bad]) == [bad]
+
+
+def test_incremental_votes_follow_folded_ring_partner_and_frozen_reference(folded_candidates):
+    neutral, reduced = [_copy(folded_candidates[1][v]) for v in (0, 4)]
+    replacement = _copy(reduced)
+    replacement.metadata["metal_discordance_structural_count"] += 10
+    baseline, ranking = scoring.MetalRankingContext(), scoring.MetalRankingContext()
+    updates = scoring._PoolUpdates()
+    voter = reconstruct_with_metals._rank_voter
+    original = neutral.metadata.copy()
+    for sources, expected in (
+        ([neutral, reduced], 2),
+        ([reduced, neutral], 2),
+        ([neutral, replacement], 0),
+        ([neutral], 0),
+        ([neutral, reduced], 2),
+    ):
+        old = [voter(c) for c in sources]
+        new = [updates.voter(c, voter) for c in sources]
+        first = scoring.select_best_candidate(old, ranking=baseline)
+        second = scoring.select_best_candidate(new, ranking=ranking, updates=updates)
+        assert baseline == ranking
+        assert first.metadata == second.metadata
+        assert [c.metadata for c in old] == [c.metadata for c in new]
+        assert updates.voter(neutral, voter).metadata[KEY] == expected
+        assert neutral.metadata == original
+
+
+def test_incremental_maxima_keep_ties_and_drop_last_witness(folded_candidates):
+    states = [_copy(folded_candidates[1][0]) for _ in range(4)]
+    updates = scoring._PoolUpdates()
+    voters = []
+    for i, (c, maximum) in enumerate(zip(states, [1.0, 2.5, 2.5, 3.5])):
+        c.metadata["organic_aromatic_stability_score"] = maximum
+        c.metadata["combination_index"] = i
+        voters.append(updates.voter(c, reconstruct_with_metals._rank_voter))
+    a, b, c, d = voters
+    for cs, expected in (([a, b, c], 2.5), ([c, a], 2.5), ([a, d], 3.5), ([a], 1.0)):
+        maxima = updates._update_maxima(cs)
+        scoring._set_deficits(a, maxima, incremental=True)
+        assert a.metadata["metal_discordance_max_aromatic_stability_score"] == expected
+        assert a.metadata["metal_discordance_aromatic_stability_deficit"] == expected - 1
+
+
+def test_rule_cache_propagates_change_of_independent_conflicts(folded_candidates):
+    updates = scoring._PoolUpdates()
+    heads = [
+        updates.voter(_copy(folded_candidates[1][v]), reconstruct_with_metals._rank_voter)
+        for v in (0, 4)
+    ]
+    called = []
+
+    def counted(cs):
+        called.append(1)
+        scoring._annotate_folded_ring_alternatives(cs)
+
+    for extra, expected in ((0, 2), (0, 2), (3, 0), (0, 2)):
+        for c in heads:
+            c.metadata.update(c.key_cache["local_conflicts"])
+        heads[1].metadata["metal_discordance_structural_count"] += extra
+        updates._apply(heads, counted, (KEY,))
+        assert heads[0].metadata[KEY] == expected
+    assert len(called) == 3
+
+
+def test_defer_newest_unknown_but_compare_in_representative_order(folded_candidates):
+    updates = scoring._PoolUpdates()
+    old, new = [
+        updates.voter(_copy(folded_candidates[1][v]), reconstruct_with_metals._rank_voter)
+        for v in (0, 4)
+    ]
+    seen = []
+
+    def empty(c):
+        seen.append(c)
+        return {}, {}
+
+    assert scoring._participants([new, old], empty) == []
+    assert seen == [old]
+    assert scoring._participants([old, new], empty) == []
+    assert seen == [old]
+
+    def present(c):
+        return {1: False}
+
+    assert scoring._participants([new, old], present) == [new, old]

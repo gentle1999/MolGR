@@ -336,7 +336,7 @@ class PythonInterfaceConfig:
     )
 
     require_smiles_roundtrip: bool = _option(
-        True,
+        False,
         "Verify that the finalized explicit-H atom and bond labels survive RDKit SMILES "
         "writing and reading. Coordinate-derived stereo stays on the returned graph. To "
         "test stereo serialization, use validate_smiles_roundtrip with "

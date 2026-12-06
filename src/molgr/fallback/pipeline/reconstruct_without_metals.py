@@ -33,16 +33,17 @@ from molgr.fallback.stages.eliminate import (
 )
 from molgr.fallback.stages.fresh import fresh_omol_charge_radical
 from molgr.fallback.stages.preprocess import make_connections, pre_clean, validate_omol
-from molgr.fallback.state import OmolStateMachine, ReconstructionState
+from molgr.fallback.state import _OMOL_TRACE_OBSERVER, OmolStateMachine, ReconstructionState
 from molgr.fallback.utils import resonance as resonance_utils
 from molgr.fallback.utils.coordination_geometry import metal_contact_distances
 from molgr.fallback.utils.coordination_seeds import expand_coordination_seeds
 from molgr.fallback.utils.dataclasses import MetalSite
+from molgr.fallback.utils.electrons import _compact_zero_labels, _restore_zero_labels
 from molgr.fallback.utils.no_metals import neighbor_radicals, preparation, recovery, selection
 from molgr.fallback.utils.no_metals import (
     resonance as no_metal_resonance,
 )
-from molgr.fallback.utils.ob_graph import mol_atoms
+from molgr.fallback.utils.ob_graph import indexed_atoms
 from molgr.fallback.utils.tools import typed_lru_cache
 from molgr.process_guard import ensure_current_process
 
@@ -74,6 +75,7 @@ class _PrimarySearchResult:
 
     attempted_resonance_seeds: list[ReconstructionState]
     validated_candidates: list[ReconstructionState]
+    evaluated: set[tuple[object, int]] | None = None
 
 
 def _run_linear_preparation(seed_state: ReconstructionState) -> ReconstructionState:
@@ -91,7 +93,7 @@ def _run_linear_preparation(seed_state: ReconstructionState) -> ReconstructionSt
     machine.set_given_charge(
         "initialize_charge_budget",
         seed_state.total_charge
-        - sum(atom.GetFormalCharge() for atom in mol_atoms(cast(ob.OBMol, machine.omol.OBMol))),
+        - sum(atom.GetFormalCharge() for atom in indexed_atoms(cast(ob.OBMol, machine.omol.OBMol))),
     )
 
     # Deterministic local charge reconstruction; order is chemically significant.
@@ -121,23 +123,32 @@ def _run_linear_preparation(seed_state: ReconstructionState) -> ReconstructionSt
     return machine.freeze_like(seed_state)
 
 
+def _can_pass_seed_keys(traversal_policy: no_metal_resonance.ResonanceTraversalPolicy) -> bool:
+    return (
+        _OMOL_TRACE_OBSERVER.get() is None
+        and type(traversal_policy) in resonance_utils._LIMITED_DISCREPANCY_POLICY_TYPES
+    )
+
+
 def _expand_resonance_layer(
     source_seeds: list[ReconstructionState],
     *,
     traversal_policy: no_metal_resonance.ResonanceTraversalPolicy,
     config: MolGRConfig | None,
     session: no_metal_resonance._ResonanceSearchSession | None = None,
+    seed_keys: resonance_utils._SeedGraphKeys | None = None,
 ) -> _ResonanceLayerResult:
     """Expand optional seed normalizations, then traverse and validate resonances."""
 
     # Each normalization is optional: retain the incoming seeds and add changed
     # variants before continuing to the next normalization.
-    resonance_seeds = no_metal_resonance.expand_boron_neighbor_radical_seeds(source_seeds)
-    resonance_seeds = no_metal_resonance.expand_resonance_seed_pool_stage(
-        resonance_seeds,
-        phase="relocate_carbene_radical_for_resonance",
-        stage=clean_carbene_neighbor_unsaturated,
-        uses_charge_budget=False,
+    if _can_pass_seed_keys(traversal_policy):
+        if seed_keys is None:
+            seed_keys = resonance_utils._SeedGraphKeys()
+    else:
+        seed_keys = None
+    resonance_seeds = no_metal_resonance.build_resonance_seed_pool(
+        source_seeds, _seed_keys=seed_keys
     )
     # The helper owns graph traversal and deduplication; every chemical operation
     # applied to the traversed states remains declared here in execution order.
@@ -147,6 +158,7 @@ def _expand_resonance_layer(
         config=config,
         session=session,
         walk_stage=walk_radical_resonances,
+        _seed_keys=seed_keys,
         full_normalization_stage=resonance_utils.process_resonance,
         validation_stage=validate_omol,
         score_stage=selection._score_reconstruction_candidate,
@@ -171,10 +183,13 @@ def _search_discrepancy_layers(
     all_resonance_seeds: list[ReconstructionState] = []
     search_session = no_metal_resonance._ResonanceSearchSession()
 
+    handoff = _can_pass_seed_keys(traversal_policy)
     for discrepancy in range(max_discrepancy + 1):
+        seed_keys = resonance_utils._SeedGraphKeys() if handoff else None
         neighbor_seeds = neighbor_radicals.enumerate_neighbor_radical_seeds(
             prepared_seed,
             exact_discrepancy=discrepancy,
+            _seed_keys=seed_keys,
         )
         if discrepancy == 0 and neighbor_radicals.has_substituted_n_o_radical_pair(
             prepared_seed.omol
@@ -188,6 +203,7 @@ def _search_discrepancy_layers(
             traversal_policy=traversal_policy,
             config=config,
             session=search_session,
+            seed_keys=seed_keys,
         )
         all_resonance_seeds.extend(layer.resonance_seeds)
         if layer.validated_candidates:
@@ -196,11 +212,15 @@ def _search_discrepancy_layers(
                 layer.validated_candidates,
             )
 
-    return _PrimarySearchResult(all_resonance_seeds, [])
+    # Only an unsuccessful layer can be revisited with a larger traversal
+    # budget. Keep evaluation keys, without carrying over pruning labels.
+    evaluated = search_session.seen_raw_states if _OMOL_TRACE_OBSERVER.get() is None else None
+    return _PrimarySearchResult(all_resonance_seeds, [], evaluated)
 
 
 def _search_recovery_seed_pool(
     recovery_seeds: list[ReconstructionState],
+    seed_keys: resonance_utils._SeedGraphKeys | None,
     *,
     traversal_policy: no_metal_resonance.ResonanceTraversalPolicy,
     config: MolGRConfig | None,
@@ -211,6 +231,7 @@ def _search_recovery_seed_pool(
         return _ResonanceLayerResult([], [])
     return _expand_resonance_layer(
         recovery_seeds,
+        seed_keys=seed_keys,
         traversal_policy=traversal_policy,
         config=config,
     )
@@ -224,12 +245,15 @@ def _search_recovery_tiers(
 ) -> list[ReconstructionState]:
     """Try recovery in increasing order of structural destructiveness."""
 
+    seed_keys = resonance_utils._SeedGraphKeys() if _can_pass_seed_keys(traversal_policy) else None
     deformed_pi_seeds = recovery.enumerate_deformed_pi_recovery_seeds(
         resonance_seeds,
+        _seed_keys=seed_keys,
         break_stage=break_deformed_ene,
     )
     deformed_pi_layer = _search_recovery_seed_pool(
         deformed_pi_seeds,
+        seed_keys,
         traversal_policy=traversal_policy,
         config=config,
     )
@@ -238,10 +262,12 @@ def _search_recovery_tiers(
 
     bond_break_seeds = recovery.enumerate_bond_break_recovery_seeds(
         (*resonance_seeds, *deformed_pi_seeds),
+        _seed_keys=seed_keys,
         break_stage=break_one_bond,
     )
     bond_break_layer = _search_recovery_seed_pool(
         bond_break_seeds,
+        seed_keys,
         traversal_policy=traversal_policy,
         config=config,
     )
@@ -252,6 +278,7 @@ def _find_no_metal_candidates(
     prepared_seed: ReconstructionState,
     *,
     config: MolGRConfig | None,
+    move_order_cache: resonance_utils._MoveOrderCache | None = None,
 ) -> list[ReconstructionState]:
     """Run primary resonance search, escalating to recovery only if necessary."""
 
@@ -265,7 +292,9 @@ def _find_no_metal_candidates(
             ),
         ),
     )
-    traversal_policy = no_metal_resonance._default_resonance_traversal_policy(shallow_config)
+    traversal_policy = no_metal_resonance._default_resonance_traversal_policy(
+        shallow_config, move_order_cache=move_order_cache
+    )
     max_discrepancy = max(
         0,
         int(resolved_config.resonance.neighbor_radical_max_discrepancy),
@@ -290,15 +319,19 @@ def _find_no_metal_candidates(
         deeper = no_metal_resonance.search_resonance_candidates(
             primary.attempted_resonance_seeds,
             resonance_traversal_policy=traversal_policy,
+            evaluated=primary.evaluated,
             config=resolved_config,
         )
         if deeper:
             return deeper
-    full_policy = no_metal_resonance._default_resonance_traversal_policy(resolved_config)
+    full_policy = no_metal_resonance._default_resonance_traversal_policy(
+        resolved_config, move_order_cache=move_order_cache
+    )
     if resolved_config.resonance.limited_discrepancy_max_discrepancy > 1:
         widened = no_metal_resonance.search_resonance_candidates(
             primary.attempted_resonance_seeds,
             resonance_traversal_policy=full_policy,
+            evaluated=primary.evaluated,
             config=resolved_config,
         )
         if widened:
@@ -322,6 +355,8 @@ def _run_no_metal_pipeline_from_state(
     config: MolGRConfig | None = None,
     candidate_pool: list[ReconstructionState] | None = None,
     metal_sites: Sequence[MetalSite] = (),
+    move_order_cache: resonance_utils._MoveOrderCache | None = None,
+    _private_seed: bool = False,
 ) -> Optional[ReconstructionState]:
     """Search each ligand occupation allowed by geometry, retaining validated alternatives for metal scoring."""
     if seed_state.total_radical_electrons < 0:
@@ -335,6 +370,13 @@ def _run_no_metal_pipeline_from_state(
             seed_state, metadata={**seed_state.metadata, "metal_contact_distances": distances}
         )
     prepared_seed = _run_linear_preparation(seed_state)
+    # Only a freshly cloned, fully labelled seed is eligible. Trace callbacks
+    # observe intermediate graphs and require ordinary explicit properties.
+    compacted = (
+        _private_seed
+        and _OMOL_TRACE_OBSERVER.get() is None
+        and _compact_zero_labels(prepared_seed.omol.OBMol)
+    )
     seeds = preparation.expand_geometry_electronic_seeds(prepared_seed)
     if metal_sites:
         geometry_config = (CONFIG if config is None else config).metal_scoring
@@ -346,11 +388,16 @@ def _run_no_metal_pipeline_from_state(
     candidates = [
         candidate
         for local_seed in seeds
-        for candidate in _find_no_metal_candidates(local_seed, config=config)
+        for candidate in _find_no_metal_candidates(
+            local_seed, config=config, move_order_cache=move_order_cache
+        )
     ]
     if not candidates:
         return None
 
+    if compacted:
+        for candidate in candidates:
+            _restore_zero_labels(candidate.omol.OBMol)
     if candidate_pool is not None:
         candidate_pool.extend(candidates)
 
@@ -406,6 +453,7 @@ def _seed_omol_to_omol_no_metal_state(
     config: MolGRConfig | None = None,
     candidate_pool: list[ReconstructionState] | None = None,
     metal_sites: Sequence[MetalSite] = (),
+    move_order_cache: resonance_utils._MoveOrderCache | None = None,
 ) -> Optional[ReconstructionState]:
     """Return the best no-metal state from a shared parsed seed molecule."""
 
@@ -421,6 +469,8 @@ def _seed_omol_to_omol_no_metal_state(
             config=resolved_config,
             candidate_pool=candidate_pool,
             metal_sites=metal_sites,
+            _private_seed=True,
+            move_order_cache=move_order_cache,
         )
     return _run_no_metal_pipeline_cached(seed_state, _config_cache_token(resolved_config))
 

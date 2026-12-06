@@ -26,8 +26,7 @@ def _reference(case):
     return mol
 
 
-def _atoms(case):
-    mol = _reference(case)
+def _atoms(mol):
     conf = mol.GetConformer()
     return mol.GetNumAtoms(), [
         [atom.GetSymbol(), *conf.GetAtomPosition(atom.GetIdx())] for atom in mol.GetAtoms()
@@ -36,7 +35,7 @@ def _atoms(case):
 
 def _xyz_input(case):
     # Pass only elements/coordinates: reference bonds must not enter reconstruction.
-    count, atoms = _atoms(case)
+    count, atoms = _atoms(_reference(case))
     return (
         "\n".join(
             [str(count), case["case_id"]]
@@ -67,8 +66,9 @@ def test_selection_and_source_provenance():
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["case_id"])
-def test_coordinates_and_electronic_state_evidence(case):
-    count, atoms = _atoms(case)
+def test_source_geometry_and_reference_electronic_state(case):
+    mol = _reference(case)
+    count, atoms = _atoms(mol)
     assert count == len(atoms) == case["natoms"]
     assert all(len(atom) == 4 and all(math.isfinite(float(x)) for x in atom[1:]) for atom in atoms)
     symbols = [atom[0] for atom in atoms]
@@ -110,6 +110,7 @@ def test_coordinates_and_electronic_state_evidence(case):
         assert all(math.isfinite(x) for x in spins)
         assert sum(spins) == pytest.approx(1.0, abs=1e-4)
         assert spins[case["boron_atom_indices"][0]] > 0.3
+    _assert_reference_roundtrip(case, mol)
 
 
 def test_product_controls_match_radical_components_plus_chlorine():
@@ -120,8 +121,8 @@ def test_product_controls_match_radical_components_plus_chlorine():
         product = by_id[radical["case_id"][:-1] + "p"]
         assert product["category"] == "complex_p"
         assert product["charge"] == radical["charge"]
-        _, r_atoms = _atoms(radical)
-        _, p_atoms = _atoms(product)
+        _, r_atoms = _atoms(_reference(radical))
+        _, p_atoms = _atoms(_reference(product))
         assert Counter(atom[0] for atom in p_atoms) == Counter(
             atom[0] for atom in r_atoms
         ) + Counter(Cl=1)
@@ -133,23 +134,20 @@ def test_source_smiles_hydrogen_mismatch_is_not_silently_used_as_an_answer():
     assert reference is not None
     with_hydrogens = Chem.AddHs(reference)
     assert with_hydrogens.GetNumAtoms() == case["natoms"] + 1
-    _, atoms = _atoms(case)
+    _, atoms = _atoms(_reference(case))
     assert Counter(atom[0] for atom in atoms) == Counter(B=1, F=2)
 
 
 def test_delocalized_radical_evidence_is_preserved():
     case = next(case for case in CASES if case["case_id"] == "B_00440")
-    _, atoms = _atoms(case)
+    _, atoms = _atoms(_reference(case))
     spins = case["source_spin_densities"]
     boron_spin = spins[case["boron_atom_indices"][0]]
     assert boron_spin == pytest.approx(0.530277)
     assert max(spin for atom, spin in zip(atoms, spins) if atom[0] == "C") > boron_spin
 
 
-@pytest.mark.parametrize("case", CASES, ids=lambda case: case["case_id"])
-def test_corrected_answer_graph_roundtrip_and_electronic_state(case):
-    mol = next(Chem.SDMolSupplier(str(ROOT / case["reference_file"]), removeHs=False))
-    assert mol is not None
+def _assert_reference_roundtrip(case, mol):
     assert mol.GetNumAtoms() == case["natoms"]
     assert len(Chem.GetMolFrags(mol)) == 1
     assert Chem.GetFormalCharge(mol) == case["charge"]

@@ -224,7 +224,13 @@ def test_sulfur_backends_have_identical_canonical_output(group, case, frame, reb
 
 
 @pytest.mark.parametrize("backend", ["cpp", "python"])
-@pytest.mark.parametrize("case", _manifest("reconstruction"), ids=lambda case: case["case_id"])
+@pytest.mark.parametrize(
+    "case",
+    [
+        pytest.param(case, id=case["case_id"], marks=fixture_marks(case["case_id"]))
+        for case in _manifest("reconstruction")
+    ],
+)
 def test_tmqmg_reconstruction_conserves_input_and_matches_eligible_reference(
     case: dict[str, str], backend: Literal["cpp", "python"]
 ) -> None:

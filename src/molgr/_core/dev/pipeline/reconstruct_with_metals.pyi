@@ -103,7 +103,8 @@ def debug_scored_candidate_summaries(
     total_radical_electrons: typing.SupportsInt | typing.SupportsIndex = 0,
     *,
     config: molgr.config.MolGRConfig | None = None,
+    include_molecule: bool = False,
 ) -> dict:
     """
-    Return scored metal candidates for the first successful search layer.
+    Return scored metal candidates for the first successful search layer. With include_molecule, molecule_data contains its reconstructed graph or None.
     """

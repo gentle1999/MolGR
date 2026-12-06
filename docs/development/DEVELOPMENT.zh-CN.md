@@ -16,6 +16,8 @@ uv run --no-sync python -c "import molgr._core"
 
 ## 运行测试
 
+PR 在 Linux、macOS 和 Windows 上分别运行 Python 3.8 至 3.14 的全部 21 个组合。每个组合都检查两种后端。常规套件在 SMILES 双后端回归中选取代表分子，在金属候选回归中覆盖清单里的每一种恢复机制。完整套件会对所有样例执行这些检查，并运行旧版 Python 图等价判定器的回归测试。公开的图等价判定接口和两种重建后端均在常规套件中验证。每个 PR 组合的 GitHub Actions 作业摘要按模块列出用例数、跳过数、失败数和耗时，耗时包含夹具的准备与清理。
+
 日常开发可运行与 GitHub CI 相同的常规检查。去掉 pytest 的筛选条件并运行 `uv run --no-sync python -m pytest`，即可执行含全量样例、压力测试和覆盖率统计的完整套件。
 
 ```bash

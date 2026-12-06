@@ -13,7 +13,7 @@ from openbabel import pybel
 
 from molgr.config import MetalScoringConfig
 from molgr.fallback.utils.dataclasses import MetalSite
-from molgr.fallback.utils.ob_graph import atom_neighbors, mol_atoms
+from molgr.fallback.utils.ob_graph import atom_neighbors, indexed_atoms, mol_atoms
 from molgr.utils.coordination import coordination_distance_cutoff
 from molgr.utils.coordination_visibility import (
     CoordinationBlockerArrays,
@@ -37,7 +37,7 @@ def build_coordination_blocker_arrays(
     blocker_indices: list[int] = []
     blocker_coordinates: list[Point3D] = []
     blocker_radii: list[float] = []
-    for blocker in mol_atoms(obmol):
+    for blocker in indexed_atoms(obmol):
         blocker_radius = (
             metal_scoring_config.metal_access_radius_scale
             * float(ob.GetCovalentRad(int(blocker.GetAtomicNum())))
@@ -114,7 +114,7 @@ def metal_contact_distances(
     mol: ob.OBMol, sites: Sequence[MetalSite], config: MetalScoringConfig
 ) -> tuple[int, ...]:
     """Nearest visible inner-sphere contact in milliångströms, indexed like OBMol."""
-    atoms = list(mol_atoms(mol))
+    atoms = list(indexed_atoms(mol))
     blockers = build_coordination_blocker_arrays(mol, metal_scoring_config=config)
     missing = 2**31 - 1
     distances = [missing] * (len(atoms) + 1)

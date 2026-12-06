@@ -1,4 +1,5 @@
 #include "molgr/state.h"
+#include "molgr/utils/organic_topology.h"
 
 #include "molgr/utils/conversions.h"
 #include "molgr/utils/force_field.h"
@@ -115,6 +116,7 @@ namespace molgr
 
         void ReconstructionState::InvalidateOmolDerivedCache()
         {
+            hybridization_snapshot.reset();
             organic_score_key_cache.reset();
             organic_core_score_cache.reset();
             full_score_cache.reset();
@@ -166,6 +168,8 @@ namespace molgr
             {
                 return organic_score_key_cache->second;
             }
+            hybridization_snapshot = organic_topology::PerceiveLigandHybridization(
+                const_cast<OpenBabel::OBMol &>(Mol()), omol_revision);
             const std::string score_key = molgr::scoring::BuildScoreKey(Mol());
             organic_score_key_cache = std::make_pair(omol_revision, score_key);
             return score_key;
@@ -463,14 +467,9 @@ namespace molgr
                 return combined_score_cache->second;
             }
 
-            std::optional<PreheatedNoMetalScoreBundle> local_bundle;
-            const auto *bundle = no_metal_state->PreheatedScoreBundle();
-            if (bundle == nullptr)
-            {
-                local_bundle = no_metal_state->BuildPreheatedScoreBundle(config);
-                bundle = &*local_bundle;
-            }
-            const double score_value = bundle->organic_core_score;
+            // The combined score uses only the ligand energy. OrganicCoreScore
+            // reuses this revision's value and evaluates it on a cache miss.
+            const double score_value = no_metal_state->OrganicCoreScore(config);
             combined_score_cache = std::make_pair(cache_key, score_value);
             metadata["force_field_energy"] = score_value;
             metadata["score"] = score_value;
