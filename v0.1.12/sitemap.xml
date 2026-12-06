@@ -1,0 +1,297 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/index.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/index.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/index.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/benchmarks/index.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/benchmarks/index.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/benchmarks/index.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/benchmarks/dataset_xyz_benchmark/index.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/benchmarks/dataset_xyz_benchmark/index.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/benchmarks/dataset_xyz_benchmark/index.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/benchmarks/smiles_xyz_benchmark/index.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/benchmarks/smiles_xyz_benchmark/index.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/benchmarks/smiles_xyz_benchmark/index.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/benchmarks/molfile_xyz_benchmark/index.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/benchmarks/molfile_xyz_benchmark/index.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/benchmarks/molfile_xyz_benchmark/index.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/index.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/index.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/index.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/evaluator-contract.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/evaluator-contract.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/evaluator-contract.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/smiles-roundtrip.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/smiles-roundtrip.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/smiles-roundtrip.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/architecture/ALGORITHM_ARCHITECTURE.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/architecture/ALGORITHM_ARCHITECTURE.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/architecture/ALGORITHM_ARCHITECTURE.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/architecture/search-rules.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/architecture/search-rules.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/architecture/search-rules.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/assets/index.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/assets/index.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/assets/index.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/benchmarks/results.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/benchmarks/results.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/benchmarks/results.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/development/DEVELOPMENT.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/development/DEVELOPMENT.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/development/DEVELOPMENT.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/development/backend-validation.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/development/backend-validation.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/development/backend-validation.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/explanation/reconstruction-model.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/explanation/reconstruction-model.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/explanation/reconstruction-model.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/reference/api.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/reference/api.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/reference/api.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/release/DEVELOPMENT_RELEASE_GUIDE.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/release/DEVELOPMENT_RELEASE_GUIDE.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/release/DEVELOPMENT_RELEASE_GUIDE.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/tutorials/first-reconstruction.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/tutorials/first-reconstruction.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/tutorials/first-reconstruction.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/usage/USAGE.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/usage/USAGE.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/usage/USAGE.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/usage/batches.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/usage/batches.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/usage/batches.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/docs/usage/diagnostics.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12/docs/usage/diagnostics.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12zh-CN/docs/usage/diagnostics.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/index.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/index.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12index.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/benchmarks/index.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/benchmarks/index.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12benchmarks/index.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/benchmarks/dataset_xyz_benchmark/index.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/benchmarks/dataset_xyz_benchmark/index.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12benchmarks/dataset_xyz_benchmark/index.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/benchmarks/smiles_xyz_benchmark/index.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/benchmarks/smiles_xyz_benchmark/index.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12benchmarks/smiles_xyz_benchmark/index.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/benchmarks/molfile_xyz_benchmark/index.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/benchmarks/molfile_xyz_benchmark/index.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12benchmarks/molfile_xyz_benchmark/index.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/index.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/index.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/index.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/evaluator-contract.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/evaluator-contract.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/evaluator-contract.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/smiles-roundtrip.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/smiles-roundtrip.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/smiles-roundtrip.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/architecture/ALGORITHM_ARCHITECTURE.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/architecture/ALGORITHM_ARCHITECTURE.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/architecture/ALGORITHM_ARCHITECTURE.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/architecture/search-rules.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/architecture/search-rules.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/architecture/search-rules.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/assets/index.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/assets/index.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/assets/index.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/benchmarks/results.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/benchmarks/results.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/benchmarks/results.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/development/DEVELOPMENT.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/development/DEVELOPMENT.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/development/DEVELOPMENT.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/development/backend-validation.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/development/backend-validation.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/development/backend-validation.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/explanation/reconstruction-model.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/explanation/reconstruction-model.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/explanation/reconstruction-model.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/reference/api.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/reference/api.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/reference/api.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/release/DEVELOPMENT_RELEASE_GUIDE.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/release/DEVELOPMENT_RELEASE_GUIDE.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/release/DEVELOPMENT_RELEASE_GUIDE.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/tutorials/first-reconstruction.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/tutorials/first-reconstruction.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/tutorials/first-reconstruction.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/usage/USAGE.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/usage/USAGE.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/usage/USAGE.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/usage/batches.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/usage/batches.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/usage/batches.html"/>
+    </url>
+    <url>
+        <loc>https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/usage/diagnostics.html</loc>
+        <lastmod>2026-12-06</lastmod>
+        <changefreq>daily</changefreq>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/v0.1.12/zh-CN/docs/usage/diagnostics.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/v0.1.12docs/usage/diagnostics.html"/>
+    </url>
+</urlset>

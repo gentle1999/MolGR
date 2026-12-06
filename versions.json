@@ -16,6 +16,14 @@
     }
   },
   {
+    "version": "v0.1.12",
+    "title": "v0.1.12",
+    "aliases": [],
+    "properties": {
+      "commit": "f7f8aa007957bd467218062aad5455ae93db9be3"
+    }
+  },
+  {
     "version": "v0.1.11",
     "title": "v0.1.11",
     "aliases": [
