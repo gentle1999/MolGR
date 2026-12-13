@@ -971,6 +971,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    评测软件清单
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../benchmarks/index.html" class="md-nav__link">
         
   
@@ -1448,12 +1476,12 @@
 <p><a href="../index.html#tutorials--教程">Tutorials · 教程</a> · <a href="../../../docs/tutorials/first-reconstruction.html">English</a></p>
 <p>用 Python 从 XYZ 坐标重建 Fe–Pd–Fe 配合物 338-S，并用 rdkit-dof 绘制配位键。</p>
 <h2 id="1-准备输入">1. 准备输入</h2>
-<p>将 <a href="../../../tests/data/xyz/338-S.xyz">338-S.xyz</a> 下载到工作目录，在该目录打开终端，安装 MolGR 和 rdkit-dof。</p>
+<p>下载 <a href="../../../tests/data/xyz/338-S.xyz">338-S.xyz</a>，在文件所在目录打开终端并安装依赖。</p>
 <div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>molgr<span class="w"> </span>rdkit-dof
 </code></pre></div>
 <p>若当前平台需要从源码构建 MolGR，请参阅<a href="../development/DEVELOPMENT.html">构建指南</a>。</p>
 <h2 id="2-运行重建">2. 运行重建</h2>
-<p>将下面的代码保存为同一目录下的 <code>reconstruct.py</code>。XYZ 注释给出总电荷 0、自旋多重度 1，坐标单位为 Å。</p>
+<p>在同一目录保存 <code>reconstruct.py</code>。XYZ 坐标单位为 Å，注释给出总电荷 0、自旋多重度 1。</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">rdkit</span><span class="w"> </span><span class="kn">import</span> <span class="n">Chem</span>
@@ -1471,20 +1499,19 @@
 <span class="n">svg</span> <span class="o">=</span> <span class="n">MolToDofImage</span><span class="p">(</span><span class="n">mol</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="mi">720</span><span class="p">,</span> <span class="mi">480</span><span class="p">),</span> <span class="n">return_image</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="n">Path</span><span class="p">(</span><span class="s2">&quot;338-S.svg&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">svg</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span>
 </code></pre></div>
-<p>在终端运行脚本。</p>
 <div class="highlight"><pre><span></span><code>python<span class="w"> </span>reconstruct.py
 </code></pre></div>
-<p>预期输出</p>
+<p>首行依次为原子数、总键数、配位键数和总电荷。其余各行列出金属元素、形式电荷和相邻原子数。</p>
 <div class="highlight"><pre><span></span><code>67 89 24 0
 Fe 2 10
 Pd 2 4
 Fe 2 10
 </code></pre></div>
 <h2 id="3-查看配位键">3. 查看配位键</h2>
-<p>用浏览器打开脚本生成的 <code>338-S.svg</code>。rdkit-dof 直接使用重建分子中的三维坐标绘图，并保留显式氢。</p>
+<p>用浏览器打开 <code>338-S.svg</code>。图中保留原始三维坐标和显式氢。</p>
 <p><img alt="rdkit-dof 渲染的 338-S 重建结果，含两个 Fe 中心和一个 Pd 中心。" src="../../../docs/assets/338-S.svg" /></p>
-<p>图中 Pd 与四个配位原子相连，每个 Fe 与两个五元环上的十个碳原子相连，合计正好是上一步统计的 24 条配位键。</p>
-<p>下一步按任务查阅<a href="../usage/batches.html">批量处理</a>，或查阅 <a href="../reference/api.html">API 参数</a>。电荷、多重度和化学表示之间的关系见<a href="../explanation/reconstruction-model.html">重建模型</a>。</p>
+<p>Pd 有 4 条配位键，每个 Fe 与两个五元环的 10 个碳相连，共 24 条配位键。</p>
+<p><a href="../usage/batches.html">批量处理</a> · <a href="../reference/api.html">API 参数</a> · <a href="../explanation/reconstruction-model.html">重建模型</a></p>
 
 
 

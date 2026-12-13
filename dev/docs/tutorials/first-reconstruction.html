@@ -971,6 +971,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software manifest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../benchmarks/index.html" class="md-nav__link">
         
   
@@ -1448,12 +1476,12 @@
 <p><a href="../index.html#tutorials">Tutorials</a> · <a href="../../zh-CN/docs/tutorials/first-reconstruction.html">简体中文</a></p>
 <p>Reconstruct the Fe–Pd–Fe complex 338-S from XYZ coordinates with Python and draw its coordination bonds with rdkit-dof.</p>
 <h2 id="1-prepare-the-input">1. Prepare the input</h2>
-<p>Download <a href="../../tests/data/xyz/338-S.xyz">338-S.xyz</a> to your working directory. Open a terminal there and install MolGR and rdkit-dof.</p>
+<p>Download <a href="../../tests/data/xyz/338-S.xyz">338-S.xyz</a>. Open a terminal in the same directory and install the dependencies.</p>
 <div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>molgr<span class="w"> </span>rdkit-dof
 </code></pre></div>
 <p>If your platform requires a source build, follow the <a href="../development/DEVELOPMENT.html">build guide</a>.</p>
 <h2 id="2-run-the-reconstruction">2. Run the reconstruction</h2>
-<p>Save the code below as <code>reconstruct.py</code> in the same directory. The XYZ comment gives a total charge of 0 and a spin multiplicity of 1. The coordinates are in ångströms.</p>
+<p>Save <code>reconstruct.py</code> alongside the XYZ file. Coordinates are in Å. The comment gives charge 0 and spin multiplicity 1.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 
 <span class="kn">from</span><span class="w"> </span><span class="nn">rdkit</span><span class="w"> </span><span class="kn">import</span> <span class="n">Chem</span>
@@ -1471,22 +1499,19 @@
 <span class="n">svg</span> <span class="o">=</span> <span class="n">MolToDofImage</span><span class="p">(</span><span class="n">mol</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="mi">720</span><span class="p">,</span> <span class="mi">480</span><span class="p">),</span> <span class="n">return_image</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="n">Path</span><span class="p">(</span><span class="s2">&quot;338-S.svg&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">write_text</span><span class="p">(</span><span class="n">svg</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">&quot;utf-8&quot;</span><span class="p">)</span>
 </code></pre></div>
-<p>Run the script from the terminal.</p>
 <div class="highlight"><pre><span></span><code>python<span class="w"> </span>reconstruct.py
 </code></pre></div>
-<p>Expected output</p>
+<p>The first line gives the atom count, bond count, coordination bond count and total charge. Each subsequent line gives a metal, its formal charge and its neighbour count.</p>
 <div class="highlight"><pre><span></span><code>67 89 24 0
 Fe 2 10
 Pd 2 4
 Fe 2 10
 </code></pre></div>
 <h2 id="3-view-the-coordination-bonds">3. View the coordination bonds</h2>
-<p>Open the generated <code>338-S.svg</code> in a browser. rdkit-dof draws the reconstructed molecule using its 3D coordinates, including the explicit hydrogen atoms.</p>
+<p>Open <code>338-S.svg</code> in a browser. The rendering uses the original coordinates and shows explicit hydrogens.</p>
 <p><img alt="rdkit-dof rendering of the reconstructed 338-S complex with two Fe centers and one Pd center." src="../assets/338-S.svg" /></p>
-<p>Look for the four bonds around Pd. Each Fe contacts ten carbon atoms across two five-membered rings. These contacts account for the 24 dative bonds counted above.</p>
-<p>Continue with <a href="../usage/batches.html">batch processing</a>, or look up
-<a href="../reference/api.html">API parameters</a>. The <a href="../explanation/reconstruction-model.html">reconstruction model</a>
-explains charge, multiplicity, and chemical representations.</p>
+<p>Pd has four coordination bonds. Each Fe binds ten carbons across two five-membered rings, bringing the total to 24.</p>
+<p><a href="../usage/batches.html">Batch processing</a> · <a href="../reference/api.html">API parameters</a> · <a href="../explanation/reconstruction-model.html">Reconstruction model</a></p>
 
 
 

@@ -954,6 +954,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software manifest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../benchmarks/index.html" class="md-nav__link">
         
   
@@ -1407,15 +1435,15 @@
 
 <h1 id="molgr-algorithm-architecture">MolGR algorithm architecture</h1>
 <p><a href="../index.html#explanation">Explanation</a> · <a href="../../zh-CN/docs/architecture/ALGORITHM_ARCHITECTURE.html">简体中文</a></p>
-<p>MolGR reconstructs an RDKit molecule from XYZ coordinates, total charge, and spin multiplicity. For metal-free inputs it searches the molecular graph directly. For a metal complex it first tries electronic states for the metals. Each assignment sets the ligand charge and unpaired-electron targets. MolGR then compares the resulting metal–ligand combinations.</p>
+<p>MolGR reconstructs an RDKit molecule from XYZ, charge and spin multiplicity. For complexes, each metal assignment sets the remaining charge and unpaired-electron targets for the ligands. Metal-free inputs start at panel b.</p>
 <p><a href="ALGORITHM_ARCHITECTURE.svg"><img alt="Full MolGR architecture. Panel a shows the complete workflow. Panel b expands ligand search, with seed preparation in c and resonance search in d." src="ALGORITHM_ARCHITECTURE.svg" /></a></p>
 <p><a href="ALGORITHM_ARCHITECTURE.pdf">Vector PDF</a> · <a href="ALGORITHM_ARCHITECTURE.png">300 dpi PNG</a> · <a href="ALGORITHM_ARCHITECTURE.drawio">Editable Draw.io file</a></p>
 <h2 id="architecture-overview">Architecture overview</h2>
 <ul>
-<li><strong>a · Which metal state wins?</strong> Within a layer, metal assignments with the same ligand targets <code>(q, r)</code> share one ligand search. Each assignment is still scored with its ligand candidates. Selection follows scoring of the whole layer. <a href="search-rules.html#metal-candidate-scoring">Metal candidate scoring</a></li>
-<li><strong>b · When does the search stop?</strong> Each ligand seed keeps every valid candidate from its first successful layer. The red retry path runs only if all primary layers are empty. Other seeds continue independently. <a href="search-rules.html#resonance-recovery">Recovery order</a></li>
-<li><strong>c · The amber step in b.</strong> Ligand preparation can still use the metal coordinates. When two carboxylate oxygens tie on the chemical criteria and satisfy the geometry checks, the oxygen closer to the metal receives the negative charge. <a href="search-rules.html#ligand-preparation">Ligand preparation</a></li>
-<li><strong>d · The blue step in b.</strong> Moving electrons along conjugated bonds explores alternative bond orders and charge assignments. After deduplication, candidates must satisfy the charge, unpaired-electron, and local geometry checks to enter ranking.</li>
+<li><strong>a · Metal scoring</strong> — Metal states with the same ligand targets <code>(q, r)</code> share one search per layer. Score each metal–ligand combination before selecting the layer winner. <a href="search-rules.html#metal-candidate-scoring">Scoring rules</a></li>
+<li><strong>b · Layered search</strong> — Each seed keeps all valid candidates from its first successful layer. The red retry path applies only if every layer fails for that seed. <a href="search-rules.html#resonance-recovery">Retry order</a></li>
+<li><strong>c · Ligand preparation</strong> — Metal coordinates can break ties. If both carboxylate oxygens qualify, the one nearer the metal takes the negative charge. <a href="search-rules.html#ligand-preparation">Preparation rules</a></li>
+<li><strong>d · Resonance search</strong> — Move electrons along conjugated bonds and remove duplicates. Rank only graphs satisfying the charge, unpaired-electron and local geometry constraints.</li>
 </ul>
 <p><a href="../explanation/reconstruction-model.html">Model and scope</a> · <a href="search-rules.html">Search and ranking rules</a> · <a href="../development/backend-validation.html">Backend validation</a> · <a href="../assets/index.html#benchmark-and-algorithm-figures">Figure sources and generation</a></p>
 

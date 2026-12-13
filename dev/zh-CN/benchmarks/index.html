@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://gentle1999.github.io/MolGR/dev/zh-CN/benchmarks/index.html">
       
       
-        <link rel="prev" href="dataset_xyz_benchmark/index.html">
+        <link rel="prev" href="versions.html">
       
       
         <link rel="next" href="smiles_xyz_benchmark/index.html">
@@ -893,6 +893,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    评测软件清单
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -1450,7 +1478,7 @@
 
 
 <h1 id="评测环境">评测环境</h1>
-<p>在 MolGR 仓库根目录创建一次专用环境，就可以运行下面三种评测。先按手里的输入选择入口。<a href="../../benchmarks/index.html">English</a></p>
+<p><a href="../../benchmarks/index.html">English</a> · <a href="versions.html">软件与版本</a> · <a href="../docs/benchmarks/results.html">评测结果</a></p>
 <table>
 <thead>
 <tr>
@@ -1463,7 +1491,12 @@
 <tr>
 <td>发布数据集</td>
 <td>使用发布的坐标和该数据集指定的参考图</td>
-<td><a href="dataset_xyz_benchmark/index.html">复现五套数据的评测</a></td>
+<td><a href="dataset_xyz_benchmark/index.html">复现七库评测</a></td>
+</tr>
+<tr>
+<td><a href="https://github.com/gentle1999/TMC-SpinPairs">TMC-SpinPairs</a></td>
+<td>七库评测使用 Octa-MK 和 Duan，Co–Dioxolene 单独评测</td>
+<td><a href="dataset_xyz_benchmark/index.html#tmc-spinpairs">导入已发布的参考图</a></td>
 </tr>
 <tr>
 <td>一列 SMILES</td>
@@ -1478,79 +1511,25 @@
 </tbody>
 </table>
 <h2 id="环境">环境</h2>
-<p>准备好 <code>uv</code> 和 Python 3.10，在仓库根目录运行以下命令。第一行创建或刷新环境，第二行在当前终端激活环境。以后打开新终端时只需激活一次。</p>
+<p>在 Linux 上准备 uv、Git、curl、CMake 和 C/C++ 编译器。从仓库根目录执行以下命令。</p>
 <div class="highlight"><pre><span></span><code>bash<span class="w"> </span>scripts/benchmark_env.sh<span class="w"> </span>create
 <span class="nb">source</span><span class="w"> </span>.venv-benchmark/bin/activate
 </code></pre></div>
-<p>默认环境位于 <code>.venv-benchmark</code>，脚本默认使用 <code>python3.10</code>。MolGR 本身支持 Python 3.8 及以上；评测环境使用 Python 3.10 或 3.11，并限制 NumPy 低于 2，以兼容 xyzgraph、cell2mol 和 cosymlib。<a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/benchmarks/pyproject.toml">评测依赖</a> · <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/benchmarks/uv.lock">锁定版本</a></p>
-<p>在 Linux 上，<code>create</code> 会在同一环境中编译 ARC 分子感知、共振和环感知所需的原生模块。首次安装需要 Git、curl、CMake 和 C/C++ 编译器。激活环境后可直接运行 <code>--method arc_perceive --top-k 10</code>。</p>
-<details class="rule">
-<summary>用 uv 运行单条命令或切换当前终端</summary>
-<p>单次调用可用脚本的 <code>run</code> 入口。例如，查看 SMILES 运行器的参数：</p>
-<div class="highlight"><pre><span></span><code>bash<span class="w"> </span>scripts/benchmark_env.sh<span class="w"> </span>run<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>benchmarks.smiles_xyz_benchmark.run<span class="w"> </span>--help
+<p><code>create</code> 按<a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/benchmarks/uv.lock">锁文件</a>安装 MolGR 0.1.12 wheel 和 cell2mol 2.0.0-rc1，编译 ARC 分子感知与共振模块。新终端只需重新激活 <code>.venv-benchmark</code>。</p>
+<p>七库评测还需下载 TMC-LewisGen 源码并检查环境。</p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>--depth<span class="w"> </span><span class="m">1</span><span class="w"> </span>--branch<span class="w"> </span>v2.0.0<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>https://github.com/Reecy-Z/TMC-Lewis-Structure.git<span class="w"> </span>.local/upstream/TMC-Lewis-Structure
+bash<span class="w"> </span>scripts/benchmark_env.sh<span class="w"> </span>check
 </code></pre></div>
-<p>要连续使用 <code>uv run</code>，先切换到评测项目，结束后清除项目设置。</p>
-<div class="highlight"><pre><span></span><code><span class="nb">eval</span><span class="w"> </span><span class="s2">&quot;</span><span class="k">$(</span>bash<span class="w"> </span>scripts/benchmark_env.sh<span class="w"> </span>env<span class="k">)</span><span class="s2">&quot;</span>
-uv<span class="w"> </span>run<span class="w"> </span>--frozen<span class="w"> </span>--no-sync<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>benchmarks.smiles_xyz_benchmark.run<span class="w"> </span>--help
-<span class="nb">unset</span><span class="w"> </span>UV_PROJECT<span class="w"> </span>UV_PROJECT_ENVIRONMENT<span class="w"> </span>UV_PYTHON
-</code></pre></div>
-</details>
+<p>已有源码可跳过克隆，将 <code>TMC_LEWISGEN_ROOT</code> 设为含 <code>Lewis-engine-ILP.py</code> 的目录。<code>check</code> 核验版本、源码指纹和 CBC 求解器。检查通过时 JSON 中的 <code>errors</code> 为空。</p>
 <h2 id="可用方法">可用方法</h2>
-<p>SMILES 和 Molfile 入口对每个样本依次运行注册的方法。发布数据集入口每次用 <code>--method</code> 选择一种。要核对 MolGR 两个后端，可在同一输入库上分别运行 <code>molgr_cpp</code> 和 <code>molgr_fallback</code>。<a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/benchmarks/smiles_xyz_benchmark/methods/__init__.py">共享方法注册表</a></p>
-<table>
-<thead>
-<tr>
-<th>实现</th>
-<th>方法标识</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><a href="https://github.com/gentle1999/MolGR">MolGR</a>（C++ / Python）</td>
-<td><code>molgr_cpp</code> / <code>molgr_fallback</code></td>
-</tr>
-<tr>
-<td><a href="https://github.com/jensengroup/xyz2mol_tm/tree/db2734b084045ef895528c7a3d5040d38da23983">xyz2mol_tm</a></td>
-<td><code>xyz2mol_tm</code></td>
-</tr>
-<tr>
-<td><a href="https://github.com/Savoie-Research-Group/yarp/tree/v3.0.1">YARP 3.0.1</a></td>
-<td><code>yarp</code></td>
-</tr>
-<tr>
-<td><a href="https://github.com/openbabel/openbabel">Open Babel</a></td>
-<td><code>openbabel_read_xyz</code></td>
-</tr>
-<tr>
-<td><a href="https://github.com/ReactionMechanismGenerator/ARC/tree/08742a03375eabd0f5f9e4dfaea05271eb9bcdb5">ARC</a></td>
-<td><code>arc_perceive</code></td>
-</tr>
-<tr>
-<td><a href="https://github.com/aligfellow/xyzgraph">xyzgraph</a></td>
-<td><code>xyzgraph_cheminf_full</code></td>
-</tr>
-<tr>
-<td><a href="https://github.com/rdkit/rdkit/tree/master/Code/GraphMol/DetermineBonds">RDKit DetermineBonds</a></td>
-<td><code>rdkit_determine_bonds</code></td>
-</tr>
-<tr>
-<td><a href="https://github.com/lcmd-epfl/cell2mol/tree/8dac64f0457e021b0011ef0235d81bcc581511a7">cell2mol v2</a></td>
-<td><code>cell2mol_v2</code></td>
-</tr>
-</tbody>
-</table>
-<p>各方法的原生 Top-k 支持、候选来源和排序规则见<a href="dataset_xyz_benchmark/index.html#重跑重建与评分">五库评测协议</a>。</p>
+<p>七库<a href="dataset_xyz_benchmark/index.html#重跑重建与评分">运行脚本</a>按<a href="versions.html">方法标识</a>选择单图或 Top-10 接口。SMILES 和 Molfile 默认运行除 TMC-LewisGen 外的九种实现。</p>
 <details class="rule">
-<summary>xyz2mol_tm 的重建入口</summary>
-<p>在五套发布数据上，适配器会按元素选择通用或 Hückel 入口。Hückel 入口接收总电荷，保留上游返回图中的配位键。上游的 SMILES 往返会丢失坐标，因此适配器跳过依赖坐标的后处理。临时文件读写和序列化计入耗时，仅序列化失败时仍保留已返回的图。<a href="dataset_xyz_benchmark/index.html#单图基线">入口选择与输入参数</a></p>
-<p>在自定义 Python 脚本中，先导入共享方法注册表，再导入 MolGR。注册表会先加载 RDKit 的 Hückel 和 MolStandardize 模块，避免 Linux 原生库加载顺序导致进程崩溃。若适配器提示加载顺序有误，在新进程中运行。</p>
-</details>
-<details class="rule">
-<summary>cell2mol v2 的来源与许可</summary>
-<p>评测依赖使用上游的 v2 分支。启用或分发该基线时，请核对对应版本的许可条款，包括适用的 GPL 义务。<a href="https://github.com/lcmd-epfl/cell2mol/tree/v2">cell2mol v2</a></p>
+<summary>在自定义脚本中使用 xyz2mol_tm</summary>
+<p>先导入<a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/benchmarks/smiles_xyz_benchmark/methods/__init__.py">共享方法注册表</a>，再导入 MolGR。注册表会先加载 RDKit 的 Hückel 和 MolStandardize 模块，避免 Linux 原生库加载顺序导致进程崩溃。</p>
 </details>
 <h2 id="结果解读">结果解读</h2>
-<p>SMILES 和 Molfile 入口均在 <code>--out</code> 目录写入两个 CSV。先看 <code>summary.csv</code> 比较方法，再按样本编号到 <code>results.csv</code> 核对。五库发布资产提供逐例 CSV 和核验脚本。<a href="dataset_xyz_benchmark/index.html#从逐例结果复现总图">从逐例结果复现总图</a></p>
+<p>SMILES 和 Molfile 评测在 <code>--out</code> 下写入汇总表 <code>summary.csv</code> 和逐例结果 <code>results.csv</code>。</p>
 <table>
 <thead>
 <tr>
@@ -1589,8 +1568,8 @@ uv<span class="w"> </span>run<span class="w"> </span>--frozen<span class="w"> </
 </table>
 <details class="rule">
 <summary>核对汇总计数、预测结构与分项耗时</summary>
-<p>在 <code>summary.csv</code> 中，<code>count</code> 是参考合格的样本数。它等于匹配（<code>success_count</code>）、失配（<code>fail_count</code>）、无法判定（<code>inconclusive_count</code>）和未取得判定（<code>runtime_failure_count</code>）四项之和。<code>api_error_count</code> 单独统计接口报错，其中仍匹配的数量记在 <code>matched_with_errors</code>。</p>
-<p>在 <code>results.csv</code> 中，用 <code>input_smiles</code>、<code>ground_truth_smiles</code> 和 <code>predicted_smiles</code> 查看输入、参考及预测的表示，用 <code>equivalence_method</code> 核对比较方式。<code>timing_ms_total</code> 记录该条重建耗时，各方法提供的分项计时会展开为列，并完整保存在 <code>timing_ms_breakdown_json</code>。</p>
+<p><code>summary.csv</code> 中，<code>count = success_count + fail_count + inconclusive_count + runtime_failure_count</code>。<code>api_error_count</code> 单列接口报错数，其中仍匹配的计入 <code>matched_with_errors</code>。</p>
+<p><code>results.csv</code> 用 <code>input_smiles</code>、<code>ground_truth_smiles</code>、<code>predicted_smiles</code> 记录输入、参考和预测，<code>equivalence_method</code> 记录比较方式。<code>timing_ms_total</code> 为重建总耗时，分项见各计时列和 <code>timing_ms_breakdown_json</code>。</p>
 </details>
 
 

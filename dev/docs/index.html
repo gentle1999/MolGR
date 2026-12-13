@@ -993,6 +993,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software manifest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../benchmarks/index.html" class="md-nav__link">
         
   
@@ -1490,12 +1518,12 @@
 
 <h1 id="molgr-documentation">MolGR documentation</h1>
 <p><a href="../zh-CN/docs/index.html">简体中文</a> · <a href="../index.html">Project overview</a></p>
-<p>To reconstruct a molecular graph from XYZ, supply coordinates for every atom, including hydrogen, and the total charge and spin multiplicity. The single-molecule API returns an RDKit molecule with the input coordinates.</p>
+<p>Supply XYZ coordinates for all atoms including hydrogen, total charge and spin multiplicity. MolGR returns an RDKit molecule with the original coordinates.</p>
 <p><a id="tutorials"></a></p>
 <h2 id="start">Start</h2>
 <ul>
-<li><a href="../index.html#quickstart">Run the JEGLOA quickstart</a>. Paste the complete coordinates, check the Ru formal charge and both Se–C bonds, and compare nine implementations on the same structure.</li>
-<li><a href="tutorials/first-reconstruction.html">Follow the 338-S tutorial</a>. Reconstruct an Fe–Pd–Fe complex from XYZ and draw its 24 coordination bonds with rdkit-dof and view the result in a browser.</li>
+<li><a href="../index.html#quickstart">JEGLOA quickstart</a> · Check the Ru formal charge and both Se–C bonds across ten implementations.</li>
+<li><a href="tutorials/first-reconstruction.html">338-S tutorial</a> · Reconstruct an Fe–Pd–Fe complex from XYZ and render its 24 coordination bonds with rdkit-dof.</li>
 </ul>
 <p><a id="how-to-guides"></a></p>
 <h2 id="work-with-your-own-structures">Work with your own structures</h2>
@@ -1523,18 +1551,14 @@
 </table>
 <p><a id="explanation"></a></p>
 <h2 id="understand-the-method-and-its-results">Understand the method and its results</h2>
-<p>The <a href="explanation/reconstruction-model.html">reconstruction model</a> explains how charge and multiplicity constrain the metal and ligand assignments. The <a href="architecture/ALGORITHM_ARCHITECTURE.html">architecture overview</a> traces an input to the RDKit output. The <a href="architecture/search-rules.html">search and ranking rules</a> describe retries and candidate selection.</p>
-<p>Use the <a href="benchmarks/results.html">five-dataset results</a> to compare reference-graph matches and timing by chemical system. The <a href="../benchmarks/dataset_xyz_benchmark/index.html">reproduction guide</a> covers data preparation, scoring and verification.</p>
+<p><a href="explanation/reconstruction-model.html">Model and scope</a> · <a href="architecture/ALGORITHM_ARCHITECTURE.html">Architecture overview</a> · <a href="architecture/search-rules.html">Search and ranking rules</a></p>
+<p><a href="benchmarks/results.html">Match rates and timings across seven datasets</a> · <a href="../benchmarks/dataset_xyz_benchmark/index.html">Reproduce the benchmark</a> · <a href="../benchmarks/versions.html">Software and versions</a></p>
 <p><a id="reference"></a></p>
 <h2 id="look-up-an-interface">Look up an interface</h2>
-<ul>
-<li><a href="reference/api.html">Reconstruction API</a> lists signatures, defaults, return values, and diagnostic codes.</li>
-<li><a href="smiles-roundtrip.html">SMILES round trips</a> describes explicit hydrogen nodes, aromaticity, and stereochemistry.</li>
-<li><a href="evaluator-contract.html">Graph equivalence</a> defines comparison rules, search budgets, and the three possible decisions.</li>
-</ul>
+<p><a href="reference/api.html">Reconstruction API</a> · <a href="smiles-roundtrip.html">SMILES round trips</a> · <a href="evaluator-contract.html">Graph equivalence</a></p>
 <h2 id="develop-and-release-molgr">Develop and release MolGR</h2>
 <p><a href="development/DEVELOPMENT.html#build-and-preview-the-documentation-site">Preview the documentation site</a> · <a href="development/DEVELOPMENT.html">Build and test</a> · <a href="development/backend-validation.html">Backend validation</a> · <a href="assets/index.html">Reproduce the figures</a> · <a href="release/DEVELOPMENT_RELEASE_GUIDE.html">Release procedures</a></p>
-<p>These pages describe this checkout. For an installed release, read the documentation at its <a href="https://github.com/gentle1999/MolGR/tags">version tag</a>.</p>
+<p>These pages track the current source. For a release, see its <a href="https://github.com/gentle1999/MolGR/tags">version tag</a>.</p>
 
 
 

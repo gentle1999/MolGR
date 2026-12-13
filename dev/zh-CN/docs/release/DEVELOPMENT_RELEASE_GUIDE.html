@@ -889,6 +889,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    评测软件清单
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../benchmarks/index.html" class="md-nav__link">
         
   
@@ -1342,13 +1370,30 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#为下一次正式发布准备评测附件" class="md-nav__link">
+  <a href="#评测归档" class="md-nav__link">
     <span class="md-ellipsis">
       
-        为下一次正式发布准备评测附件
+        评测归档
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="评测归档">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#为后续版本暂存新归档" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        为后续版本暂存新归档
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1417,13 +1462,30 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#为下一次正式发布准备评测附件" class="md-nav__link">
+  <a href="#评测归档" class="md-nav__link">
     <span class="md-ellipsis">
       
-        为下一次正式发布准备评测附件
+        评测归档
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="评测归档">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#为后续版本暂存新归档" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        为后续版本暂存新归档
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -1448,30 +1510,29 @@
 
 
 <h1 id="发布到-pypi">发布到 PyPI</h1>
-<p>为稳定版本创建形如 <code>vX.Y.Z</code> 的标签，在 GitHub 上以该标签创建 Release。目标分支选 <code>main</code>，取消勾选预发布，再点击 <strong>Publish release</strong>。检查通过后，工作流将 wheel 和源码包上传至 PyPI，并附加到该 Release。</p>
-<p>包成功发布到 PyPI 后，发布流程从同一标签归档双语文档。<a href="../development/DEVELOPMENT.html#发布文档">文档版本与归档</a></p>
+<p>在 GitHub 上从 <code>main</code> 创建 <code>vX.Y.Z</code> 标签和 Release，取消勾选预发布，点击 <strong>Publish release</strong>。检查通过后，工作流将 wheel 和源码包上传至 PyPI 并附加到 Release。</p>
+<p>PyPI 发布成功后，工作流从同一标签<a href="../development/DEVELOPMENT.html#发布文档">归档双语文档</a>。</p>
 <h2 id="发布前检查-wheel">发布前检查 wheel</h2>
-<p>在 GitHub Actions 手动运行 <strong>Build, Test, and Deploy</strong>，勾选 <code>build_release_wheels</code>，将 <code>release_tag</code> 留空。工作流构建并测试各平台的 wheel，完成后可在该次运行的 Artifacts 中下载检查。</p>
+<p>在 GitHub Actions 手动运行 <strong>Build, Test, and Deploy</strong>，勾选 <code>build_release_wheels</code>，留空 <code>release_tag</code>。从该次运行的 <strong>Artifacts</strong> 下载各平台已测试的 wheel。</p>
 <h2 id="恢复中断的正式发布">恢复中断的正式发布</h2>
-<p>如果正式 Release 已发布，但构建或上传中断，从 <code>main</code> 手动运行同一工作流，将 <code>release_tag</code> 设为该 Release 的实际标签。工作流会验证标签提交属于 <code>main</code> 的历史，且对应的 Release 已正式发布、目标为 <code>main</code>，随后从标签指向的提交重新构建并发布。</p>
-<p>各平台的构建矩阵和发布条件见<a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/.github/workflows/ci.yaml">GitHub 工作流</a>。</p>
-<h2 id="为下一次正式发布准备评测附件">为下一次正式发布准备评测附件</h2>
-<p>五库 Top-k 评测使用已经核验的 ZIP 和同名 SHA-256，文件名中的提交号为受测版本。先在归档所在目录校验，再交给发布队列。</p>
-<div class="highlight"><pre><span></span><code><span class="nv">commit</span><span class="o">=</span>be425cfcfbce2bdcbeaf37411b920316a19d53e3
+<p>从 <code>main</code> 手动运行同一工作流，将 <code>release_tag</code> 设为已发布的稳定标签。工作流确认标签提交属于 <code>main</code> 历史、正式 Release 的目标为 <code>main</code> 后，从该标签重新构建并发布。</p>
+<p>各平台的构建矩阵和发布条件见<a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/.github/workflows/ci.yaml">GitHub 工作流</a>。</p>
+<h2 id="评测归档">评测归档</h2>
+<p><a href="https://github.com/gentle1999/MolGR/releases/tag/v0.1.12">MolGR v0.1.12</a> 附有<a href="https://github.com/gentle1999/MolGR/releases/download/v0.1.12/molgr-benchmark-f7f8aa007957bd467218062aad5455ae93db9be3.zip">七库逐例归档</a>。ZIP 文件名中的提交号标识受测发行版，包内 <code>deployment/project/</code> 保存实际运行的脚本和依赖锁文件。</p>
+<p>在仓库根目录用 Python ≥3.10 运行<a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/scripts/archive_benchmark.py">归档脚本</a>。<code>run</code> 下需保留服务器的 <code>deployment/</code>、<code>results/</code>、审计表、图表和工作簿，<code>case-stores/</code> 指向六份原始输入库。脚本核对文档数字、解压并复算结果，验证通过后将 ZIP 和同名 SHA-256 文件写入 <code>.local/exports/</code>。</p>
+<div class="highlight"><pre><span></span><code><span class="nv">run</span><span class="o">=</span>.local/reports/unified-20261213
+python3<span class="w"> </span>scripts/archive_benchmark.py<span class="w"> </span>--run<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$run</span><span class="s2">&quot;</span><span class="w"> </span>--cases<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$run</span><span class="s2">/case-stores&quot;</span>
+</code></pre></div>
+<h3 id="为后续版本暂存新归档">为后续版本暂存新归档</h3>
+<p>按<a href="../../benchmarks/dataset_xyz_benchmark/index.html">复现指南</a>核验新归档，将 <code>tested_tag</code> 设为受测版本的标签。</p>
+<div class="highlight"><pre><span></span><code><span class="nv">commit</span><span class="o">=</span><span class="k">$(</span>git<span class="w"> </span>rev-parse<span class="w"> </span><span class="s2">&quot;</span><span class="si">${</span><span class="nv">tested_tag</span><span class="p">:?</span><span class="si">}</span><span class="s2">^{}&quot;</span><span class="k">)</span>
 <span class="nv">out</span><span class="o">=</span>.local/exports
-<span class="o">(</span><span class="nb">cd</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$out</span><span class="s2">&quot;</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sha256sum<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;molgr-benchmark-</span><span class="nv">$commit</span><span class="s2">.zip.sha256&quot;</span><span class="o">)</span>
-gh<span class="w"> </span>release<span class="w"> </span>create<span class="w"> </span>benchmark-next<span class="w"> </span>--draft<span class="w"> </span>--title<span class="w"> </span><span class="s2">&quot;Frozen benchmark&quot;</span><span class="w"> </span>--notes<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$commit</span><span class="s2">&quot;</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span><span class="s2">&quot;</span><span class="nv">$out</span><span class="s2">/molgr-benchmark-</span><span class="nv">$commit</span><span class="s2">.zip&quot;</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$out</span><span class="s2">/molgr-benchmark-</span><span class="nv">$commit</span><span class="s2">.zip.sha256&quot;</span>
+<span class="nv">asset</span><span class="o">=</span><span class="s2">&quot;molgr-benchmark-</span><span class="nv">$commit</span><span class="s2">.zip&quot;</span>
+<span class="o">(</span><span class="nb">cd</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$out</span><span class="s2">&quot;</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sha256sum<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$asset</span><span class="s2">.sha256&quot;</span><span class="o">)</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>gh<span class="w"> </span>release<span class="w"> </span>create<span class="w"> </span>benchmark-next<span class="w"> </span>--draft<span class="w"> </span>--title<span class="w"> </span><span class="s2">&quot;Frozen benchmark&quot;</span><span class="w"> </span>--notes<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$commit</span><span class="s2">&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s2">&quot;</span><span class="nv">$out</span><span class="s2">/</span><span class="nv">$asset</span><span class="s2">&quot;</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$out</span><span class="s2">/</span><span class="nv">$asset</span><span class="s2">.sha256&quot;</span>
 </code></pre></div>
-<p>发布流程在下一个正式 Release 校验并上传这两个文件，成功后重命名暂存草稿。草稿中的附件在正式发布前仅对具有仓库写权限的用户可见。</p>
-<p>更早的七方法单图评测使用下列导出命令。将 <code>commit</code>、<code>cases</code> 和 <code>results</code> 设为对应版本和运行目录。</p>
-<div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>benchmarks.dataset_xyz_benchmark.freeze<span class="w"> </span>--commit<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$commit</span><span class="s2">&quot;</span><span class="w"> </span>--out<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$out</span><span class="s2">&quot;</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--dataset<span class="w"> </span>geom-qm9<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$cases</span><span class="s2">/qm9.sqlite&quot;</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$results</span><span class="s2">/geom-qm9&quot;</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--dataset<span class="w"> </span>geom-drugs<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$cases</span><span class="s2">/drugs.sqlite&quot;</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$results</span><span class="s2">/geom-drugs&quot;</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--dataset<span class="w"> </span>borylxat<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$cases</span><span class="s2">/borylxat.sqlite&quot;</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$results</span><span class="s2">/borylxat&quot;</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--dataset<span class="w"> </span>tmqmg-corrected<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$cases</span><span class="s2">/tmqmg.sqlite&quot;</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$results</span><span class="s2">/tmqmg-corrected&quot;</span><span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--dataset<span class="w"> </span>bde<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$cases</span><span class="s2">/bde.sqlite&quot;</span><span class="w"> </span><span class="s2">&quot;</span><span class="nv">$results</span><span class="s2">/bde&quot;</span>
-</code></pre></div>
+<p>正式发布工作流会校验并上传两个附件，成功后重命名暂存草稿。</p>
 
 
 

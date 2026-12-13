@@ -891,6 +891,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software manifest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../benchmarks/index.html" class="md-nav__link">
         
   
@@ -1472,10 +1500,9 @@
 
 
 <h1 id="smiles-round-trip-validation">SMILES round-trip validation</h1>
-<p>Set <code>config.interface.require_smiles_roundtrip = True</code> to have MolGR write each reconstructed graph to SMILES and read it back with the installed RDKit. The check uses the writer’s atom mapping to verify explicit hydrogens, bond orders, and dative bond directions. <a href="../zh-CN/docs/smiles-roundtrip.html">简体中文</a></p>
-<p><strong>New in 0.1.11</strong> · <code>mol_from_smiles</code> and <code>validate_smiles_roundtrip</code>.</p>
+<p>Set <code>config.interface.require_smiles_roundtrip = True</code> to write and reread each graph with the installed RDKit. The writer’s atom mapping identifies explicit hydrogens, bond orders and dative bond directions for comparison. <a href="../zh-CN/docs/smiles-roundtrip.html">简体中文</a></p>
 <h2 id="write-and-read-a-graph">Write and read a graph</h2>
-<p><code>validate_smiles_roundtrip(mol)</code> returns the validated SMILES string. <code>mol_from_smiles(text)</code> reads it into an RDKit molecule. In this example, the two hydrogen atoms in water are separate nodes. Reading it back gives three atoms.</p>
+<p><code>validate_smiles_roundtrip(mol)</code> returns a validated SMILES string. <code>mol_from_smiles(text)</code> reads it into an RDKit molecule.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">molgr</span><span class="w"> </span><span class="kn">import</span> <span class="n">mol_from_smiles</span><span class="p">,</span> <span class="n">validate_smiles_roundtrip</span>
 
 <span class="n">water</span> <span class="o">=</span> <span class="n">mol_from_smiles</span><span class="p">(</span><span class="s2">&quot;[H]O[H]&quot;</span><span class="p">)</span>
@@ -1483,7 +1510,7 @@
 <span class="n">restored</span> <span class="o">=</span> <span class="n">mol_from_smiles</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">restored</span><span class="o">.</span><span class="n">GetNumAtoms</span><span class="p">(),</span> <span class="n">restored</span><span class="o">.</span><span class="n">GetNumBonds</span><span class="p">())</span>  <span class="c1"># 3 2</span>
 </code></pre></div>
-<p>MolGR’s reconstructed graphs already contain all hydrogen atoms. Other RDKit inputs must also have separate hydrogen nodes. Expand implicit hydrogens such as those in <code>O</code> and atom-level hydrogen counts such as the H in <code>[NH]</code> before validation.</p>
+<p>MolGR already returns explicit hydrogen nodes. For other molecules, expand implicit hydrogens (as in <code>O</code>) and atom-level hydrogen counts (as in <code>[NH]</code>) into separate nodes first.</p>
 <h2 id="choose-a-bond-and-stereo-representation">Choose a bond and stereo representation</h2>
 <table>
 <thead>
@@ -1511,7 +1538,7 @@
 </tr>
 </tbody>
 </table>
-<p>The reconstruction argument <code>make_stereochemistry=True</code> assigns stereo labels from the original coordinates. To check their recovery through SMILES, call <code>validate_smiles_roundtrip(mol, check_stereochemistry=True)</code>.</p>
+<p><code>make_stereochemistry=True</code> assigns stereo labels from coordinates. Use <code>validate_smiles_roundtrip(mol, check_stereochemistry=True)</code> to check that they survive serialization.</p>
 <h2 id="what-survives-the-round-trip">What survives the round trip?</h2>
 <table>
 <thead>
@@ -1535,14 +1562,20 @@
 </tr>
 </tbody>
 </table>
-<p>A changed bond order affects a round-trip check even if the resulting drawing is resonance-equivalent. For graphs from independent sources, use <a href="evaluator-contract.html">graph equivalence</a>.</p>
+<p>Changed bond orders affect validation even for resonance equivalents. Use <a href="evaluator-contract.html">graph equivalence</a> for independently sourced graphs.</p>
 <details class="rule">
 <summary>Why can a metal contact appear as an ordinary bond?</summary>
-<p>For certain metal acceptors, MolGR uses the installed RDKit valence tables to choose a representation that passes valence checks. For example, converting a donor→metal dative single bond to an ordinary single bond increases the donor’s formal charge by one and decreases the metal’s by one. Total charge is conserved. The check validates this final representation. <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/tests/test_smiles_roundtrip.py">Coordination and readback tests</a></p>
+<p>To satisfy RDKit valence rules, MolGR converts some donor→metal bonds to single bonds. The donor formal charge increases by one and the metal charge decreases by one, preserving total charge. Validation uses the converted graph. <a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/tests/test_smiles_roundtrip.py">Regression tests</a></p>
 </details>
 <h2 id="diagnose-a-failure">Diagnose a failure</h2>
-<p>Direct reader and validator calls raise <code>molgr.SmilesRoundtripError</code>. Use <code>str(error)</code> for the reason. For a changed atom field, <code>error.details</code> can include the one-based source atom ID, field name, and before and after values.</p>
-<p>With automatic validation enabled and the default single-graph failure policy, <code>ReconstructionError.diagnostics</code> reports code <code>SMILES_ROUNDTRIP_FAILED</code> at stage <code>rdkit.smiles_roundtrip</code>. The ranked interface skips graphs that fail validation and continues to the next candidate. Batch processing records diagnostics in the failed item’s <code>status</code> and continues. Inspect any <code>suspicious_fallback</code> graph separately. <a href="reference/api.html#diagnostics-and-failure-policy">Reconstruction API</a> · <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/src/molgr/utils/smiles.py">Reader and validator</a></p>
+<p>Direct read or validation failures raise <code>molgr.SmilesRoundtripError</code>. <code>str(error)</code> gives the cause. For changed atom fields, <code>error.details</code> may include the one-based source index, field name and both values.</p>
+<p>Automatic validation uses these defaults.</p>
+<ul>
+<li>Single-graph calls report <code>SMILES_ROUNDTRIP_FAILED</code> at <code>rdkit.smiles_roundtrip</code> through <code>ReconstructionError.diagnostics</code>.</li>
+<li>Ranked calls skip rejected graphs and continue.</li>
+<li>Batch calls record diagnostics in <code>status</code> and continue with the next request.</li>
+</ul>
+<p>Review <code>suspicious_fallback</code> graphs separately. <a href="reference/api.html#diagnostics-and-failure-policy">Reconstruction API</a> · <a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/src/molgr/utils/smiles.py">Implementation</a></p>
 
 
 

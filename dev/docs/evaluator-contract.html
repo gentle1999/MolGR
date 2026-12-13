@@ -891,6 +891,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software manifest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../benchmarks/index.html" class="md-nav__link">
         
   
@@ -1450,9 +1478,9 @@
 
 
 <h1 id="molecular-graph-equivalence">Molecular graph equivalence</h1>
-<p>Use <code>evaluate_equivalence(mol1, mol2)</code> to compare two RDKit graphs. It looks for an atom mapping consistent with connectivity, formal charge, and electron assignments. Supported resonance moves can establish equivalence between different drawings. <a href="../zh-CN/docs/evaluator-contract.html">简体中文</a></p>
+<p><code>evaluate_equivalence(mol1, mol2)</code> maps atoms between two RDKit molecules and compares connectivity, formal charges and electron assignments, allowing supported resonance moves. <a href="../zh-CN/docs/evaluator-contract.html">简体中文</a></p>
 <h2 id="read-a-decision">Read a decision</h2>
-<p>These acetamide structures keep the same atoms and hydrogen attachments. The double bond and formal charges change position.</p>
+<p>These acetamide resonance forms share hydrogen attachments but differ in double-bond and formal-charge placement.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">rdkit</span><span class="w"> </span><span class="kn">import</span> <span class="n">Chem</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">molgr.utils.equivalence</span><span class="w"> </span><span class="kn">import</span> <span class="n">evaluate_equivalence</span>
 
@@ -1487,9 +1515,9 @@
 </tr>
 </tbody>
 </table>
-<p><code>check_equivalence(...)</code> returns <code>(bool, result)</code>. Both a mismatch and an inconclusive comparison return <code>False</code>. Store <code>result.decision</code> to count these separately in benchmarks.</p>
+<p><code>check_equivalence(...)</code> returns <code>(bool, result)</code>. Both mismatch and inconclusive results give <code>False</code>. Use <code>result.decision</code> to distinguish them.</p>
 <h2 id="coordination-and-stereochemistry">Coordination and stereochemistry</h2>
-<p>By default, comparison ignores metal-incident edges and stereo labels. To compare coordination environments, request metal connectivity explicitly. These inputs differ by one N→Cu contact.</p>
+<p>By default, comparison ignores edges incident to metals and all stereo labels. The two graphs differ only by an N→Cu bond.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">rdkit</span><span class="w"> </span><span class="kn">import</span> <span class="n">Chem</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">molgr.utils.equivalence</span><span class="w"> </span><span class="kn">import</span> <span class="n">evaluate_equivalence</span>
 
@@ -1520,13 +1548,13 @@
 </tr>
 </tbody>
 </table>
-<p>The evaluator reads assigned labels. It supports tetrahedral, double-bond, square-planar, trigonal-bipyramidal, and octahedral stereochemistry. Ignoring metal edges also skips labels that depend on those edges. Isotopes, metal elements, and normalized metal formal states still enter comparison.</p>
+<p>The evaluator reads existing tetrahedral, double-bond, square-planar, trigonal-bipyramidal and octahedral labels without inferring them from coordinates. Ignoring metal edges skips dependent labels. Isotopes, metal elements and normalized metal states still count.</p>
 <details class="rule">
 <summary>Do different radical counts prove a mismatch?</summary>
-<p>RDKit can infer radicals on low-valence atoms, while MolGR can explicitly label unpaired electrons. The evaluator distinguishes an explicit zero from a missing annotation. For supported carbene and metal Lewis forms, it normalizes local bonds and electron assignments before comparing labels under a mapping. Fragment radical totals alone do not establish a mismatch.</p>
+<p>RDKit can infer radical counts for low-valent atoms. MolGR can label unpaired electrons explicitly. Missing labels are unknown. Only shared labels are compared, after normalizing supported carbene and metal representations under the atom mapping. Fragment radical totals alone cannot establish a mismatch.</p>
 </details>
 <h2 id="resonance-and-search-budgets">Resonance and search budgets</h2>
-<p>Resonance moves change local bond orders, charges, and radical positions while fixing the atomic skeleton and hydrogen attachments. This covers amide resonance. Tautomerization that moves hydrogen between atoms is outside these rules. Preserve the <code>inconclusive</code> result when the search exhausts its budget without a witness.</p>
+<p>Resonance moves change local bond orders, formal charges and radical positions while preserving the skeleton and hydrogen attachments. Hydrogen-transfer tautomerism is outside scope. Unresolved searches return <code>inconclusive</code> when the budget runs out.</p>
 <table>
 <thead>
 <tr>
@@ -1558,17 +1586,17 @@
 </tr>
 </tbody>
 </table>
-<p>The input limit is 4,096 atoms including expanded hydrogens. A direct graph match can return before resonance search.</p>
+<p>Inputs are limited to 4,096 atoms including expanded hydrogens. Direct matches skip resonance search.</p>
 <details class="rule">
 <summary>What evidence supports a decision?</summary>
 <ul>
 <li><code>reason</code> summarizes the decision. <code>invariants</code> records required properties such as total charge and elemental composition. <code>contradictions</code> lists conflicts.</li>
 <li><code>atom_mapping</code> gives the matching right-hand index for each left-hand atom. Indices start at zero after hydrogen expansion. A <code>resonance_witness</code> can show how both sides reach the same electronic state, using left-hand indices for both paths.</li>
-<li><code>bounded_search</code> and <code>native_stats</code> report explored states, mappings, and stopping conditions. Missing electronic labels are unknown. Only labels present on both sides can be compared.</li>
+<li><code>bounded_search</code> and <code>native_stats</code> report attempted states, mappings and stopping reasons.</li>
 </ul>
-<p><a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/src/molgr/utils/equivalence.py">Evaluator interface</a> · <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/tests/test_equivalence_native.py">Tests that verify resonance witnesses</a></p>
+<p><a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/src/molgr/utils/equivalence.py">Evaluator interface</a> · <a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/tests/test_equivalence_native.py">Tests that verify resonance witnesses</a></p>
 </details>
-<p>To check whether one molecule preserves its bonds, explicit hydrogens, and donor direction through serialization, use <a href="smiles-roundtrip.html">SMILES round-trip validation</a>.</p>
+<p>For bond, explicit-hydrogen and dative-direction checks after serialization, see <a href="smiles-roundtrip.html">SMILES round trips</a>.</p>
 
 
 

@@ -993,6 +993,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    评测软件清单
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../benchmarks/index.html" class="md-nav__link">
         
   
@@ -1490,12 +1518,12 @@
 
 <h1 id="molgr-文档">MolGR 文档</h1>
 <p><a href="../../docs/index.html">English</a> · <a href="../index.html">项目首页</a></p>
-<p>从 XYZ 重建分子图需要每个原子（包括氢）的坐标、体系总电荷和自旋多重度。单分子接口返回带原始坐标的 RDKit 分子。下面按使用目的选择入口。</p>
+<p>提供所有原子（含氢）的 XYZ 坐标、总电荷和自旋多重度。MolGR 返回保留原始坐标的 RDKit 分子。</p>
 <p><a id="tutorials--教程"></a></p>
 <h2 id="入门">入门</h2>
 <ul>
-<li><a href="../index.html#快速开始">直接运行 JEGLOA 示例</a>。复制完整坐标，检查 Ru 的形式电荷和二甲硒醚的两条 Se–C 键，查看九种实现在同一结构上的输出。</li>
-<li><a href="tutorials/first-reconstruction.html">完成 338-S 教程</a>。从 XYZ 文件重建 Fe–Pd–Fe 配合物，用 rdkit-dof 绘图，在浏览器中查看它的 24 条配位键。</li>
+<li><a href="../index.html#快速开始">JEGLOA 快速开始</a> · 核对 Ru 形式电荷和两条 Se–C 键，对比十种实现。</li>
+<li><a href="tutorials/first-reconstruction.html">338-S 教程</a> · 从 XYZ 重建 Fe–Pd–Fe 配合物，用 rdkit-dof 绘制 24 条配位键。</li>
 </ul>
 <p><a id="how-to-guides--操作指南"></a></p>
 <h2 id="处理自己的数据">处理自己的数据</h2>
@@ -1523,18 +1551,14 @@
 </table>
 <p><a id="explanation--原理"></a></p>
 <h2 id="理解算法与评测结果">理解算法与评测结果</h2>
-<p><a href="explanation/reconstruction-model.html">重建模型与适用范围</a>说明体系电荷和多重度如何约束金属与配体的电子分配。<a href="architecture/ALGORITHM_ARCHITECTURE.html">算法总览</a>展示从坐标到 RDKit 分子的过程，<a href="architecture/search-rules.html">搜索与排序规则</a>详列搜索何时重试、如何选出候选图。</p>
-<p><a href="benchmarks/results.html">五库结果</a>按化学体系列出匹配率与耗时。<a href="../benchmarks/dataset_xyz_benchmark/index.html">复现指南</a>给出数据准备、评分与逐例核验方法。</p>
+<p><a href="explanation/reconstruction-model.html">重建模型与适用范围</a> · <a href="architecture/ALGORITHM_ARCHITECTURE.html">算法总览</a> · <a href="architecture/search-rules.html">搜索与排序规则</a></p>
+<p><a href="benchmarks/results.html">七库匹配率与耗时</a> · <a href="../benchmarks/dataset_xyz_benchmark/index.html">复现评测</a> · <a href="../benchmarks/versions.html">软件与版本</a></p>
 <p><a id="reference--参考"></a></p>
 <h2 id="查阅接口">查阅接口</h2>
-<ul>
-<li><a href="reference/api.html">重建 API</a>列出函数签名、默认值、返回对象及诊断代码。</li>
-<li><a href="smiles-roundtrip.html">SMILES 往返校验</a>说明显式氢、芳香性和立体标记的处理。</li>
-<li><a href="evaluator-contract.html">图等价判定</a>定义比较规则、搜索预算和三种判定结果。</li>
-</ul>
+<p><a href="reference/api.html">重建 API</a> · <a href="smiles-roundtrip.html">SMILES 往返校验</a> · <a href="evaluator-contract.html">图等价判定</a></p>
 <h2 id="开发与发布">开发与发布</h2>
 <p><a href="development/DEVELOPMENT.html#构建与预览文档站">预览文档站</a> · <a href="development/DEVELOPMENT.html">源码构建与测试</a> · <a href="development/backend-validation.html">后端验证</a> · <a href="assets/index.html">文档插图</a> · <a href="release/DEVELOPMENT_RELEASE_GUIDE.html">发布流程</a></p>
-<p>以上文档对应当前源码。使用已发布版本时，请查阅对应<a href="https://github.com/gentle1999/MolGR/tags">版本标签</a>下的文档。</p>
+<p>文档对应当前源码。已发布版本的文档见<a href="https://github.com/gentle1999/MolGR/tags">对应标签</a>。</p>
 
 
 

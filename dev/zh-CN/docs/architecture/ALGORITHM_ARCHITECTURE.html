@@ -954,6 +954,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    评测软件清单
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../benchmarks/index.html" class="md-nav__link">
         
   
@@ -1407,15 +1435,15 @@
 
 <h1 id="molgr-算法架构">MolGR 算法架构</h1>
 <p><a href="../index.html#explanation--原理">原理</a> · <a href="../../../docs/architecture/ALGORITHM_ARCHITECTURE.html">English</a></p>
-<p>MolGR 从 XYZ 坐标、总电荷和自旋多重度出发，重建一个 RDKit 分子。无金属分子可以直接重建。对于金属配合物，MolGR 先尝试不同的金属电子态，由此算出配体应承担的电荷和未配对电子数，再比较哪些金属态与配体结构最相符。</p>
+<p>MolGR 从 XYZ、总电荷和自旋多重度重建 RDKit 分子。含金属时，先枚举金属态，再按剩余电荷和未配对电子数重建配体。无金属时直接从图 b 开始。</p>
 <p><a href="../../../docs/architecture/ALGORITHM_ARCHITECTURE.svg"><img alt="MolGR 完整架构图。a 展示整体流程，b 展开配体搜索，c 和 d 分别展开 b 中的初始结构准备与共振搜索。" src="../../../docs/architecture/ALGORITHM_ARCHITECTURE.svg" /></a></p>
 <p><a href="../../../docs/architecture/ALGORITHM_ARCHITECTURE.pdf">矢量 PDF</a> · <a href="../../../docs/architecture/ALGORITHM_ARCHITECTURE.png">300 dpi PNG</a> · <a href="../../../docs/architecture/ALGORITHM_ARCHITECTURE.drawio">可编辑 Draw.io</a></p>
 <h2 id="架构总览">架构总览</h2>
 <ul>
-<li><strong>a · 金属态如何选。</strong> 同一层内，如果不同金属态留给配体的电荷和未配对电子数 <code>(q, r)</code> 相同，就共用一次配体搜索。各金属态仍分别与配体候选配对评分，整层评完再选出最佳组合。<a href="search-rules.html#金属候选评分">评分规则</a></li>
-<li><strong>b · 搜索何时停。</strong> 每个配体初始结构独立搜索，保留首个成功层的全部有效候选。各层都无解才沿红线重试。一个初始结构找到结果后，其他初始结构仍继续搜索。<a href="search-rules.html#共振恢复策略">重试顺序</a></li>
-<li><strong>c · b 中的琥珀色步骤。</strong> 准备配体时仍用得到金属坐标。例如，羧酸根的两个氧同样适合带负电且满足几何条件时，优先把负电荷分给更靠近金属的氧。<a href="search-rules.html#无金属准备种子枚举与恢复层">配体准备规则</a></li>
-<li><strong>d · b 中的蓝色步骤。</strong> MolGR 沿共轭键移动电子，尝试不同的键级和电荷分配。去重后，只有符合目标电荷、未配对电子数和局部成键几何的候选才进入排序。</li>
+<li><strong>a · 金属态评分</strong>　同层内配体目标 <code>(q, r)</code> 相同的金属态共用一次配体搜索。每种金属态与配体候选分别评分，整层评完再选最佳组合。<a href="search-rules.html#金属候选评分">评分规则</a></li>
+<li><strong>b · 分层搜索</strong>　各初始结构独立搜索，保留各自首个成功层的全部有效候选。所有层均无解时沿红线重试。<a href="search-rules.html#共振恢复策略">重试顺序</a></li>
+<li><strong>c · 配体准备</strong>　金属坐标可打破平局。例如，羧酸根的两个氧均符合条件时，优先将负电荷分给靠近金属的氧。<a href="search-rules.html#无金属准备种子枚举与恢复层">准备规则</a></li>
+<li><strong>d · 共振搜索</strong>　沿共轭键移动电子并去重。仅对满足电荷、未配对电子数和局部成键几何要求的图排序。</li>
 </ul>
 <p><a href="../explanation/reconstruction-model.html">重建模型与适用范围</a> · <a href="search-rules.html">搜索与排序规则</a> · <a href="../development/backend-validation.html">后端验证</a> · <a href="../assets/index.html#基准测试与算法插图">制图源文件与生成步骤</a></p>
 

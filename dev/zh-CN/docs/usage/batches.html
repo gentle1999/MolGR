@@ -993,6 +993,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    评测软件清单
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../benchmarks/index.html" class="md-nav__link">
         
   
@@ -1487,7 +1515,7 @@
 <p><a href="../index.html">文档目录</a> · <a href="../../../docs/usage/batches.html">English</a></p>
 <p>在已安装 MolGR 的仓库根目录运行以下示例。为每个结构分别提供 XYZ 文本、电荷和自旋多重度。</p>
 <h2 id="批量处理">批量处理</h2>
-<p>迭代器为每个输入返回 <code>(request, molecule, status)</code>。成功时，<code>molecule</code> 是重建的分子，<code>status</code> 为 <code>None</code>。失败时，<code>status</code> 是 <code>ReconstructionDiagnostics</code> 诊断对象，<code>molecule</code> 通常为 <code>None</code>。启用 <code>return_suspicious</code> 后，<code>molecule</code> 也可能是带有待审核标记的分子。</p>
+<p>每项返回 <code>(request, molecule, status)</code>。成功时 <code>status=None</code>。失败时 <code>status</code> 为 <code>ReconstructionDiagnostics</code>，<code>molecule</code> 通常为 <code>None</code>。启用 <code>return_suspicious</code> 后也可能返回待审核的分子。</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rdkit</span><span class="w"> </span><span class="kn">import</span> <span class="n">Chem</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">molgr</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReconstructionBatchRequest</span><span class="p">,</span> <span class="n">iter_xyz_to_rdmol_batch</span>
@@ -1510,13 +1538,13 @@
     <span class="nb">print</span><span class="p">(</span><span class="n">Chem</span><span class="o">.</span><span class="n">MolToSmiles</span><span class="p">(</span><span class="n">molecule</span><span class="p">))</span>
 </code></pre></div>
 <ul>
-<li>默认按完成顺序返回；<code>ordered=True</code> 保持输入顺序，<code>raise_on_error=True</code> 在单项失败时抛出异常并停止迭代。</li>
-<li><code>max_workers=None</code> 按配置选择原生 worker 数量，<code>queue_size=16</code> 控制结果队列。多个 worker 会关闭单分子内部并行，避免嵌套线程池。Python 后端保持串行，<code>max_workers</code> 只接受 <code>None</code> 或 <code>1</code>。</li>
-<li><strong>结果流式返回，但输入会先全部转为列表。</strong> 支持有限生成器；大数据集应分块提交。<code>queue_size</code> 不限制输入占用的内存。</li>
-<li>Windows 默认使用一个原生线程。未经本地工作负载验证，请保持该默认值，并使用 <code>max_workers=None</code> 或 <code>1</code>；Open Babel 并发重建可能触发原生 access violation。</li>
+<li>默认按完成顺序返回。<code>ordered=True</code> 保持输入顺序，<code>raise_on_error=True</code> 遇单项失败即抛出异常并停止。</li>
+<li><code>max_workers=None</code> 使用配置的原生线程数。多线程批处理关闭单分子内部并行。Python 后端串行运行，仅接受 <code>None</code> 或 <code>1</code>。</li>
+<li><strong>输入会先全部转为列表</strong>，仅传入有限序列或有限生成器。<code>queue_size=16</code> 只限制结果队列。</li>
+<li>Windows 建议保留 <code>max_workers=None</code> 或 <code>1</code>。Open Babel 并发重建可能触发访问冲突。</li>
 </ul>
 <h3 id="限制每批输入数量">限制每批输入数量</h3>
-<p>处理大型有限输入时，可以逐块读取请求。下面的循环每批最多提交 256 条，并在失败时保留对应的请求。</p>
+<p>每批最多提交 256 条请求，将失败项写入 CSV。</p>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">itertools</span><span class="w"> </span><span class="kn">import</span> <span class="n">islice</span>
 
@@ -1535,7 +1563,7 @@
                 <span class="n">writer</span><span class="o">.</span><span class="n">writerow</span><span class="p">([</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span> <span class="n">status</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">status</span><span class="o">.</span><span class="n">code</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">status</span><span class="o">.</span><span class="n">message</span><span class="p">])</span>
 </code></pre></div>
 <h2 id="批量获取每个结构的前-k-个候选">批量获取每个结构的前 k 个候选</h2>
-<p>使用 <code>iter_xyz_to_rdmol_candidates_batch</code>，为每个请求取得按 MolGR 判据排序的 RDKit 分子列表。下面的批次同时包含铜配合物和氯离子。</p>
+<p><code>iter_xyz_to_rdmol_candidates_batch</code> 为每个请求返回按名次排列的候选列表。</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">molgr</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReconstructionBatchRequest</span><span class="p">,</span> <span class="n">iter_xyz_to_rdmol_candidates_batch</span>
 
 <span class="n">cucl2</span> <span class="o">=</span> <span class="s2">&quot;3</span><span class="se">\n</span><span class="s2">CuCl2</span><span class="se">\n</span><span class="s2">Cl -2 0 0</span><span class="se">\n</span><span class="s2">Cu 0 0 0</span><span class="se">\n</span><span class="s2">Cl 2 0 0</span><span class="se">\n</span><span class="s2">&quot;</span>
@@ -1552,11 +1580,11 @@
         <span class="k">continue</span>
     <span class="nb">print</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">))</span>
 </code></pre></div>
-<p>预期输出为 <code>CuCl2 2</code> 和 <code>Cl 1</code>。每个结构独立计数，重复或未通过后处理的图会跳过。有些结构只有一个有效候选。若一张有效图都没有，返回空列表和该请求的诊断。</p>
-<p>默认使用 C++ 工作池并行搜索各帧的候选池。取出一帧时逐名完成排序、RDKit 后处理和去重，凑满 <code>top_k</code> 或候选耗尽后交付整帧列表。上例中的 <code>ordered=True</code> 控制帧的返回顺序。需要逐名诊断时，传入 <code>return_score_details=True</code>，按 <code>for mol, details in candidates</code> 解包。</p>
+<p>输出为 <code>CuCl2 2</code> 和 <code>Cl 1</code>。每帧只计通过后处理的不同图。无有效图时返回空列表和诊断。</p>
+<p>C++ 默认并行搜索各帧，取出时逐名排序、后处理并去重，满 <code>top_k</code> 或候选耗尽即返回整帧。<code>ordered=True</code> 只控制帧序。启用 <code>return_score_details=True</code> 后用 <code>for mol, details in candidates</code> 读取评分。</p>
 <h2 id="多进程并行">多进程并行</h2>
-<p>Windows 下 <code>config.cpp_backend.max_threads</code> 默认为 <code>1</code>，并非强制上限；显式传入批处理 <code>max_workers</code> 会优先于该配置。在 Windows、Linux 和 macOS 上，都可以通过多个进程并行处理，同时让每个进程内的 MolGR 保持单线程。</p>
-<p>将以下代码保存为 <code>.py</code> 文件后运行。worker 函数需要定义在模块顶层，创建进程池的代码必须放在 <code>__main__</code> 保护块内。将示例请求替换为实际 XYZ 输入及各自的电荷、多重度。</p>
+<p>Windows 默认 <code>config.cpp_backend.max_threads=1</code>，显式指定的 <code>max_workers</code> 优先。各平台均可用多个进程并行，每个进程只用一个线程。</p>
+<p>将示例保存为 <code>.py</code> 文件。工作函数放在模块顶层，在 <code>__main__</code> 保护块中创建进程池。</p>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">multiprocessing</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mp</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProcessPoolExecutor</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
@@ -1583,7 +1611,11 @@
         <span class="k">for</span> <span class="n">smiles</span> <span class="ow">in</span> <span class="n">pool</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">reconstruct</span><span class="p">,</span> <span class="n">requests</span><span class="p">):</span>
             <span class="nb">print</span><span class="p">(</span><span class="n">smiles</span><span class="p">)</span>
 </code></pre></div>
-<p>示例在子进程中生成 SMILES，再将字符串传回主进程，保留 RDKit 写出的 Pd 方平面立体标记。这里 <code>ProcessPoolExecutor(max_workers=4)</code> 控制的是<strong>进程数</strong>。每个进程一次重建一个分子，并关闭内部并行。如果在 worker 中改用 <code>iter_xyz_to_rdmol_batch()</code>，也应显式设置其 <code>max_workers=1</code>。使用 <code>spawn</code> 让每个进程独立初始化 MolGR/Open Babel 状态；MolGR 会拒绝在初始化后通过 fork 创建的子进程中继续调用。<code>pool.map()</code> 按输入顺序返回结果，并向调用方传播重建异常。</p>
+<ul>
+<li><code>ProcessPoolExecutor(max_workers=4)</code> 启动最多四个单线程进程。若进程内调用 <code>iter_xyz_to_rdmol_batch()</code>，设 <code>max_workers=1</code>。</li>
+<li>用 <code>spawn</code> 独立初始化 MolGR 和 Open Babel。初始化后再 <code>fork</code>，子进程调用 MolGR 会触发 <code>RuntimeError</code>。</li>
+<li>子进程写出 SMILES，保留 Pd 的平面四方立体标记。<code>pool.map()</code> 按输入顺序返回结果并传播异常。</li>
+</ul>
 
 
 

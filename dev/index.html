@@ -521,6 +521,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Benchmarks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#three-singlet-only-datasets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Three singlet-only datasets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#four-datasets-containing-non-singlets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Four datasets containing non-singlets
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -982,6 +1010,34 @@
     
   
     Reproduction guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software manifest
   
 
     
@@ -1464,6 +1520,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Benchmarks">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#three-singlet-only-datasets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Three singlet-only datasets
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#four-datasets-containing-non-singlets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Four datasets containing non-singlets
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1521,7 +1605,7 @@
 <img alt="Typing" src="https://img.shields.io/badge/typing-PEP%20561%20typed-2F74C0" />
 <img alt="Languages" src="https://img.shields.io/badge/languages-Python%20%7C%20C%2B%2B-00599C" />
 <img alt="Ruff" src="https://img.shields.io/badge/lint%20%26%20format-Ruff-D7FF64?logo=ruff&amp;logoColor=261230" />
-<a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--2.0-blue.svg" /></a></p>
+<a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--2.0-blue.svg" /></a></p>
 <p><a href="zh-CN/index.html">简体中文</a> · <a href="docs/index.html">Documentation</a> · <a href="#quickstart">Quickstart</a> · <a href="docs/tutorials/first-reconstruction.html">Examples</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#citation">Citation</a></p>
 <h2 id="overview">Overview</h2>
 <p>MolGR infers initial connectivity from interatomic distances and covalent radii, then assigns initial bond orders using local geometry and functional group patterns. Starting from this graph, MolGR adjusts bond orders, formal charges, and unpaired electron assignments and explores resonance forms along conjugated systems to generate and screen candidate molecular graphs. For metal complexes, it scores each candidate metal electronic state together with its corresponding ligand structures.</p>
@@ -1566,11 +1650,17 @@
 Se-C bonds: 2
 </code></pre></div>
 <p><img alt="The JEGLOA reference structure is on the left and the reconstruction results for each method are on the right." src="docs/assets/jegloa-grid.svg" /></p>
-<p>Coordinates are from tmQMg (Kneiding et al.). The reference is the JEGLOA Lewis graph in tmQMg-Corrected v2026-11-23. <a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md">JEGLOA reference and structural evidence</a> · <a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md">Data credits and licenses</a> · <a href="benchmarks/dataset_xyz_benchmark/index.html">Benchmark settings</a></p>
+<p>Coordinates are from tmQMg (Kneiding et al.). The reference is the JEGLOA Lewis graph in tmQMg-Corrected. <a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md">JEGLOA reference and structural evidence</a> · <a href="https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md">Data credits and licenses</a> · <a href="benchmarks/dataset_xyz_benchmark/index.html">Benchmark settings</a></p>
 <h2 id="benchmarks">Benchmarks</h2>
-<p><a href="docs/assets/benchmark.svg"><img alt="Top-k reference-graph match rates, reconstruction outcomes and end-to-end times for nine implementations across five datasets" src="docs/assets/benchmark.svg" /></a></p>
-<p>Across five datasets (560,384 eligible structures), MolGR C++ matched the reference graph for 99.668% of inputs at Top-1 and 99.715% at Top-10. Top-k counts each input once if any of its first <em>k</em> candidates matches. The denominator includes every eligible input. The outcome bar counts a match among the returned candidates as Match, a reconstruction timeout with no candidate as Timeout, and all other inputs as No match. A dash at Top-3, Top-5 or Top-10 marks a single-graph interface.</p>
-<p>P50, P95 and the box plots include every call with a recorded reconstruction time, including calls that returned no graph. Reconstruction timeouts count as 10,000 ms. Reference scoring is timed separately. Bold method names identify the two MolGR backends. Within each dataset and in the pooled results, the highest unrounded match rate in each Top-k column is bold and underlined, including ties. <a href="docs/benchmarks/results.html">Benchmark results and scoring details</a> · <a href="benchmarks/index.html#available-methods">Methods and upstream projects</a></p>
+<p>Ten implementations processed 566,800 structures across seven datasets. Of these, 566,540 had verified reference graphs. Each dataset stays together, so a dataset with even one non-singlet appears in the second group with all its singlets.</p>
+<h3 id="three-singlet-only-datasets">Three singlet-only datasets</h3>
+<p>MolGR C++ matched 99.212% of the 305,027 references at Top-1 and 99.709% at Top-10.</p>
+<p><a href="docs/assets/benchmark-singlets.svg"><img alt="Match rates, outcomes and reconstruction times for GEOM-QM9, GEOM-Drugs and tmQMg-Corrected" src="docs/assets/benchmark-singlets.svg" /></a></p>
+<h3 id="four-datasets-containing-non-singlets">Four datasets containing non-singlets</h3>
+<p>MolGR C++ matched 99.520% of the 261,513 verified references at Top-1 and 99.577% at Top-10. Timings include all 261,773 inputs.</p>
+<p><a href="docs/assets/benchmark-nonsinglets.svg"><img alt="Match rates, outcomes and reconstruction times for BorylXAT-DB, BDE, Octa-MK and Duan" src="docs/assets/benchmark-nonsinglets.svg" /></a></p>
+<p>Top-<em>k</em> counts an input once if any of the first <em>k</em> candidates matches. A dash marks a single-graph interface. Each panel highlights the best Top-1 result. A higher-cutoff column earns a highlight only if its best result exceeds that Top-1 score. All ties at a highlighted value are marked. On GEOM-QM9, only TMC-LewisGen’s Top-1 qualifies.</p>
+<p><a href="docs/benchmarks/results.html">Benchmark results and scoring details</a> · <a href="benchmarks/index.html#available-methods">Methods and upstream projects</a></p>
 <h2 id="documentation">Documentation</h2>
 <ul>
 <li><a href="docs/tutorials/first-reconstruction.html">Start</a> — render the Fe–Pd–Fe complex with rdkit-dof and inspect its coordination bonds.</li>

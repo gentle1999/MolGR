@@ -993,6 +993,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software manifest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../benchmarks/index.html" class="md-nav__link">
         
   
@@ -1487,7 +1515,7 @@
 <p><a href="../index.html">Documentation</a> · <a href="../../zh-CN/docs/usage/batches.html">简体中文</a></p>
 <p>Run these examples from a MolGR checkout with the package installed. Give each structure its own XYZ text, charge and multiplicity.</p>
 <h2 id="batch-processing">Batch processing</h2>
-<p>The iterator yields <code>(request, molecule, status)</code> for each input. On success, <code>molecule</code> holds the reconstructed graph and <code>status</code> is <code>None</code>. On failure, <code>status</code> holds a <code>ReconstructionDiagnostics</code> object. The molecule field is normally <code>None</code>, but can hold a graph marked for review when <code>return_suspicious</code> is enabled.</p>
+<p>Each item yields <code>(request, molecule, status)</code>. Success sets <code>status=None</code>. Failure returns <code>ReconstructionDiagnostics</code> in <code>status</code> and usually <code>None</code> in <code>molecule</code>. With <code>return_suspicious</code>, a flagged molecule may be returned for review.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rdkit</span><span class="w"> </span><span class="kn">import</span> <span class="n">Chem</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">molgr</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReconstructionBatchRequest</span><span class="p">,</span> <span class="n">iter_xyz_to_rdmol_batch</span>
@@ -1510,13 +1538,13 @@
     <span class="nb">print</span><span class="p">(</span><span class="n">Chem</span><span class="o">.</span><span class="n">MolToSmiles</span><span class="p">(</span><span class="n">molecule</span><span class="p">))</span>
 </code></pre></div>
 <ul>
-<li>Results default to completion order. Set <code>ordered=True</code> to preserve input order, or <code>raise_on_error=True</code> to stop iteration on an item failure.</li>
-<li><code>max_workers=None</code> selects the native worker count from the configuration; <code>queue_size=16</code> controls the result queue. Multi-worker batches disable per-molecule parallelism to avoid nested worker pools. The Python backend is serial and accepts only <code>max_workers=None</code> or <code>1</code>.</li>
-<li><strong>Results stream, but inputs are materialized before scheduling.</strong> A generator is accepted only if finite; large datasets should be split into bounded chunks. <code>queue_size</code> does not limit input memory.</li>
-<li>Windows defaults to one native thread. Keep that default, including <code>max_workers=None</code> or <code>1</code>, unless the workload has been validated locally; concurrent Open Babel reconstruction can cause native access violations.</li>
+<li>Results arrive in completion order. Set <code>ordered=True</code> for input order or <code>raise_on_error=True</code> to raise and stop on failure.</li>
+<li><code>max_workers=None</code> uses the configured native thread count. Multiple workers disable parallelism within a molecule. The serial Python backend accepts only <code>None</code> or <code>1</code>.</li>
+<li><strong>Inputs are materialized as a list.</strong> Use finite sequences or generators. <code>queue_size=16</code> limits only the result queue.</li>
+<li>On Windows, keep <code>max_workers=None</code> or <code>1</code> unless tested locally. Concurrent Open Babel calls may trigger access violations.</li>
 </ul>
 <h3 id="bound-the-input-size">Bound the input size</h3>
-<p>For a large finite input, consume requests in chunks. The following loop keeps at most 256 input requests in each batch and reports the original request with each failure.</p>
+<p>Submit up to 256 requests at a time and log failures to CSV.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">itertools</span><span class="w"> </span><span class="kn">import</span> <span class="n">islice</span>
 
@@ -1535,7 +1563,7 @@
                 <span class="n">writer</span><span class="o">.</span><span class="n">writerow</span><span class="p">([</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span> <span class="n">status</span><span class="o">.</span><span class="n">stage</span><span class="p">,</span> <span class="n">status</span><span class="o">.</span><span class="n">code</span><span class="o">.</span><span class="n">value</span><span class="p">,</span> <span class="n">status</span><span class="o">.</span><span class="n">message</span><span class="p">])</span>
 </code></pre></div>
 <h2 id="get-the-top-k-candidates-for-each-structure">Get the top k candidates for each structure</h2>
-<p>Use <code>iter_xyz_to_rdmol_candidates_batch</code> to obtain a list of RDKit molecules in MolGR rank order for each request. This batch includes a copper complex and a chloride ion.</p>
+<p><code>iter_xyz_to_rdmol_candidates_batch</code> returns a ranked list for each request.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">molgr</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReconstructionBatchRequest</span><span class="p">,</span> <span class="n">iter_xyz_to_rdmol_candidates_batch</span>
 
 <span class="n">cucl2</span> <span class="o">=</span> <span class="s2">&quot;3</span><span class="se">\n</span><span class="s2">CuCl2</span><span class="se">\n</span><span class="s2">Cl -2 0 0</span><span class="se">\n</span><span class="s2">Cu 0 0 0</span><span class="se">\n</span><span class="s2">Cl 2 0 0</span><span class="se">\n</span><span class="s2">&quot;</span>
@@ -1552,11 +1580,11 @@
         <span class="k">continue</span>
     <span class="nb">print</span><span class="p">(</span><span class="n">request</span><span class="o">.</span><span class="n">request_id</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">candidates</span><span class="p">))</span>
 </code></pre></div>
-<p>The example prints <code>CuCl2 2</code> and <code>Cl 1</code>. Each frame has its own limit. Duplicate or rejected graphs are skipped, so a frame can have fewer than k candidates. If a frame yields no valid graph, its list is empty and its status carries the diagnostic.</p>
-<p>The default C++ worker pool searches frames in parallel. As each frame is consumed, ranks are advanced, finalized in RDKit and deduplicated until the list reaches <code>top_k</code> or the pool is exhausted. Here <code>ordered=True</code> controls frame order. For per-rank diagnostics, pass <code>return_score_details=True</code> and unpack <code>for mol, details in candidates</code>.</p>
+<p>The output is <code>CuCl2 2</code> and <code>Cl 1</code>. Only distinct graphs passing post-processing count. A frame with no valid graphs returns an empty list and diagnostics.</p>
+<p>C++ searches frames in parallel. On retrieval, it ranks, finalizes and deduplicates graphs until <code>top_k</code> is reached or the pool is exhausted. <code>ordered=True</code> controls frame order only. With <code>return_score_details=True</code>, unpack scores using <code>for mol, details in candidates</code>.</p>
 <h2 id="process-based-parallelism">Process-based parallelism</h2>
-<p>Windows sets <code>config.cpp_backend.max_threads=1</code> by default; this is not a mandatory cap. Explicit batch <code>max_workers</code> takes precedence over that configuration. For parallel processing on Windows, Linux, or macOS, use multiple processes with one MolGR thread per process.</p>
-<p>Save the following as a <code>.py</code> file and run it as a script. The worker function must be defined at module scope, and process creation must be inside the <code>__main__</code> guard. Replace the sample requests with your XYZ inputs and their charges and multiplicities.</p>
+<p>Windows defaults to <code>config.cpp_backend.max_threads=1</code>. An explicit <code>max_workers</code> overrides it. For more concurrency, run several single-threaded processes on any platform.</p>
+<p>Save the example as a <code>.py</code> file. Define workers at module level and create the pool under the <code>__main__</code> guard.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">multiprocessing</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">mp</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProcessPoolExecutor</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
@@ -1583,7 +1611,11 @@
         <span class="k">for</span> <span class="n">smiles</span> <span class="ow">in</span> <span class="n">pool</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">reconstruct</span><span class="p">,</span> <span class="n">requests</span><span class="p">):</span>
             <span class="nb">print</span><span class="p">(</span><span class="n">smiles</span><span class="p">)</span>
 </code></pre></div>
-<p>The worker writes the SMILES before returning it so the parent receives the square-planar Pd label as written by RDKit. Here, <code>ProcessPoolExecutor(max_workers=4)</code> controls the number of <strong>processes</strong>. Each process reconstructs one molecule at a time with internal parallelism disabled. If you call <code>iter_xyz_to_rdmol_batch()</code> inside a worker instead, also set its <code>max_workers=1</code>. Use <code>spawn</code> so each process initializes its own MolGR/Open Babel state; MolGR rejects calls from a child forked after initialization. <code>pool.map()</code> returns results in input order and propagates reconstruction errors.</p>
+<ul>
+<li><code>ProcessPoolExecutor(max_workers=4)</code> runs up to four single-threaded processes. Set <code>max_workers=1</code> for <code>iter_xyz_to_rdmol_batch()</code> inside a worker.</li>
+<li>Use <code>spawn</code> to initialize MolGR and Open Babel independently. Calling MolGR in a child forked after initialization raises <code>RuntimeError</code>.</li>
+<li>Workers write SMILES with square-planar Pd stereochemistry. <code>pool.map()</code> returns results in input order and propagates exceptions.</li>
+</ul>
 
 
 
