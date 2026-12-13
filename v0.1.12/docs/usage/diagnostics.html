@@ -906,6 +906,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software manifest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../benchmarks/index.html" class="md-nav__link">
         
   
@@ -1340,7 +1368,7 @@
 
 <h1 id="diagnose-a-failed-reconstruction">Diagnose a failed reconstruction</h1>
 <p><a href="../index.html">Documentation</a> · <a href="../../zh-CN/docs/usage/diagnostics.html">简体中文</a></p>
-<p>Single-molecule reconstruction raises <code>ReconstructionError</code> on invalid input, an unsatisfied reconstruction target, or backend/post-processing failure. Inspect the diagnostic instead of parsing exception text:</p>
+<p>Single-molecule reconstruction raises <code>ReconstructionError</code> on validation, search, backend or post-processing failures. Read the cause from <code>exc.diagnostics</code>.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">molgr</span><span class="w"> </span><span class="kn">import</span> <span class="n">ReconstructionError</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">molgr.interface</span><span class="w"> </span><span class="kn">import</span> <span class="n">xyz_to_rdmol</span>
 
@@ -1354,8 +1382,8 @@
 <div class="highlight"><pre><span></span><code>INVALID_ELECTRONIC_TARGET
 input.electronic_state
 </code></pre></div>
-<p>For the hydrogen example above, the neutral atom has one electron. If the intended target is neutral atomic hydrogen, repeat the call with <code>spin_multiplicity=2</code>. For a failed batch item, inspect its <code>status</code> and retain the corresponding request when retrying.</p>
-<p>For exploratory inspection, <code>config.interface.reconstruction_failure_policy = "return_suspicious"</code> can return Open Babel's initial bond perception after a reconstruction failure. Such a molecule is <strong>untrusted</strong>, carries <code>_MolGRReconstructionStatus="suspicious_fallback"</code>, and must be reviewed; input validation can still raise. In batches, a suspicious molecule retains a non-<code>None</code> status. <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/src/molgr/diagnostics.py">Diagnostic codes and fields</a></p>
+<p>Neutral hydrogen has one electron. Retry with <code>spin_multiplicity=2</code>. For batches, check the failed item’s <code>status</code> and original request first.</p>
+<p>With <code>config.interface.reconstruction_failure_policy = "return_suspicious"</code>, reconstruction failures may return the initial Open Babel graph. Review graphs marked <code>_MolGRReconstructionStatus="suspicious_fallback"</code>. Batch <code>status</code> remains non-<code>None</code>. Invalid input still raises. <a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/src/molgr/diagnostics.py">Diagnostic fields</a></p>
 <p><a href="../reference/api.html#diagnostics-and-failure-policy">Diagnostic codes and failure policy</a></p>
 
 

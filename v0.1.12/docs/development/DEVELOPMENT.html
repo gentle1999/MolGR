@@ -891,6 +891,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software manifest
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../benchmarks/index.html" class="md-nav__link">
         
   
@@ -1473,28 +1501,28 @@
 
 <h1 id="build-and-test">Build and test</h1>
 <h2 id="build-prerequisites">Build prerequisites</h2>
-<p>A source build requires uv, CMake 3.15 or later, a C++17 compiler, and development headers for the selected Python interpreter. The build reads the Open Babel headers and libraries from the installed Python package. See the <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/pyproject.toml">platform-specific build dependencies</a>.</p>
-<p>From the repository root, install the development dependencies, build the editable extension against that environment, and check that Python can load it.</p>
+<p>A source build requires uv, CMake 3.15 or later, a C++17 compiler, and development headers for the selected Python interpreter. The build reads the Open Babel headers and libraries from the installed Python package. See the <a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/pyproject.toml">platform-specific build dependencies</a>.</p>
+<p>From the repository root, install development dependencies, build the editable extension and verify the import.</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>sync<span class="w"> </span>--dev<span class="w"> </span>--no-install-project
 uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.<span class="w"> </span>--no-build-isolation
 uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">&quot;import molgr._core&quot;</span>
 </code></pre></div>
 <p>Repeat the second command after editing C++ or pybind11 code. Run <code>make stubs</code> when binding signatures change.</p>
 <h2 id="run-tests">Run tests</h2>
-<p>Pull requests run all 21 combinations of Linux, macOS, and Windows with Python 3.8 through 3.14. Each combination tests both backends. The standard suite selects representative molecules for SMILES backend parity and covers every recovery class in the metal candidate manifest. The full suite runs these checks on every input and exercises the frozen Python graph-equivalence evaluator. The public graph-equivalence API and both reconstruction backends run in the standard suite. Each PR job publishes a module table in its GitHub Actions summary with case counts, skips, failures and seconds including fixture setup and teardown.</p>
-<p>For routine changes, run the standard GitHub CI checks below. Run <code>uv run --no-sync python -m pytest</code> for the complete suite, including exhaustive fixtures, stress tests, and coverage.</p>
+<p>PRs test Python 3.8–3.14 on Linux, macOS and Windows (21 combinations). Routine checks cover both backends, the public evaluator, representative SMILES and every listed metal recovery mechanism. GitHub Actions reports test counts, skips, failures and times per module, including fixture setup and teardown.</p>
+<p>Use the commands below for routine checks. Run <code>uv run --no-sync python -m pytest</code> for all fixtures, legacy Python evaluator regressions, stress tests and coverage.</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>check<span class="w"> </span>src
 uv<span class="w"> </span>run<span class="w"> </span>ruff<span class="w"> </span>format<span class="w"> </span>--check<span class="w"> </span>src
 uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>python<span class="w"> </span>-m<span class="w"> </span>pytest<span class="w"> </span>--no-cov<span class="w"> </span>-m<span class="w"> </span><span class="s2">&quot;not exhaustive and not stress&quot;</span>
 </code></pre></div>
 <p>For changes to candidate generation, scoring, or parallel execution, see <a href="backend-validation.html">backend validation</a>.</p>
 <h2 id="build-and-preview-the-documentation-site">Build and preview the documentation site</h2>
-<p>From the repository root, run the following command. uv installs the locked documentation dependencies in an isolated Python 3.11 environment. The site uses the existing figures.</p>
+<p>Preview both languages from the repository root in isolated Python 3.11 with locked dependencies and existing figures.</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>--isolated<span class="w"> </span>--locked<span class="w"> </span>--only-group<span class="w"> </span>docs<span class="w"> </span>--python<span class="w"> </span><span class="m">3</span>.11<span class="w"> </span>mkdocs<span class="w"> </span>serve
 </code></pre></div>
-<p>Open the address printed in the terminal. For a new page, add the English file to <code>nav</code> in <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/mkdocs.yml">mkdocs.yml</a> and place its translation alongside it as <code>name.zh-CN.md</code>. Before submitting, run <code>uv run --isolated --locked --only-group docs --python 3.11 mkdocs build --strict</code> to check navigation and links.</p>
+<p>Open the address printed in the terminal. Add English pages to <code>nav</code> in <a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/mkdocs.yml">mkdocs.yml</a> and name translations <code>basename.zh-CN.md</code> in the same directory. Before submitting, run <code>uv run --isolated --locked --only-group docs --python 3.11 mkdocs build --strict</code>.</p>
 <h2 id="publish-the-documentation">Publish the documentation</h2>
-<p>Pull requests targeting <code>main</code> or <code>develop</code> run a strict build of both languages. Use the version selector in the header to switch versions and the language menu to switch languages within a version.</p>
+<p>PRs targeting <code>main</code> or <code>develop</code> build both languages in strict mode. The header menus switch version and language.</p>
 <table>
 <thead>
 <tr>
@@ -1516,19 +1544,20 @@ uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> <
 </tr>
 <tr>
 <td><code>vX.Y.Z/</code></td>
-<td>English and Chinese snapshot from the exact release tag</td>
-<td>Its stable package has been published to PyPI</td>
+<td>English and Chinese documentation for a stable release</td>
+<td>First archived after publication on PyPI</td>
 </tr>
 <tr>
 <td><code>latest/</code></td>
-<td>Highest archived stable version</td>
-<td>A higher stable version is archived</td>
+<td>Redirect to the highest archived stable version</td>
+<td>Tracks that version</td>
 </tr>
 </tbody>
 </table>
-<p>Select <strong>Baseline</strong> in the version menu for the original bilingual documentation. The menu shows the short commit ID. The site’s root <code>versions.json</code> records the full Git SHA in <code>properties.commit</code>. A delayed deployment or retry uses the same original commit.</p>
-<p>The site root opens <code>dev/</code> until the first stable release snapshot, then opens <code>latest/</code>. Cite the baseline API at <code>baseline/docs/reference/api.html</code>. For a stable release, replace <code>baseline</code> with the full tag. Source links point to the commit used for each build. For software releases predating the baseline, see the <a href="https://github.com/gentle1999/MolGR/tags">Git tags</a>.</p>
-<p>For initial setup, select <strong>GitHub Actions</strong> under <strong>Settings → Pages → Build and deployment → Source</strong>. If the <code>github-pages</code> environment restricts deployments, allow <code>main</code> and stable release tags. To retry, open <strong>Actions → Documentation → Run workflow</strong> on <code>main</code>. Leave <code>release_tag</code> empty to refresh development docs, or enter a published stable tag to recover that deployment. Retries reuse the archived snapshot. <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/.github/workflows/docs.yml">Documentation workflow</a></p>
+<p><strong>Baseline</strong> always builds from the original merge commit. The menu shows its short ID. <code>properties.commit</code> in <code>versions.json</code> stores the full SHA. For stable releases, this field identifies the tagged software commit. When documentation is updated separately, <code>properties.docs_commit</code> identifies its source commit.</p>
+<p>The root opens <code>dev/</code> until the first stable snapshot, then <code>latest/</code>. Cite <code>baseline/docs/reference/api.html</code> for the baseline API or replace <code>baseline</code> with the full release tag. Source links point to the build commit. <a href="https://github.com/gentle1999/MolGR/tags">Earlier tags</a></p>
+<p>For initial deployment, select <strong>GitHub Actions</strong> under <strong>Settings → Pages → Build and deployment → Source</strong>. Allow <code>main</code> and stable tags if <code>github-pages</code> restricts deployments.</p>
+<p>To retry, choose <code>main</code> under <strong>Actions → Documentation → Run workflow</strong>. Leave <code>release_tag</code> empty for development docs or supply a published stable tag to restore that version. Retries reuse archived snapshots. <a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/.github/workflows/docs.yml">Workflow</a></p>
 
 
 

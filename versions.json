@@ -22,7 +22,8 @@
       "latest"
     ],
     "properties": {
-      "commit": "f7f8aa007957bd467218062aad5455ae93db9be3"
+      "commit": "f7f8aa007957bd467218062aad5455ae93db9be3",
+      "docs_commit": "6b9d381c722faabdd8c33a13c4883d4176bb3f1c"
     }
   },
   {

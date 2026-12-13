@@ -68,7 +68,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#reconstruction-results-across-five-datasets" class="md-skip">
+        <a href="#reconstruction-results-across-seven-datasets" class="md-skip">
           Skip to content
         </a>
       
@@ -900,10 +900,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#reading-the-figure" class="md-nav__link">
+  <a href="#three-singlet-only-datasets" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Reading the figure
+        Three singlet-only datasets
       
     </span>
   </a>
@@ -911,10 +911,32 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#full-benchmark-asset" class="md-nav__link">
+  <a href="#four-datasets-containing-non-singlets" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Full benchmark asset
+        Four datasets containing non-singlets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reading-the-tables-and-figures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading the tables and figures
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#data-and-reproduction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data and reproduction
       
     </span>
   </a>
@@ -945,6 +967,34 @@
     
   
     Reproduction guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Software manifest
   
 
     
@@ -1386,10 +1436,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#reading-the-figure" class="md-nav__link">
+  <a href="#three-singlet-only-datasets" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Reading the figure
+        Three singlet-only datasets
       
     </span>
   </a>
@@ -1397,10 +1447,32 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#full-benchmark-asset" class="md-nav__link">
+  <a href="#four-datasets-containing-non-singlets" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Full benchmark asset
+        Four datasets containing non-singlets
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reading-the-tables-and-figures" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reading the tables and figures
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#data-and-reproduction" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data and reproduction
       
     </span>
   </a>
@@ -1427,18 +1499,228 @@
   
 
 
-<h1 id="reconstruction-results-across-five-datasets">Reconstruction results across five datasets</h1>
+<h1 id="reconstruction-results-across-seven-datasets">Reconstruction results across seven datasets</h1>
 <p><a href="../../zh-CN/docs/benchmarks/results.html">简体中文</a></p>
-<p>Across 560,384 structures in five datasets, the first graph returned by MolGR C++ matched the reference for 558,526 structures (99.668%). Ranks 2 through 10 recovered another 260, bringing the total to 558,786 (99.715%). In every dataset, the nine implementations appear in descending order of their Top-1 match rate across all 560,384 structures.</p>
-<p><a href="../assets/benchmark.svg"><img alt="Top-k reference-graph match rates, reconstruction outcomes and end-to-end times for nine implementations across five datasets" src="../assets/benchmark.svg" /></a></p>
-<p><strong>Method sources</strong>  <a href="https://github.com/gentle1999/MolGR">MolGR</a> (C++ / Python) · <a href="https://github.com/jensengroup/xyz2mol_tm/tree/db2734b084045ef895528c7a3d5040d38da23983">xyz2mol_tm</a> · <a href="https://github.com/Savoie-Research-Group/yarp/tree/v3.0.1">YARP 3.0.1</a> · <a href="https://github.com/openbabel/openbabel">Open Babel</a> · <a href="https://github.com/ReactionMechanismGenerator/ARC/tree/08742a03375eabd0f5f9e4dfaea05271eb9bcdb5">ARC</a> · <a href="https://github.com/aligfellow/xyzgraph">xyzgraph</a> · <a href="https://github.com/rdkit/rdkit/tree/master/Code/GraphMol/DetermineBonds">RDKit DetermineBonds</a> · <a href="https://github.com/lcmd-epfl/cell2mol/tree/8dac64f0457e021b0011ef0235d81bcc581511a7">cell2mol v2</a></p>
-<p>GEOM-QM9 covers small organic molecules with up to nine heavy atoms (C, N, O or F). GEOM-Drugs contains drug-like molecules. Both sets use one conformer per selected compound. BorylXAT-DB covers four separately optimized species involved in chlorine transfer, namely the boryl radical, the chlorinated substrate, the chloroboron product and the carbon radical. tmQMg-Corrected contains transition-metal complexes with singlet input multiplicity and curated Lewis graphs. BDE contains carbon-bearing doublet radical fragments from homolytic bond cleavage. <a href="../../benchmarks/dataset_xyz_benchmark/index.html#prepare-local-data">Dataset selection and sources</a> · <a href="https://www.quantum-machine.org/datasets/">QM9 composition</a></p>
-<h2 id="reading-the-figure">Reading the figure</h2>
-<p><strong>Match rates.</strong> An input counts once at Top-k if any of its first <em>k</em> candidates is equivalent to its reference graph. The denominator is every eligible input in the dataset. In the outcome bar, Match means at least one of the returned candidates matched, Timeout means reconstruction reached its deadline without delivering a candidate, and No match covers the remaining inputs. The pooled row uses all 560,384 inputs. A dash in a higher Top-k column means the benchmark used a single-graph interface and reports Top-1 only. Scoring allows resonance equivalence and ignores stereochemistry and metal coordination bonds.</p>
-<p><strong>Reconstruction time.</strong> P50, P95 and the box plots use all calls with a recorded end-to-end reconstruction time, including calls that failed or returned no graph. A reconstruction timeout contributes 10,000 ms, even if ARC delivered a candidate before the deadline. Such a candidate is scored in its original position. Reference comparison has a separate 5-second limit per candidate. The pooled percentiles use individual timings from all five datasets. On the logarithmic time axis, the dot marks the median, the box spans P25 to P75, the whiskers span P05 to P95, and the diamond marks P99.</p>
-<p><strong>Reading the emphasis.</strong> Bold method names identify MolGR C++ and MolGR Python in every group. Bold, underlined values mark the highest unrounded match rate in each Top-k column. For example, the two backends tie at all four cutoffs on GEOM-QM9, so all four rates are marked for both.</p>
-<h2 id="full-benchmark-asset">Full benchmark asset</h2>
-<p>The archive <code>molgr-benchmark-be425cfcfbce2bdcbeaf37411b920316a19d53e3.zip</code> and its companion <code>.zip.sha256</code> contain the per-case results and checksum. The ZIP includes separate single-graph and ranked timings, run provenance and the script for this figure. <a href="../../benchmarks/dataset_xyz_benchmark/index.html">Verification and reproduction</a></p>
+<p>Ten implementations ran in the same environment on 566,800 inputs across seven datasets. Match rates use the 566,540 inputs with verified reference graphs.</p>
+<p>Tables show <strong>Top-1 / Top-10 match rates (%)</strong>, sorted by pooled Top-1 within each group. A dash marks single-graph methods. Each dataset belongs to one group. Pooled rates weight datasets by scorable input count.</p>
+<h2 id="three-singlet-only-datasets">Three singlet-only datasets</h2>
+<p>All 305,027 inputs across the three datasets were scorable.</p>
+<!-- singlets_only -->
+
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th style="text-align: right;">GEOM-QM9</th>
+<th style="text-align: right;">GEOM-Drugs</th>
+<th style="text-align: right;">tmQMg-Corrected</th>
+<th style="text-align: right;">Pooled</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MolGR C++</td>
+<td style="text-align: right;">99.970 / 99.972</td>
+<td style="text-align: right;"><strong>99.706</strong> / <strong>99.707</strong></td>
+<td style="text-align: right;"><strong>97.121</strong> / <strong>99.223</strong></td>
+<td style="text-align: right;"><strong>99.212</strong> / <strong>99.709</strong></td>
+</tr>
+<tr>
+<td>MolGR Python</td>
+<td style="text-align: right;">99.970 / 99.972</td>
+<td style="text-align: right;"><strong>99.706</strong> / <strong>99.707</strong></td>
+<td style="text-align: right;">97.081 / 99.175</td>
+<td style="text-align: right;">99.202 / 99.697</td>
+</tr>
+<tr>
+<td>TMC-LewisGen</td>
+<td style="text-align: right;"><strong>99.981</strong> / —</td>
+<td style="text-align: right;">99.698 / —</td>
+<td style="text-align: right;">83.598 / —</td>
+<td style="text-align: right;">96.026 / —</td>
+</tr>
+<tr>
+<td>cell2mol</td>
+<td style="text-align: right;">99.845 / —</td>
+<td style="text-align: right;">99.009 / —</td>
+<td style="text-align: right;">84.520 / —</td>
+<td style="text-align: right;">95.958 / —</td>
+</tr>
+<tr>
+<td>xyz2mol_tm</td>
+<td style="text-align: right;">94.075 / —</td>
+<td style="text-align: right;">99.543 / —</td>
+<td style="text-align: right;">91.308 / —</td>
+<td style="text-align: right;">95.215 / —</td>
+</tr>
+<tr>
+<td>xyzgraph</td>
+<td style="text-align: right;">95.083 / —</td>
+<td style="text-align: right;">95.540 / —</td>
+<td style="text-align: right;">8.446 / —</td>
+<td style="text-align: right;">74.810 / —</td>
+</tr>
+<tr>
+<td>Open Babel</td>
+<td style="text-align: right;">96.931 / —</td>
+<td style="text-align: right;">92.044 / —</td>
+<td style="text-align: right;">6.186 / —</td>
+<td style="text-align: right;">73.937 / —</td>
+</tr>
+<tr>
+<td>ARC</td>
+<td style="text-align: right;">99.745 / 99.745</td>
+<td style="text-align: right;">92.304 / 92.304</td>
+<td style="text-align: right;">0.000 / 0.000</td>
+<td style="text-align: right;">73.793 / 73.793</td>
+</tr>
+<tr>
+<td>RDKit DetermineBonds</td>
+<td style="text-align: right;">94.270 / —</td>
+<td style="text-align: right;">98.119 / —</td>
+<td style="text-align: right;">0.829 / —</td>
+<td style="text-align: right;">73.505 / —</td>
+</tr>
+<tr>
+<td>YARP</td>
+<td style="text-align: right;">99.914 / 99.926</td>
+<td style="text-align: right;">86.850 / 86.886</td>
+<td style="text-align: right;">3.615 / 3.617</td>
+<td style="text-align: right;">72.930 / 72.948</td>
+</tr>
+</tbody>
+</table>
+<!-- /singlets_only -->
+
+<details>
+<summary>Full results, including Top-3, Top-5, outcomes and reconstruction times</summary>
+<p><a href="../assets/benchmark-singlets.svg"><img alt="Top-k match rates, reconstruction outcomes and reconstruction times for GEOM-QM9, GEOM-Drugs and tmQMg-Corrected" src="../assets/benchmark-singlets.svg" /></a></p>
+</details>
+<p>GEOM-QM9 covers small organic molecules and GEOM-Drugs covers drug-like molecules, with one conformer per molecule. <a href="https://github.com/gentle1999/tmQMg-Corrected">tmQMg-Corrected</a> provides reference Lewis graphs for 71,904 transition-metal complexes.</p>
+<h2 id="four-datasets-containing-non-singlets">Four datasets containing non-singlets</h2>
+<p>Of 261,773 inputs across the four datasets, 261,513 were scorable. Singlets in BorylXAT-DB, Octa-MK and Duan stay with their datasets in this group.</p>
+<!-- contains_non_singlets -->
+
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th style="text-align: right;">BorylXAT-DB</th>
+<th style="text-align: right;">BDE</th>
+<th style="text-align: right;">Octa-MK</th>
+<th style="text-align: right;">Duan</th>
+<th style="text-align: right;">Pooled</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MolGR C++</td>
+<td style="text-align: right;"><strong>97.224</strong> / <strong>97.235</strong></td>
+<td style="text-align: right;"><strong>99.646</strong> / <strong>99.665</strong></td>
+<td style="text-align: right;"><strong>99.799</strong> / <strong>99.943</strong></td>
+<td style="text-align: right;"><strong>95.395</strong> / <strong>98.822</strong></td>
+<td style="text-align: right;"><strong>99.520</strong> / <strong>99.577</strong></td>
+</tr>
+<tr>
+<td>MolGR Python</td>
+<td style="text-align: right;"><strong>97.224</strong> / <strong>97.235</strong></td>
+<td style="text-align: right;"><strong>99.646</strong> / <strong>99.665</strong></td>
+<td style="text-align: right;"><strong>99.799</strong> / <strong>99.943</strong></td>
+<td style="text-align: right;">90.753 / 93.859</td>
+<td style="text-align: right;">99.470 / 99.524</td>
+</tr>
+<tr>
+<td>xyz2mol_tm</td>
+<td style="text-align: right;">69.150 / —</td>
+<td style="text-align: right;">99.156 / —</td>
+<td style="text-align: right;">99.083 / —</td>
+<td style="text-align: right;">82.363 / —</td>
+<td style="text-align: right;">97.954 / —</td>
+</tr>
+<tr>
+<td>YARP</td>
+<td style="text-align: right;">94.122 / 94.156</td>
+<td style="text-align: right;">99.500 / 99.608</td>
+<td style="text-align: right;">3.552 / 3.552</td>
+<td style="text-align: right;">0.000 / 0.000</td>
+<td style="text-align: right;">96.971 / 97.073</td>
+</tr>
+<tr>
+<td>Open Babel</td>
+<td style="text-align: right;">27.377 / —</td>
+<td style="text-align: right;">95.523 / —</td>
+<td style="text-align: right;">0.859 / —</td>
+<td style="text-align: right;">0.357 / —</td>
+<td style="text-align: right;">90.921 / —</td>
+</tr>
+<tr>
+<td>ARC</td>
+<td style="text-align: right;">3.967 / 3.967</td>
+<td style="text-align: right;">91.456 / 91.468</td>
+<td style="text-align: right;">0.000 / 0.000</td>
+<td style="text-align: right;">0.000 / 0.000</td>
+<td style="text-align: right;">86.278 / 86.290</td>
+</tr>
+<tr>
+<td>xyzgraph</td>
+<td style="text-align: right;">51.439 / —</td>
+<td style="text-align: right;">36.891 / —</td>
+<td style="text-align: right;">0.516 / —</td>
+<td style="text-align: right;">2.142 / —</td>
+<td style="text-align: right;">36.529 / —</td>
+</tr>
+<tr>
+<td>RDKit DetermineBonds</td>
+<td style="text-align: right;">46.831 / —</td>
+<td style="text-align: right;">22.071 / —</td>
+<td style="text-align: right;">0.687 / —</td>
+<td style="text-align: right;">0.000 / —</td>
+<td style="text-align: right;">22.391 / —</td>
+</tr>
+<tr>
+<td>TMC-LewisGen</td>
+<td style="text-align: right;">44.662 / —</td>
+<td style="text-align: right;">0.000 / —</td>
+<td style="text-align: right;">99.427 / —</td>
+<td style="text-align: right;">90.646 / —</td>
+<td style="text-align: right;">3.818 / —</td>
+</tr>
+<tr>
+<td>cell2mol</td>
+<td style="text-align: right;">49.584 / —</td>
+<td style="text-align: right;">0.000 / —</td>
+<td style="text-align: right;">71.613 / —</td>
+<td style="text-align: right;">92.074 / —</td>
+<td style="text-align: right;">3.629 / —</td>
+</tr>
+</tbody>
+</table>
+<!-- /contains_non_singlets -->
+
+<details>
+<summary>Full results, including Top-3, Top-5, outcomes and reconstruction times</summary>
+<p><a href="../assets/benchmark-nonsinglets.svg"><img alt="Top-k match rates, reconstruction outcomes and reconstruction times for BorylXAT-DB, BDE, Octa-MK and Duan" src="../assets/benchmark-nonsinglets.svg" /></a></p>
+</details>
+<p>BorylXAT-DB contains separately optimized boryl radicals, chlorinated substrates, B–Cl products and carbon radicals from chlorine atom transfer. BDE contributes 246,323 carbon-containing doublet fragments from homolysis (94.2% of scorable inputs). Chemical composition thus affects comparisons between spin groups. cell2mol returned no graphs on BDE and found no assignment satisfying the total charge in 246,322 cases.</p>
+<p><a href="https://archive.materialscloud.org/records/6y3x4-np254">Octa-MK</a> and <a href="https://doi.org/10.1021/jacsau.2c00547.s001">Duan</a> pair geometries optimized for different spin states of each complex. <a href="https://github.com/gentle1999/TMC-SpinPairs">TMC-SpinPairs</a> assumes closed-shell ligands and uses g-xTB Wiberg bond orders to check ligand connectivity and assign integer bond orders.</p>
+<p>Of 6,552 inputs, 21 failed final-step convergence checks and 239 failed template, valence or scaffold checks. This left 3,491 scorable Octa-MK inputs and 2,801 Duan inputs. The 90 main-set <a href="https://github.com/gentle1999/TMC-SpinPairs/tree/main/datasets/co-dioxolene">Co–Dioxolene</a> structures were evaluated separately.</p>
+<h2 id="reading-the-tables-and-figures">Reading the tables and figures</h2>
+<p><strong>Highlights</strong></p>
+<p>Each dataset and group highlights the best Top-1. The best Top-3, Top-5 or Top-10 qualifies only if it exceeds the best Top-1. Comparisons use hit counts and include all ties. Tables use bold, figures use bold and underline. Bold method names identify MolGR backends.</p>
+<p>On GEOM-QM9, TMC-LewisGen matched 133,098 inputs (99.981%) at Top-1. Both MolGR backends matched 133,086 (99.972%) at Top-3, Top-5 and Top-10. Only TMC-LewisGen earns a highlight.</p>
+<p><strong>Matches and outcomes</strong></p>
+<p>An input counts once at Top-<em>k</em> if any of its first <em>k</em> graphs matches the reference. Comparison accepts resonance equivalents and ignores stereochemistry and metal coordination bonds. Rates and stacked bars use all scorable inputs.</p>
+<ul>
+<li><strong>Match</strong> includes inputs with at least one matching graph.</li>
+<li><strong>Timeout</strong> counts reconstruction timeouts with no graph.</li>
+<li><strong>No match</strong> covers all other scorable inputs, including inconclusive comparisons.</li>
+</ul>
+<p><strong>Reconstruction time</strong></p>
+<p>Pooled percentiles include failed calls and the 260 inputs without verified references. Timeouts count as 10,000 ms. Graphs returned before timeout retain their ranks. Comparison is timed separately with a 5 s limit per graph. All 149 MolGR Python timeouts on Duan contribute to timing, and the 143 scorable cases count towards Timeout.</p>
+<p>On the log scale, dots mark P50, boxes span P25–P75, whiskers mark P05 and P95, and diamonds mark P99.</p>
+<h2 id="data-and-reproduction">Data and reproduction</h2>
+<p><a href="summary.csv">Dataset and group totals (CSV)</a> · <a href="pooled.csv">Seven-dataset totals (CSV)</a> · <a href="https://github.com/gentle1999/MolGR/releases/download/v0.1.12/molgr-benchmark-f7f8aa007957bd467218062aad5455ae93db9be3.zip">Per-case archive (ZIP)</a> · <a href="../../benchmarks/dataset_xyz_benchmark/index.html">Reproduction guide</a> · <a href="../../benchmarks/versions.html">Software and versions</a></p>
+<p><code>timeout</code> counts timeouts without a graph among scorable inputs. <code>all_timeout_no_graph</code> includes all inputs. MolGR Python timed out 34 times on tmQMg-Corrected and 149 times on Duan. Both backends agreed on candidate count, first matching rank and final decision for the remaining 566,617 inputs.</p>
 
 
 

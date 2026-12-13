@@ -891,6 +891,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    评测软件清单
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../benchmarks/index.html" class="md-nav__link">
         
   
@@ -1313,6 +1341,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="快速开始对照图">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#复现-jegloa-对照图" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        复现 JEGLOA 对照图
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1416,6 +1461,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="快速开始对照图">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#复现-jegloa-对照图" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        复现 JEGLOA 对照图
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1451,14 +1513,18 @@
 
 <h1 id="文档插图">文档插图</h1>
 <h2 id="readme-重建对比">README 重建对比</h2>
-<p>首页的两行分别使用<a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/tests/data/sdf/MoNNMo.sdf">双核钼配合物 MoNNMo</a> 和 <a href="../../../tests/data/xyz/338-S.xyz">Fe–Pd–Fe 配合物 338-S 的 XYZ</a>。338-S 的参考结构取自 <a href="https://github.com/gentle1999/MolGR/blob/f7f8aa007957bd467218062aad5455ae93db9be3/tests/data/sdf/338-S.sdf">SDF 的 <code>SOURCE_SMILES</code> 属性</a>。</p>
-<p><a href="../development/DEVELOPMENT.html">构建开发环境</a>后，在仓库根目录运行以下命令。脚本从坐标重建分子，对照参考结构检查配位键、电荷和坐标，再用 rdkit-dof 绘制<a href="../../../docs/assets/molgr-reconstruction.svg">对比图</a>。左列展示 RDKit 在键级分配失败时留下的中间结构，中列是 XYZ 输入，右列是 MolGR 输出。</p>
+<p>首页的两行分别使用<a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/tests/data/sdf/MoNNMo.sdf">双核钼配合物 MoNNMo</a> 和 <a href="../../../tests/data/xyz/338-S.xyz">Fe–Pd–Fe 配合物 338-S 的 XYZ</a>。338-S 的参考结构取自 <a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/tests/data/sdf/338-S.sdf">SDF 的 <code>SOURCE_SMILES</code> 属性</a>。</p>
+<p><a href="../development/DEVELOPMENT.html">构建开发环境</a>后，在仓库根目录运行脚本。脚本核对配位键、电荷和坐标，再用 rdkit-dof 绘制<a href="../../../docs/assets/molgr-reconstruction.svg">对比图</a>。从左到右依次为 RDKit 键级分配失败时的中间图、XYZ 输入和 MolGR 输出。</p>
 <div class="highlight"><pre><span></span><code>uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> </span>python<span class="w"> </span>scripts/render_readme_hero.py
 </code></pre></div>
 <h2 id="快速开始对照图">快速开始对照图</h2>
-<p><a href="../../../docs/assets/jegloa-grid.svg">JEGLOA 网格图</a>将参考图单列，各算法的输出均使用原 XYZ 坐标，并保留六个显式氢。RDKit 一栏展示报错时留下的结构，YARP 的首选 Lewis 图按输入原子顺序使用原 XYZ 坐标绘制。ARC 和 cell2mol v2 均未返回分子图。</p>
-<p>在装有 rdkit-dof 和全部对照算法的<a href="../../benchmarks/index.html">评测环境</a>中，按<a href="../../benchmarks/dataset_xyz_benchmark/index.html">复现指南</a>准备 <code>.local/datasets/benchmark-cases/tmqmg-corrected.sqlite</code>，然后从仓库根目录生成网格图。</p>
-<div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>scripts.render_jegloa_grid
+<p><a href="../../../docs/assets/jegloa-grid.svg">JEGLOA 对照图</a>保留原始坐标和六个显式氢。cell2mol 匹配参考图。TMC-LewisGen 经形式电荷转换并忽略金属连接后也匹配。RDKit 展示报错时的中间图，ARC 未返回图。</p>
+<h3 id="复现-jegloa-对照图">复现 JEGLOA 对照图</h3>
+<p>按<a href="../../benchmarks/dataset_xyz_benchmark/index.html">复现指南</a>准备 tmQMg-Corrected 输入库，激活<a href="../../benchmarks/index.html">评测环境</a>，在仓库根目录依次运行以下命令。<a href="../../benchmarks/versions.html">软件与版本</a></p>
+<div class="highlight"><pre><span></span><code><span class="nv">cases</span><span class="o">=</span>.local/datasets/seven-datasets/tmqmg-corrected.sqlite
+python<span class="w"> </span>-m<span class="w"> </span>scripts.render_jegloa_grid<span class="w"> </span>--cases<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$cases</span><span class="s2">&quot;</span><span class="w"> </span>--export<span class="w"> </span>cell2mol_v2
+python<span class="w"> </span>-m<span class="w"> </span>scripts.render_jegloa_grid<span class="w"> </span>--cases<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$cases</span><span class="s2">&quot;</span><span class="w"> </span>--export<span class="w"> </span>arc_perceive
+python<span class="w"> </span>-m<span class="w"> </span>scripts.render_jegloa_grid<span class="w"> </span>--cases<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$cases</span><span class="s2">&quot;</span>
 </code></pre></div>
 <h2 id="基准测试与算法插图">基准测试与算法插图</h2>
 <table>
@@ -1470,8 +1536,12 @@
 </thead>
 <tbody>
 <tr>
-<td><a href="../../../docs/assets/benchmark.svg">基准测试结果图</a></td>
-<td><a href="../benchmarks/results.html">本次评测结果、指标说明与冻结数据</a></td>
+<td><a href="../../../docs/assets/benchmark-singlets.svg">仅含单重态的三个数据集</a></td>
+<td><a href="../benchmarks/results.html">评测结果与评分口径</a> · <a href="../../../docs/benchmarks/summary.csv">汇总表</a></td>
+</tr>
+<tr>
+<td><a href="../../../docs/assets/benchmark-nonsinglets.svg">含非单重态的四个数据集</a></td>
+<td><a href="../benchmarks/results.html">评测结果与评分口径</a> · <a href="../../../docs/benchmarks/summary.csv">汇总表</a></td>
 </tr>
 <tr>
 <td><a href="../architecture/ALGORITHM_ARCHITECTURE.html">完整架构图</a></td>
