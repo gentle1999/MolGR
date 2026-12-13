@@ -1532,11 +1532,6 @@ uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> <
 </thead>
 <tbody>
 <tr>
-<td><code>baseline/</code></td>
-<td>Earliest site snapshot, from the commit that introduced these bilingual docs on <code>main</code></td>
-<td>Archived once</td>
-</tr>
-<tr>
 <td><code>dev/</code></td>
 <td>Development documentation from <code>main</code></td>
 <td>Documentation or build inputs change on <code>main</code></td>
@@ -1553,8 +1548,7 @@ uv<span class="w"> </span>run<span class="w"> </span>--no-sync<span class="w"> <
 </tr>
 </tbody>
 </table>
-<p>Select <strong>Baseline</strong> in the version menu for the original bilingual documentation. The menu shows the short commit ID. The site’s root <code>versions.json</code> records the full Git SHA in <code>properties.commit</code>. A delayed deployment or retry uses the same original commit.</p>
-<p>The site root opens <code>dev/</code> until the first stable release snapshot, then opens <code>latest/</code>. Cite the baseline API at <code>baseline/docs/reference/api.html</code>. For a stable release, replace <code>baseline</code> with the full tag. Source links point to the commit used for each build. For software releases predating the baseline, see the <a href="https://github.com/gentle1999/MolGR/tags">Git tags</a>.</p>
+<p>The site opens <code>latest/</code> by default and <code>dev/</code> before the first stable release. To cite a specific version, replace <code>latest</code> with the full tag, for example <code>v0.1.11/docs/reference/api.html</code>. <a href="https://github.com/gentle1999/MolGR/tags">All tags</a></p>
 <p>For initial setup, select <strong>GitHub Actions</strong> under <strong>Settings → Pages → Build and deployment → Source</strong>. If the <code>github-pages</code> environment restricts deployments, allow <code>main</code> and stable release tags. To retry, open <strong>Actions → Documentation → Run workflow</strong> on <code>main</code>. Leave <code>release_tag</code> empty to refresh development docs, or enter a published stable tag to recover that deployment. Retries reuse the archived snapshot. <a href="https://github.com/gentle1999/MolGR/blob/eb3e7b02fcef1bf9957203589aaf058e2a474348/.github/workflows/docs.yml">Documentation workflow</a></p>
 
 
