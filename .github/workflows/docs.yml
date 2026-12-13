@@ -59,9 +59,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # First main revision that shipped this versioned documentation workflow.
-          baseline=$(git log --first-parent --diff-filter=A --format=%H --reverse origin/main -- .github/workflows/docs.yml | sed -n '1p')
-          test -n "$baseline"
           commit=$(git rev-parse HEAD)
           if [[ -n "$RELEASE_TAG" ]]; then
             [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -73,12 +70,8 @@ jobs:
                 '.info.version == $version and any(.urls[]; .packagetype == "bdist_wheel" and (.yanked | not))' > /dev/null
             commit=$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")
             git merge-base --is-ancestor "$commit" origin/main
-            if ! git merge-base --is-ancestor "$baseline" "$commit"; then
-              echo "::error::The release predates the documentation baseline ($baseline)."
-              exit 1
-            fi
+            git cat-file -e "$commit:scripts/ci_run_docs.sh"
           fi
-          echo "DOCS_BASELINE=$baseline" >> "$GITHUB_ENV"
           echo "DOCS_SOURCE=$commit" >> "$GITHUB_ENV"
           echo "DOCS_VERSION=${RELEASE_TAG:-dev}" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v6
@@ -96,15 +89,10 @@ jobs:
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if git cat-file -e origin/gh-pages:baseline/index.html 2>/dev/null; then
-            git show origin/gh-pages:versions.json | jq -e --arg sha "$DOCS_BASELINE" \
-              'any(.[]; .version == "baseline" and .properties.commit == $sha)' > /dev/null
-          else
-            git checkout --detach "$DOCS_BASELINE"
-            bash scripts/ci_run_docs.sh bash scripts/archive_docs.sh baseline
-          fi
+          # Apply the current archive policy even when rebuilding an older release.
+          cp scripts/archive_docs.sh "$RUNNER_TEMP/archive_docs.sh"
           git checkout --detach "$DOCS_SOURCE"
-          bash scripts/ci_run_docs.sh bash scripts/archive_docs.sh "$DOCS_VERSION"
+          bash scripts/ci_run_docs.sh bash "$RUNNER_TEMP/archive_docs.sh" "$DOCS_VERSION"
           git push origin gh-pages
           mkdir "$RUNNER_TEMP/pages"
           git archive gh-pages | tar -x -C "$RUNNER_TEMP/pages"

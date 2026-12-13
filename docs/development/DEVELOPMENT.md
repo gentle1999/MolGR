@@ -44,14 +44,13 @@ PRs targeting `main` or `develop` build both languages in strict mode. The heade
 
 | Path | Contents | Updated when |
 | --- | --- | --- |
-| `baseline/` | Earliest site snapshot, from the commit that introduced these bilingual docs on `main` | Archived once |
 | `dev/` | Development documentation from `main` | Documentation or build inputs change on `main` |
 | `vX.Y.Z/` | English and Chinese documentation for a stable release | First archived after publication on PyPI |
 | `latest/` | Redirect to the highest archived stable version | Tracks that version |
 
-**Baseline** always builds from the original merge commit. The menu shows its short ID. `properties.commit` in `versions.json` stores the full SHA. For stable releases, this field identifies the tagged software commit. When documentation is updated separately, `properties.docs_commit` identifies its source commit.
+The site opens `latest/` by default and `dev/` before the first stable release. To cite a specific version, replace `latest` with the full tag, for example `v0.1.12/docs/reference/api.html`. [All tags](https://github.com/gentle1999/MolGR/tags)
 
-The root opens `dev/` until the first stable snapshot, then `latest/`. Cite `baseline/docs/reference/api.html` for the baseline API or replace `baseline` with the full release tag. Source links point to the build commit. [Earlier tags](https://github.com/gentle1999/MolGR/tags)
+For stable releases, `properties.commit` in `versions.json` identifies the tagged software commit. When documentation is updated separately, `properties.docs_commit` identifies its source commit.
 
 For initial deployment, select **GitHub Actions** under **Settings → Pages → Build and deployment → Source**. Allow `main` and stable tags if `github-pages` restricts deployments.
 
