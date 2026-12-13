@@ -1681,7 +1681,7 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.dataset_xyz_b
 </ul>
 </details>
 <h2 id="重跑重建与评分">重跑重建与评分</h2>
-<p>单项运行时，向<a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/scripts/run_benchmark.sh">脚本</a>传入文件名（省略 <code>.sqlite</code>）和<a href="../versions.html">方法标识</a>。下面在 BorylXAT-DB 上运行 MolGR C++。</p>
+<p>单项运行时，向<a href="https://github.com/gentle1999/MolGR/blob/cb6610cd75e279a3979247826a017bf71cb54182/scripts/run_benchmark.sh">脚本</a>传入文件名（省略 <code>.sqlite</code>）和<a href="../versions.html">方法标识</a>。下面在 BorylXAT-DB 上运行 MolGR C++。</p>
 <div class="highlight"><pre><span></span><code>bash<span class="w"> </span>scripts/run_benchmark.sh<span class="w"> </span>borylxat<span class="w"> </span>molgr_cpp
 </code></pre></div>
 <p>运行全部 60 项任务并汇总制图。</p>
@@ -1736,7 +1736,7 @@ python<span class="w"> </span>scripts/render_benchmark.py<span class="w"> </span
 </details>
 <details class="rule">
 <summary>六种单图实现的输入与适配</summary>
-<p>RDKit DetermineBonds、Open Babel、xyzgraph、xyz2mol_tm、cell2mol 和 TMC-LewisGen 只计 Top-1。<a href="https://github.com/gentle1999/MolGR/tree/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/benchmarks/smiles_xyz_benchmark/methods">适配器源码</a></p>
+<p>RDKit DetermineBonds、Open Babel、xyzgraph、xyz2mol_tm、cell2mol 和 TMC-LewisGen 只计 Top-1。<a href="https://github.com/gentle1999/MolGR/tree/cb6610cd75e279a3979247826a017bf71cb54182/benchmarks/smiles_xyz_benchmark/methods">适配器源码</a></p>
 <ul>
 <li>xyz2mol_tm 按元素选择通用或 Hückel 入口。后者保留配位键，跳过 SMILES 往返丢失坐标后无法执行的后处理。文件读写和序列化计入耗时。</li>
 <li>cell2mol 和 TMC-LewisGen 只接收 XYZ 和总电荷。cell2mol 返回的 RDKit 图保留显式氢、形式电荷和配位键。</li>
