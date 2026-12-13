@@ -22,11 +22,11 @@
         <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/devzh-CN/benchmarks/versions.html"/>
     </url>
     <url>
-        <loc>https://gentle1999.github.io/MolGR/dev/benchmarks/molfile_xyz_benchmark/index.html</loc>
+        <loc>https://gentle1999.github.io/MolGR/dev/benchmarks/smiles_xyz_benchmark/index.html</loc>
         <lastmod>2026-12-13</lastmod>
         <changefreq>daily</changefreq>
-        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/dev/benchmarks/molfile_xyz_benchmark/index.html"/>
-        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/devzh-CN/benchmarks/molfile_xyz_benchmark/index.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/dev/benchmarks/smiles_xyz_benchmark/index.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/devzh-CN/benchmarks/smiles_xyz_benchmark/index.html"/>
     </url>
     <url>
         <loc>https://gentle1999.github.io/MolGR/dev/benchmarks/dataset_xyz_benchmark/index.html</loc>
@@ -36,11 +36,11 @@
         <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/devzh-CN/benchmarks/dataset_xyz_benchmark/index.html"/>
     </url>
     <url>
-        <loc>https://gentle1999.github.io/MolGR/dev/benchmarks/smiles_xyz_benchmark/index.html</loc>
+        <loc>https://gentle1999.github.io/MolGR/dev/benchmarks/molfile_xyz_benchmark/index.html</loc>
         <lastmod>2026-12-13</lastmod>
         <changefreq>daily</changefreq>
-        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/dev/benchmarks/smiles_xyz_benchmark/index.html"/>
-        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/devzh-CN/benchmarks/smiles_xyz_benchmark/index.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/dev/benchmarks/molfile_xyz_benchmark/index.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/devzh-CN/benchmarks/molfile_xyz_benchmark/index.html"/>
     </url>
     <url>
         <loc>https://gentle1999.github.io/MolGR/dev/docs/index.html</loc>
@@ -176,11 +176,11 @@
         <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/devbenchmarks/versions.html"/>
     </url>
     <url>
-        <loc>https://gentle1999.github.io/MolGR/dev/zh-CN/benchmarks/molfile_xyz_benchmark/index.html</loc>
+        <loc>https://gentle1999.github.io/MolGR/dev/zh-CN/benchmarks/smiles_xyz_benchmark/index.html</loc>
         <lastmod>2026-12-13</lastmod>
         <changefreq>daily</changefreq>
-        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/dev/zh-CN/benchmarks/molfile_xyz_benchmark/index.html"/>
-        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/devbenchmarks/molfile_xyz_benchmark/index.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/dev/zh-CN/benchmarks/smiles_xyz_benchmark/index.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/devbenchmarks/smiles_xyz_benchmark/index.html"/>
     </url>
     <url>
         <loc>https://gentle1999.github.io/MolGR/dev/zh-CN/benchmarks/dataset_xyz_benchmark/index.html</loc>
@@ -190,11 +190,11 @@
         <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/devbenchmarks/dataset_xyz_benchmark/index.html"/>
     </url>
     <url>
-        <loc>https://gentle1999.github.io/MolGR/dev/zh-CN/benchmarks/smiles_xyz_benchmark/index.html</loc>
+        <loc>https://gentle1999.github.io/MolGR/dev/zh-CN/benchmarks/molfile_xyz_benchmark/index.html</loc>
         <lastmod>2026-12-13</lastmod>
         <changefreq>daily</changefreq>
-        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/dev/zh-CN/benchmarks/smiles_xyz_benchmark/index.html"/>
-        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/devbenchmarks/smiles_xyz_benchmark/index.html"/>
+        <xhtml:link rel="alternate" hreflang="zh-CN" href="https://gentle1999.github.io/MolGR/dev/zh-CN/benchmarks/molfile_xyz_benchmark/index.html"/>
+        <xhtml:link rel="alternate" hreflang="en" href="https://gentle1999.github.io/MolGR/devbenchmarks/molfile_xyz_benchmark/index.html"/>
     </url>
     <url>
         <loc>https://gentle1999.github.io/MolGR/dev/zh-CN/docs/index.html</loc>
