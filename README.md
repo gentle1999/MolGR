@@ -75,15 +75,27 @@ Se-C bonds: 2
 
 ![The JEGLOA reference structure is on the left and the reconstruction results for each method are on the right.](docs/assets/jegloa-grid.svg)
 
-Coordinates are from tmQMg (Kneiding et al.). The reference is the JEGLOA Lewis graph in tmQMg-Corrected v2026-11-23. [JEGLOA reference and structural evidence](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md) · [Data credits and licenses](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md) · [Benchmark settings](benchmarks/dataset_xyz_benchmark/README.md)
+Coordinates are from tmQMg (Kneiding et al.). The reference is the JEGLOA Lewis graph in tmQMg-Corrected. [JEGLOA reference and structural evidence](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md) · [Data credits and licenses](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md) · [Benchmark settings](benchmarks/dataset_xyz_benchmark/README.md)
 
 ## Benchmarks
 
-[![Top-k reference-graph match rates, reconstruction outcomes and end-to-end times for nine implementations across five datasets](docs/assets/benchmark.svg)](docs/assets/benchmark.svg)
+Ten implementations processed 566,800 structures across seven datasets. Of these, 566,540 had verified reference graphs. Each dataset stays together, so a dataset with even one non-singlet appears in the second group with all its singlets.
 
-Across five datasets (560,384 eligible structures), MolGR C++ matched the reference graph for 99.668% of inputs at Top-1 and 99.715% at Top-10. Top-k counts each input once if any of its first *k* candidates matches. The denominator includes every eligible input. The outcome bar counts a match among the returned candidates as Match, a reconstruction timeout with no candidate as Timeout, and all other inputs as No match. A dash at Top-3, Top-5 or Top-10 marks a single-graph interface.
+### Three singlet-only datasets
 
-P50, P95 and the box plots include every call with a recorded reconstruction time, including calls that returned no graph. Reconstruction timeouts count as 10,000 ms. Reference scoring is timed separately. Bold method names identify the two MolGR backends. Within each dataset and in the pooled results, the highest unrounded match rate in each Top-k column is bold and underlined, including ties. [Benchmark results and scoring details](docs/benchmarks/results.md) · [Methods and upstream projects](benchmarks/README.md#available-methods)
+MolGR C++ matched 99.212% of the 305,027 references at Top-1 and 99.709% at Top-10.
+
+[![Match rates, outcomes and reconstruction times for GEOM-QM9, GEOM-Drugs and tmQMg-Corrected](docs/assets/benchmark-singlets.svg)](docs/assets/benchmark-singlets.svg)
+
+### Four datasets containing non-singlets
+
+MolGR C++ matched 99.520% of the 261,513 verified references at Top-1 and 99.577% at Top-10. Timings include all 261,773 inputs.
+
+[![Match rates, outcomes and reconstruction times for BorylXAT-DB, BDE, Octa-MK and Duan](docs/assets/benchmark-nonsinglets.svg)](docs/assets/benchmark-nonsinglets.svg)
+
+Top-*k* counts an input once if any of the first *k* candidates matches. A dash marks a single-graph interface. Each panel highlights the best Top-1 result. A higher-cutoff column earns a highlight only if its best result exceeds that Top-1 score. All ties at a highlighted value are marked. On GEOM-QM9, only TMC-LewisGen’s Top-1 qualifies.
+
+[Benchmark results and scoring details](docs/benchmarks/results.md) · [Methods and upstream projects](benchmarks/README.md#available-methods)
 
 ## Documentation
 

@@ -1,33 +1,35 @@
-# 复现五库分子图重建评测
+# 复现七库分子图重建评测
 
-要核对图中的匹配率和耗时，下载逐例结果包即可。要从原子坐标重新生成分子图，请从“准备本地数据”开始。下面用 BorylXAT-DB 和 RDKit 示范如何从下载原始结构一直跑到核对命中数。[结果与总图](../../docs/benchmarks/results.zh-CN.md) · [English](README.md)
+[English](README.md) · [评测结果](../../docs/benchmarks/results.zh-CN.md) · [软件与版本](../versions.zh-CN.md)
 
-## 从逐例结果复现总图
+全量重跑时，按[环境指南](../README.zh-CN.md#环境)安装并检查十种实现，在同一终端从仓库根目录依次准备数据、运行评测和核对结果。
 
-在 MolGR 发布页展开 **Assets**，将下方命令指定的 ZIP 文件和配套的 `.zip.sha256` 校验文件下载到同一目录。[MolGR 发布页](https://github.com/gentle1999/MolGR/releases)
+<details class="rule" markdown="1">
+<summary>仅重绘图表</summary>
 
-在下载目录运行以下命令。校验只需 Python 3、`sha256sum` 和 `unzip`。
+`python scripts/render_benchmark.py` 从[分组汇总表](../../docs/benchmarks/summary.csv)更新中英文结果表和两张 SVG。加 `--pdf` 可导出 PDF。原图使用 Matplotlib 3.10.9 和 Arial。
+
+</details>
+
+<details class="rule" markdown="1">
+<summary>离线核验已有归档</summary>
+
+将[七库逐例归档](https://github.com/gentle1999/MolGR/releases/download/v0.1.12/molgr-benchmark-f7f8aa007957bd467218062aad5455ae93db9be3.zip)与[同名校验文件](../../docs/benchmarks/molgr-benchmark-f7f8aa007957bd467218062aad5455ae93db9be3.zip.sha256)放在同一目录。在该目录使用 Python ≥3.10 运行核验。
 
 ```bash
-asset=molgr-benchmark-be425cfcfbce2bdcbeaf37411b920316a19d53e3.zip
-sha256sum -c "$asset.sha256" && unzip -q "$asset" -d frozen-benchmark
-python3 frozen-benchmark/verify.py
+asset=molgr-benchmark-f7f8aa007957bd467218062aad5455ae93db9be3.zip
+sha256sum -c "$asset.sha256" &&
+  unzip -q "$asset" -d frozen-benchmark &&
+  python3 frozen-benchmark/verify.py
 ```
 
-第一条校验应显示 ZIP 文件名和 `OK`。最后应看到 `Verified 54 rows against 5,043,456 input/method pairs.`，表示五个数据集上九种实现的 45 行结果及九行合计均与逐例记录一致。
+`verify.py` 读取 60 份 SQLite 结果和六份输入索引，核对 5,668,000 次调用中的 5,665,400 条可评分记录，并重算 `tables/summary.csv` 的 90 行和 `tables/pooled.csv` 的 10 行。核验只需 Python 标准库。重新生成候选图需要下方的原始数据。
 
-打开 `frozen-benchmark/benchmark.svg` 查看总图，或用 `summary.csv` 查各库匹配率和耗时分位数。比较 MolGR 两个后端分别请求单图、Top-1 和 Top-10 的耗时，请看 `call-times.csv`。如需重绘，在装有 Matplotlib 3.10.9 和 Arial 的环境中运行 `python3 frozen-benchmark/render.py`。
+</details>
 
 ## 准备本地数据
 
-从 MolGR 仓库根目录运行以下命令，创建并激活评测环境。需要 Linux、uv 和 Python 3.10。[环境与依赖](../README.zh-CN.md#环境)
-
-```bash
-bash scripts/benchmark_env.sh create
-source .venv-benchmark/bin/activate
-```
-
-选择要跑的数据集，展开表格下方的命令，下载原始结构并生成 SQLite 输入库。各方法共用同一份输入库。复现完整数据集时省略 `--limit-molecules`。
+将数据导入 `.local/datasets/seven-datasets/`。七库共用六个 SQLite 文件，其中 Octa-MK 和 Duan 合用一个。
 
 | 数据集与下载来源 | 评分所用结构 | 合格输入数 |
 | --- | --- | ---: |
@@ -35,7 +37,9 @@ source .venv-benchmark/bin/activate
 | [GEOM-Drugs](https://doi.org/10.7910/DVN/JNGTDF) | 类药分子，每个入选母分子取一个构象 | 100,000 |
 | [BorylXAT-DB](https://doi.org/10.5281/zenodo.21330198) | 氯原子转移反应中单独优化的反应物与产物 | 8,898 |
 | [BDE](https://doi.org/10.6084/m9.figshare.12158646.v1) | 键均裂产生的含碳双重态自由基片段 | 246,323 |
-| [tmQMg-Corrected](https://github.com/gentle1999/tmQMg-Corrected/tree/aac372de0e859a6daf451084abe84a9ae58ad8e6) | 有 Lewis 参考图的过渡金属配合物 | 72,040 |
+| [tmQMg-Corrected](https://github.com/gentle1999/tmQMg-Corrected/tree/55fe3f25ace25a4740fa5e06f8abd338e6d78f94) | 有 Lewis 参考图的过渡金属配合物 | 71,904 |
+| [Octa-MK](https://github.com/gentle1999/TMC-SpinPairs/blob/d7232d78eff9a0d3659415d13ca49ed72bfd2f44/datasets/octa-mk/README.md) | TMC-SpinPairs 中的 1,806 对优化几何 | 3,491 |
+| [Duan](https://github.com/gentle1999/TMC-SpinPairs/blob/d7232d78eff9a0d3659415d13ca49ed72bfd2f44/datasets/duan/README.md) | TMC-SpinPairs 中的 1,470 对单重态与五重态几何 | 2,801 |
 
 <details class="rule" markdown="1">
 <summary>GEOM-QM9 与 GEOM-Drugs（共用一个约 50 GB 的下载文件）</summary>
@@ -48,10 +52,10 @@ curl --fail --location --continue-at - \
 
 python -m benchmarks.dataset_xyz_benchmark.prepare \
   --dataset geom-qm9 --source .local/datasets/geom/rdkit_folder.tar.gz \
-  --out .local/datasets/benchmark-cases/geom-qm9.sqlite
+  --out .local/datasets/seven-datasets/geom-qm9.sqlite
 python -m benchmarks.dataset_xyz_benchmark.prepare \
   --dataset geom-drugs --source .local/datasets/geom/rdkit_folder.tar.gz \
-  --out .local/datasets/benchmark-cases/geom-drugs.sqlite
+  --out .local/datasets/seven-datasets/geom-drugs.sqlite
 ```
 
 </details>
@@ -67,7 +71,7 @@ curl --fail --location --continue-at - \
 
 python -m benchmarks.dataset_xyz_benchmark.prepare \
   --dataset borylxat --source .local/datasets/borylxat/21330198/BorylXAT-DB.db \
-  --out .local/datasets/benchmark-cases/borylxat-optimized.sqlite
+  --out .local/datasets/seven-datasets/borylxat.sqlite
 ```
 
 </details>
@@ -82,7 +86,7 @@ curl --fail --location --continue-at - \
   --output .local/datasets/bde/20200415_radical_database.sdf.gz
 python -m benchmarks.dataset_xyz_benchmark.prepare \
   --dataset bde --source .local/datasets/bde/20200415_radical_database.sdf.gz \
-  --out .local/datasets/benchmark-cases/bde.sqlite
+  --out .local/datasets/seven-datasets/bde.sqlite
 ```
 
 </details>
@@ -90,67 +94,122 @@ python -m benchmarks.dataset_xyz_benchmark.prepare \
 <details class="rule" markdown="1">
 <summary id="tmqmg-corrected">tmQMg-Corrected</summary>
 
+按 V3000 SDF 的 `CASE_ID` 对齐 74,547 条 XYZ，仅取有参考图的 71,904 个单重态配合物（直接赋值 51,756 个，推断赋值 20,148 个）。保留 `PAIRED_CARBENES` 标注。
+
 ```bash
-git clone --depth 1 --branch v2026-11-23 \
+git clone --depth 1 --branch v2026-12-12 \
   https://github.com/gentle1999/tmQMg-Corrected.git \
-  .local/datasets/tmqmg-corrected
+  .local/datasets/tmqmg-corrected-2026-12-12
 
 python -m benchmarks.dataset_xyz_benchmark.prepare \
-  --dataset tmqmg-corrected --source .local/datasets/tmqmg-corrected \
-  --out .local/datasets/benchmark-cases/tmqmg-corrected.sqlite
+  --dataset tmqmg-corrected --source .local/datasets/tmqmg-corrected-2026-12-12 \
+  --out .local/datasets/seven-datasets/tmqmg-corrected.sqlite
 ```
 
 </details>
 
-GEOM 的入选构象可按索引核对，BorylXAT-DB 使用反应原子映射得到组分参考图，BDE 使用 SDF 键表，tmQMg-Corrected 使用发布版提供的多重度和 Lewis 图。[QM9 构象索引](manifests/geom-qm9.csv.gz) · [Drugs 构象索引](manifests/geom-drugs.csv.gz) · [tmQMg 数据署名](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md)
+GEOM 构象见 [QM9 索引](manifests/geom-qm9.csv.gz)和 [Drugs 索引](manifests/geom-drugs.csv.gz)。BorylXAT-DB 的参考图来自反应原子映射，BDE 来自 SDF 键表，tmQMg-Corrected 的多重度和 Lewis 图来自[发布数据](https://github.com/gentle1999/tmQMg-Corrected/blob/55fe3f25ace25a4740fa5e06f8abd338e6d78f94/sources/DATA-LICENSE.md)。
+
+### TMC-SpinPairs
+
+<details class="rule" markdown="1">
+<summary>Octa-MK 和 Duan</summary>
+
+检出完整的 [TMC-SpinPairs v2026-12-12](https://github.com/gentle1999/TMC-SpinPairs/tree/d7232d78eff9a0d3659415d13ca49ed72bfd2f44)。单独的 SDF 包缺少未通过核验的输入。导入器按 [SHA-256](../versions.zh-CN.md#参考数据与核验) 核对清单、索引和输入文件，无需重跑 g-xTB。
+
+```bash
+git clone --depth 1 --branch v2026-12-12 \
+  https://github.com/gentle1999/TMC-SpinPairs.git \
+  .local/datasets/TMC-SpinPairs
+
+python -m benchmarks.dataset_xyz_benchmark.prepare \
+  --dataset spin-wbo --source .local/datasets/TMC-SpinPairs \
+  --out .local/datasets/seven-datasets/spin-wbo.sqlite
+```
+
+`spin-wbo.sqlite` 按 ID 对齐坐标、状态和参考图，每对按 `ls`、`hs` 写入。6,552 条输入中，Octa-MK 有 3,491 条、Duan 有 2,801 条可评分。其余 260 条仅统计出图情况和耗时。
+
+</details>
+
+<details class="rule" markdown="1">
+<summary>单独评测 Co–Dioxolene</summary>
+
+用同一检出目录单独评测 [Co–Dioxolene](https://github.com/gentle1999/TMC-SpinPairs/blob/d7232d78eff9a0d3659415d13ca49ed72bfd2f44/datasets/co-dioxolene/README.md)。仅取编号 1–45 的 90 条主集结构，排除 22′ 的两条补充结构。五重态参考图将三个未配对电子标在 Co 上，一个标在配体上。
+
+```bash
+python -m benchmarks.dataset_xyz_benchmark.prepare \
+  --dataset co-dioxolene --source .local/datasets/TMC-SpinPairs \
+  --out .local/datasets/seven-datasets/co-dioxolene.sqlite
+```
+
+</details>
+
+<details class="rule" markdown="1">
+<summary>配合物数据来源与许可</summary>
+
+引用 TMC-SpinPairs 版本和原始研究，遵守[各库许可](https://github.com/gentle1999/TMC-SpinPairs/blob/d7232d78eff9a0d3659415d13ca49ed72bfd2f44/sources/DATA-LICENSE.md)。
+
+- Octa-MK · [Cho 等](https://doi.org/10.1039/D5DD00571J) · [Materials Cloud](https://archive.materialscloud.org/records/6y3x4-np254) · CC BY 4.0
+- Duan · [Duan 等](https://doi.org/10.1021/jacsau.2c00547) · [配合物数据](https://doi.org/10.1021/jacsau.2c00547.s001)与 [OctLig 配体对照表](https://github.com/uiocompcat/tmQMg-L/blob/main/benchmarks/OctLig_tmQMg-L_charge_agreement.csv) · CC BY-NC 4.0
+- Co–Dioxolene · [Zahir 等](https://doi.org/10.1039/D3SC04493A) · CC BY-NC 3.0
+
+</details>
 
 ## 重跑重建与评分
 
-### 单图基线
-
-准备好 BorylXAT-DB 后，在同一个终端运行 RDKit DetermineBonds。每个结构的重建时限为 10 秒，参考图比较另限 5 秒。程序将逐例判定写入 SQLite，再生成汇总 JSON。
+单项运行时，向[脚本](../../scripts/run_benchmark.sh)传入文件名（省略 `.sqlite`）和[方法标识](../versions.zh-CN.md)。下面在 BorylXAT-DB 上运行 MolGR C++。
 
 ```bash
-cases=.local/datasets/benchmark-cases/borylxat-optimized.sqlite
-out=.local/reports/borylxat-rdkit
-method=rdkit_determine_bonds
-
-python -m benchmarks.dataset_xyz_benchmark.run \
-  --cases "$cases" --out "$out" --method "$method" \
-  --workers 4 --timeout 10 --comparison-timeout 5
-
-python -m benchmarks.dataset_xyz_benchmark.report \
-  --cases "$cases" --results "$out/$method.sqlite" --out "$out/summary.json"
+bash scripts/run_benchmark.sh borylxat molgr_cpp
 ```
 
-中断后，用相同参数和输出目录再次运行即可续跑。切换数据集时同时更换 `cases` 和 `out`。更换单图方法时，将 `method` 改为 `openbabel_read_xyz`、`cell2mol_v2`、`xyzgraph_cheminf_full` 或 `xyz2mol_tm`。[方法与安装要求](../README.zh-CN.md)
-
-### 多候选方法
-
-在仓库根目录运行下例。将 `method` 设为 `molgr_cpp`、`molgr_fallback`（Python 后端）、`yarp` 或 `arc_perceive`，在已激活的 benchmark 环境中运行。[评测环境与方法](../README.zh-CN.md#可用方法)
+运行全部 60 项任务并汇总制图。
 
 ```bash
-cases=.local/datasets/benchmark-cases/borylxat-optimized.sqlite
-method=molgr_cpp
-export PYTHONHASHSEED=0
-out=".local/reports/borylxat/$method-top10"
-
-python -m benchmarks.dataset_xyz_benchmark.run \
-  --cases "$cases" --out "$out" --method "$method" \
-  --top-k 10 --workers 4 --timeout 10 --comparison-timeout 5
-
-python -m benchmarks.dataset_xyz_benchmark.report \
-  --cases "$cases" --results "$out/$method.sqlite" --out "$out/summary.json"
+bash scripts/run_benchmark.sh
+python scripts/render_benchmark.py --from-run .local/reports/seven-datasets
 ```
 
-四个截点都来自同一次 Top-10 调用。MolGR 使用自身排序，对这五个库关闭立体化学分配、配位键分配和 SMILES 往返检查。YARP 按原生 Lewis 评分返回去重候选。ARC 先交付首选图，再按原子形式电荷绝对值之和从小到大返回共振式，同分保留生成顺序，重复图只计一次。ARC 扩展超时时，10 秒内已交付的候选仍参与评分。
+每项任务将 SQLite 记录、配置和 `summary.json` 写入 `.local/reports/seven-datasets/`。参数和环境不变时可重复执行以续跑。新一轮请另设 `RESULTS_DIR`，并将该路径传给 `--from-run`。
 
-每个候选单独限时 5 秒，按顺序比较到首次命中。一项比较超时后继续检查下一名。用相同的参数和目录可续跑。测量独立的 Top-1 调用时，改用 `--top-k 1` 并换输出目录。省略 `--top-k` 运行单图接口。
+## 核对结果
 
-## 核对新运行的结果
+在结果目录的 `export/` 下核对 [`summary.csv`](../../docs/benchmarks/summary.csv) 和 [`pooled.csv`](../../docs/benchmarks/pooled.csv)。两张 SVG 也在该目录。
 
-打开本次运行的 `summary.json`，确认 `complete` 为 `true`。在发布包的 `summary.csv` 中找到相同数据集和方法的行，先核对本地 `eligible_conformers` 与归档 `eligible`。匹配率的分母包括全部合格输入，未出图和超时的输入也计入。[各数据集的发布结果](../../docs/benchmarks/results.zh-CN.md)
+| 核对项 | 预期值 |
+| --- | --- |
+| 每种实现的输入数 / 可评分数 | 566,800 / 566,540 |
+| 仅含单重态的三库 | 305,027 / 305,027 |
+| 含非单重态的四库 | 261,773 / 261,513 |
+| 单项任务 | `summary.json` 的 `complete` 为 `true` |
+| 逐例判定 | 用 `results.case_id` 关联 `cases.id`，查看 `decision`，多候选方法另查 `first_hit` |
 
-- **单图基线。** 将 `matched_conformers` 与归档的 `hits_at_1` 对照。若命中数不同，用 `case_id` 关联本地 SQLite 的 `results` 表和归档中的方法 CSV，逐例比较 `decision`。
-- **多候选方法。** 对每个截点 *k*，将 `top_k` 中的 `matches` 与 `hits_at_k` 对照，将 `rate` 换算成百分数后与 `percent_at_k` 对照。若有差异，用本地 `case_id` 对齐归档方法 CSV 的 `id`，比较首个命中名次 `first_hit`，以及本地候选数 `candidate_count` 与归档的 `graphs`。需要区分完整返回和超时前仅返回部分候选时，查看本地 `generation_counts`。
-- **重建耗时。** 按相同调用模式核对 P50 和 P95，纳入所有有计时记录的调用。重建超时按设定的重建时限计，参考图比较单独计时。比较耗时前，核对硬件、并发数和超时设置。
+含非单重态的数据集整库归入四库组。匹配率分母包含全部可评分输入，含超时、未出图和比较未决的记录。耗时按逐例记录合并。硬件和并发数会影响耗时与超时数。
+
+## 评分协议
+
+十种实现依次运行，每次使用 64 个单线程工作进程，`PYTHONHASHSEED=0`。重建限时 10 秒，已交付的候选按原顺序评分。每个候选单独限时 5 秒，首次命中即停止，比较超时则继续下一名。
+
+统一判定器允许共振等价，忽略立体化学和金属配位键。tmQMg-Corrected、Octa-MK 和 Duan 的 `max_resonance` 为 100,000，其余四库为 5,000。
+
+<details class="rule" markdown="1">
+<summary>四种多候选实现的排序</summary>
+
+同一次 Top-10 调用给出 Top-1、3、5、10。
+
+- MolGR 两个后端均按原生顺序返回，关闭立体化学、配位键赋值和 SMILES 往返检查。
+- YARP 按 Lewis 评分返回去重候选。
+- ARC 先返回首选图，再按形式电荷绝对值之和升序返回去重共振式，同分保留生成顺序。
+
+</details>
+
+<details class="rule" markdown="1">
+<summary>六种单图实现的输入与适配</summary>
+
+RDKit DetermineBonds、Open Babel、xyzgraph、xyz2mol_tm、cell2mol 和 TMC-LewisGen 只计 Top-1。[适配器源码](../smiles_xyz_benchmark/methods/)
+
+- xyz2mol_tm 按元素选择通用或 Hückel 入口。后者保留配位键，跳过 SMILES 往返丢失坐标后无法执行的后处理。文件读写和序列化计入耗时。
+- cell2mol 和 TMC-LewisGen 只接收 XYZ 和总电荷。cell2mol 返回的 RDKit 图保留显式氢、形式电荷和配位键。
+- TMC-LewisGen 面向闭壳层配体的单核过渡金属配合物。按[补充材料式 S17](https://doi.org/10.1021/acs.jcim.6c02278.s001)，适配器从金属氧化态标签减去金属与配体之间的共价键级之和，得到原子形式电荷。配位键贡献为零。SQLite 的 `detail` 保留原始 SMILES 和电荷转换记录。
+
+</details>

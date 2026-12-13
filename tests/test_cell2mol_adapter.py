@@ -1,38 +1,66 @@
 """The optional cell2mol dependency is represented by its public result shape."""
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from rdkit import Chem
 
+from benchmarks.smiles_xyz_benchmark.methods import cell2mol_v2 as adapter
 from benchmarks.smiles_xyz_benchmark.methods.cell2mol_v2 import _extract_rdmol
 
 
-def test_complex_without_top_level_rdkit_object_preserves_assigned_graph():
-    # v2 only puts rdkit_obj on the two monatomic ligands.
-    atoms = [
-        SimpleNamespace(label=s, charge=q, coord=(float(i), 0, 0), bonds=[])
-        for i, (s, q) in enumerate(zip(("Cl", "Cu", "Cl"), (-1, 2, -1)))
-    ]
-    for i in (0, 2):
-        bond = SimpleNamespace(atom1=atoms[1], atom2=atoms[i], order=0)
-        atoms[1].bonds.append(bond)
-        atoms[i].bonds.append(bond)
-    molecule = SimpleNamespace(
-        atoms=atoms,
-        # A stale top-level vector must not override final atom assignments.
-        atomic_charges=[0, 2, 0],
-        metals=[atoms[1]],
-        ligands=[
-            SimpleNamespace(atoms=[atoms[i]], rdkit_obj=Chem.MolFromSmiles("[Cl-]")) for i in (0, 2)
-        ],
-    )
-    mol = _extract_rdmol(molecule)
-    assert Chem.MolToSmiles(mol) == "[Cl-]->[Cu+2]<-[Cl-]"
-    assert mol.GetNumAtoms() == 3
-    assert mol.GetNumBonds() == 2
-    assert mol.GetConformer().GetAtomPosition(2).x == 2
-    assert all(a.GetNumImplicitHs() == 0 for a in mol.GetAtoms())
+def test_rc1_preserves_native_complex_graph_and_does_not_require_coordinates(monkeypatch):
+    graph = Chem.AddHs(Chem.MolFromSmiles("N->[Cu+2]<-[Cl-]"))
+    assert not graph.GetNumConformers()
+    initial = Path.cwd()
+    paths = []
+
+    def get_molecule(input_path, name, input_charge, current_dir, debug):
+        assert (input_charge, debug) == (1, 0)
+        assert Path(input_path).read_text() == "input xyz"
+        assert Path(current_dir) == Path.cwd() != initial
+        paths.append(Path(current_dir))
+        # The multi-fragment branch of XYZ parsing writes here.
+        Path("Block_mol_0.xyz").write_text("fragment")
+        return SimpleNamespace(rdkit_obj=graph)
+
+    monkeypatch.setattr(adapter, "_entry_point", lambda: get_molecule)
+    result = adapter.Cell2MolV2Method().run({"xyz_block": "input xyz", "total_charge": 1})
+    assert Path.cwd() == initial and paths and not paths[0].exists()
+    assert result.status == "ok" and result.error is None
+    assert Chem.MolToSmiles(result.rdkit_mol) == result.predicted_smiles == Chem.MolToSmiles(graph)
+    assert result.rdkit_mol.GetNumAtoms() == 6
+    assert result.rdkit_mol.GetNumConformers() == 0
+    assert result.rdkit_mol.GetAtomWithIdx(1).GetFormalCharge() == 2
+
+
+def test_rc1_restores_directory_on_failure(monkeypatch):
+    initial = Path.cwd()
+
+    def fail(*args):
+        assert Path.cwd() != initial
+        raise RuntimeError("upstream failure")
+
+    monkeypatch.setattr(adapter, "_entry_point", lambda: fail)
+    result = adapter.Cell2MolV2Method().run({"xyz_block": "input xyz"})
+    assert result.status == "error" and "upstream failure" in result.error
+    assert Path.cwd() == initial
+
+
+def test_rc1_rejects_old_or_modified_code_before_loading_xyz(tmp_path, monkeypatch):
+    path = tmp_path / "cell2mol" / "__init__.py"
+    path.parent.mkdir()
+    path.write_text("")
+    monkeypatch.setattr(adapter, "import_module", lambda name: SimpleNamespace(__file__=path))
+    adapter._entry_point.cache_clear()
+    with pytest.raises(RuntimeError, match="2.0.0-rc1"):
+        adapter.provenance()
+
+
+def test_rc1_rejects_missing_whole_molecule_graph():
+    with pytest.raises(ValueError, match="no RDKit graph"):
+        _extract_rdmol(SimpleNamespace(rdkit_obj=None, ligands=[]))
 
 
 def test_failed_assignment_is_not_promoted_to_a_reconstruction():
@@ -103,3 +131,21 @@ def test_direct_organic_exact_element_query_preserves_graph_and_coordinates():
 def test_direct_organic_ambiguous_query_is_not_fabricated_into_a_graph():
     with pytest.raises(ValueError, match="unresolved atom query"):
         _extract_rdmol(SimpleNamespace(rdkit_obj=Chem.MolFromSmarts("[C,N]")))
+
+
+@pytest.mark.parametrize("name", ("smiles", "molfile"))
+def test_independent_runner_checks_rc1_before_timing(tmp_path, monkeypatch, name):
+    import json
+    from importlib import import_module
+
+    runner = import_module(f"benchmarks.{name}_xyz_benchmark.run")
+    source = "load_smiles_csv_cases" if name == "smiles" else "load_molfile_cases"
+    monkeypatch.setattr(runner, source, lambda **kwargs: [])
+    monkeypatch.setattr(runner, "runtime_environment", lambda: {})
+    monkeypatch.setattr(adapter, "provenance", lambda: {"tag": adapter.TAG})
+    seen = []
+    monkeypatch.setattr(runner, "get_method_registry", lambda ids: seen.extend(ids) or [])
+    runner.run(tmp_path, tmp_path, method_id="cell2mol_v2")
+    assert seen == ["cell2mol_v2"]
+    info = json.loads((tmp_path / "environment.json").read_text())
+    assert info["cell2mol"]["tag"] == "2.0.0-rc1"

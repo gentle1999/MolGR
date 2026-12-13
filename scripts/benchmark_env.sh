@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 BENCH_PROJECT_DIR="${ROOT_DIR}/benchmarks"
 VENV_DIR="${BENCH_VENV_DIR:-"${ROOT_DIR}/.venv-benchmark"}"
-PYTHON="${BENCH_PYTHON:-python3.10}"
+PYTHON="${BENCH_PYTHON:-3.10.18}"
 
 usage() {
   cat <<'EOF'
@@ -15,14 +15,17 @@ Commands:
     Print export lines for uv project environment switching.
 
   create
-    Create/sync a dedicated benchmark environment and build the C++ extension.
+    Install the locked MolGR release and benchmark dependencies in one environment.
+
+  check
+    Check all ten methods in one interpreter, including the TMC-LewisGen checkout.
 
   run <cmd> [args...]
     Run a command inside the benchmark environment.
 
 Environment variables:
   BENCH_VENV_DIR   Path to the benchmark venv directory (default: .venv-benchmark)
-  BENCH_PYTHON     Python interpreter for the benchmark env (default: python3.10)
+  BENCH_PYTHON     Python interpreter for the benchmark env (default: 3.10.18)
 EOF
 }
 
@@ -36,15 +39,17 @@ case "$cmd" in
     printf 'export UV_PYTHON=%q\n' "$PYTHON"
     ;;
   create)
-    UV_PROJECT_ENVIRONMENT="$VENV_DIR" UV_PYTHON="$PYTHON" uv venv --allow-existing "$VENV_DIR"
-    # setuptools-scm includes the Git-tracked Hückel modules in the xyz2mol_tm wheel.
-    UV_PROJECT_ENVIRONMENT="$VENV_DIR" UV_PYTHON="$PYTHON" uv pip install --python "$VENV_DIR/bin/python" "numpy<2" "setuptools>=77" "setuptools-scm>=8" wheel
-    UV_PROJECT_ENVIRONMENT="$VENV_DIR" UV_PYTHON="$PYTHON" SETUPTOOLS_USE_DISTUTILS=stdlib uv sync --frozen --project "$BENCH_PROJECT_DIR" --python "$PYTHON" --no-build-isolation
-    UV_PROJECT_ENVIRONMENT="$VENV_DIR" UV_PYTHON="$PYTHON" uv pip install --python "$VENV_DIR/bin/python" -e "$ROOT_DIR"
+    # Never overlay a development checkout on the release used for reconstruction and scoring.
+    UV_PROJECT_ENVIRONMENT="$VENV_DIR" uv sync --locked --project "$BENCH_PROJECT_DIR" --python "$PYTHON"
     "$VENV_DIR/bin/python" -I -c 'from xyz2mol_tm.huckel_to_smiles.xyz2mol_tmc import get_tmc_mol'
     if [[ "$(uname -s)" == Linux ]]; then
       bash "$ROOT_DIR/scripts/install_benchmark_arc.sh" "$VENV_DIR/bin/python"
     fi
+    uv pip check --python "$VENV_DIR/bin/python"
+    ;;
+  check)
+    cd "$ROOT_DIR"
+    "$VENV_DIR/bin/python" -Es -m benchmarks.check_environment
     ;;
   run)
     if [ "$#" -lt 1 ]; then

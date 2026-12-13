@@ -18,7 +18,7 @@ xyz_to_rdmol(xyz_block, total_charge=0, spin_multiplicity=1, *,
 | `total_charge` | `int`，`0` | 整个体系的净电荷，包括金属、配体和所有断开的片段。正值表示移去电子。 |
 | `spin_multiplicity` | `int`，`1` | 正整数多重度 `2S + 1`。搜索以多重度减一作为未配对电子目标数。 |
 
-调用方单独传入电荷与多重度，XYZ 注释只作说明。设电子总数 N 为各原子核电荷数之和减去总电荷，多重度为 M。搜索要求 N ≥ 0、1 ≤ M ≤ N + 1，且 N 与 M − 1 同奇偶。单重态的目标是零个未配对电子，无法用这个参数单独指定反铁磁耦合的局域自由基对。[模型与适用范围](../explanation/reconstruction-model.zh-CN.md)
+通过参数传入总电荷和多重度 M。XYZ 注释仅作说明。电子总数 N 为原子序数之和减去总电荷。要求 N ≥ 0、1 ≤ M ≤ N + 1，且 N 与 M − 1 同奇偶。单重态目标为零个未配对电子，无法指定反铁磁耦合的局域自由基对。[模型与适用范围](../explanation/reconstruction-model.zh-CN.md)
 
 **以下参数只能按名称传入**，单分子和批量接口共用。
 
@@ -62,7 +62,10 @@ print(sum(b.GetBondType() == Chem.BondType.DATIVE for b in mol.GetBonds()))
 
 ## 有序候选图
 
-从 `molgr` 或 `molgr.interface` 导入 `xyz_to_rdmol_candidates`。坐标、电荷、多重度和后处理选项与单图接口相同。默认返回逐个产出 `Chem.Mol` 的一次性生成器。调用时后端搜索候选池并选出首名。迭代时后端逐名推进排序并导出原始图，经过 RDKit 转换、后处理和去重后交付。两个后端都在取得指定数量的有效图后停止。提前结束时可用 `graphs.close()` 释放剩余排序状态。可用 `next(graphs, None)` 取首图，或用 `list(graphs)` 保存剩余结果以便索引。传入 `return_score_details=True` 时，每项都是可解包为 `(mol, details)` 的 `RankedCandidate` 命名元组。两个后端均用冻结的 `CandidateScoreDetails` dataclass 返回诊断。可以按属性读取，也可以用 `dataclasses.asdict(details)` 递归导出。评分记录兼容按键只读访问。
+从 `molgr` 或 `molgr.interface` 导入 `xyz_to_rdmol_candidates`。输入和后处理选项与单图接口相同。调用时后端搜索候选池并选出首名，迭代时按需排序和后处理。
+
+- 默认返回一次性生成器，逐张产出 `Chem.Mol`。用 `next(graphs, None)` 取首图，`list(graphs)` 保存剩余图，`graphs.close()` 提前释放候选池。
+- 设 `return_score_details=True` 后，每项为 `RankedCandidate` 命名元组，可解包为 `(mol, details)`。两个后端均返回冻结的 `CandidateScoreDetails` 数据类，支持按属性或键只读访问。用 `dataclasses.asdict(details)` 导出嵌套记录。
 
 ```python
 from molgr import xyz_to_rdmol_candidates
@@ -85,16 +88,26 @@ for row in rows:
 1 Cu 0 1
 ```
 
-`top_k=None` 返回默认搜索范围内的全部有效图。正整数 `top_k=k` 至多返回 k 幅有效且不同的图，顺序与取完时一致。无金属体系计算固定的有机排序键，按需从堆中取出下一名。含金属体系的搜索与排序分四步。
+`top_k=None` 返回搜索范围内全部有效且不同的图。正整数 `top_k=k` 只取前 k 张。无金属体系按固定的有机排序键从堆中取图。含金属体系按以下步骤排序。
 
-1. 在第一个有解的搜索层，生成并评分金属–配体组合。每个金属原子的形式价态及未成对电子数共同确定一组，同一组可以有多幅键级或电子位置不同的配体图。
-2. 每组选配体代表图时，先比较端位亚硝酰（NO）的几何罚分。各组代表之间按排序键逐项比较，前三项依次为结构冲突、NO 几何罚分和电荷局域化超容差标志。力场分参与较后的比较。首轮按配体自旋、单重态中心和芳香性建立分组参照，记录各参照图的电荷罚分和金属形式电荷。后续轮次按当前配体图的分组查用首轮参照。移去胜者仍可能改变结构冲突和共轭缺口。
-3. 需要下一张原始图时，后端移去上一轮胜者，只更新其所在组的代表图，再进行组间比较。
-4. Python 按该顺序将原始图转为 RDKit 分子，按配置完成后处理，再按 XYZ 原子序号上的键、键级、形式电荷和电子标签去重。只有通过检查且首次出现的图占一个输出名次。取满 k 幅即停止排序和后处理。若所有图都被淘汰，生成器不产出分子。
+1. 在首个有解的层中，按各金属的形式价态和未配对电子数对金属–配体组合分组。
+2. 每组选一张配体代表图，先比较端位亚硝酰（NO）几何罚分。组间依次比较结构冲突、NO 几何罚分和电荷局域化超容差标志，力场分参与后续比较。
+3. 取走胜者后，仅递补该组代表，再进行组间比较。
+4. Python 按名次转为 RDKit 分子并完成后处理，按原子序号对应的键、键级、形式电荷和电子标签去重。仅有效且首次出现的图占用名次。满 k 张或候选耗尽即停止。若全部被淘汰，生成器为空。
 
-两个后端都按固定判据确定金属分配组内的顺序，完全平局保留原始顺序。C++ 在未请求诊断时先选每组的最优成员，需要递补时才排序该组的剩余成员。Python 和开启诊断的 C++ 预先排好组内顺序。C++ 按需计算几何、局部冲突、配体结构和能量。Python 在一次重建内缓存每个定型配体的有机排序键和图键，供共享该配体的金属组合与诊断导出复用。同一组代表连续参与多轮比较时，Python 还会复用从该图和金属分配识别的几何位点。某个位点是否有支持它的伙伴，以及由此产生的冲突数，按当轮代表重新计算。每轮取走胜者后，胜出组沿已排好的顺序递补。只剩一个组且未请求诊断时，直接按组内顺序输出。请求诊断时仍按当轮代表集合记录组间比较值。跨组排序键按零起始编号：第 0 项是含伙伴修正的总冲突，第 3–7、9 项是相对于当前代表池最高值的缺口，这些值逐轮更新。对同一候选，第 1、2、8、10–12 项固定。新代表用自己的配体电子态查首轮电荷参照，已完成的参照比较可供后续轮次复用。
+首轮按配体自旋、单重态中心占据和芳香性记录电荷罚分与金属形式电荷。后续代表按自身配体状态查首轮参照。结构冲突和共轭缺口随当轮代表集合变化。
 
-例如，仓库的 ABAGAM 钯配合物在默认设置下有 9 幅不同输出图。前三幅对应原始第 1、2、5 轮。取完 `top_k=3` 只需对前 5 幅原始图做 RDKit 后处理。该例第 1 名和第 9 名的有机力场分均约为 766.14，可见单独按这一列无法恢复名次。[ABAGAM 坐标](../../tests/data/tmqmg/reconstruction/ABAGAM.xyz)
+<details markdown="1">
+<summary>排序键与后端缓存</summary>
+
+- 组间排序键从 0 编号。第 0 项含依赖其他代表的冲突，第 3–7、9 项为相对当轮最大值的缺口。第 1、2、8、10–12 项对同一候选固定。
+- 组内排序键固定，同分保留原序。仅剩一组时可直接按组内顺序出图。请求诊断时仍计算当轮组间评分。
+- C++ 按需缓存几何、局部冲突、配体结构和能量。未请求诊断时先选组内最优项，递补时才排序其余成员。启用诊断的 C++ 和 Python 均预排组内顺序。
+- Python 在单次重建中复用配体的有机排序键和图键。连续多轮保留的代表可复用几何位点和首轮电荷比较，逐轮核对支持位点的伙伴并更新冲突数。
+
+</details>
+
+[ABAGAM](../../tests/data/tmqmg/reconstruction/ABAGAM.xyz) 默认返回 9 张不同的图。前三名来自原始第 1、2、5 轮，取 `top_k=3` 只需后处理前 5 张。第 1 和第 9 名的有机力场分均约为 766.14，区分名次还需其他评分项。
 
 | 字段 | 含义 |
 | --- | --- |
@@ -160,11 +173,14 @@ for request, molecule, status in iter_xyz_to_rdmol_batch(requests, ordered=True)
 
 `item.as_dict()` 返回含 `input`、`result`、`status` 的字典，值仍是 Python 对象。`item.as_pair()` 只返回请求与分子；应先检查状态再取二元组。
 
-开始迭代时会检查整批的参数。不支持的后端、非正的线程数或队列容量、长度不为三的请求序列都可能引发 `ValueError`。单项重建失败才由 `raise_on_error` 控制。父进程已导入 MolGR 后再 `fork`，在子进程调用单分子接口或开始批量迭代会引发 `RuntimeError`。多进程调用使用 `spawn`。[批量接口实现](../../src/molgr/batch.py)
+迭代前检查整批参数。后端无效、线程数或队列容量非正、请求序列长度不为 3 时，可能抛出 `ValueError`。`raise_on_error` 仅控制单项重建失败。多进程请用 `spawn`。父进程导入 MolGR 后再 `fork`，子进程重建或开始批量迭代时会抛出 `RuntimeError`。[批量接口实现](../../src/molgr/batch.py)
 
 ### 多候选批处理
 
-从 `molgr` 导入 `iter_xyz_to_rdmol_candidates_batch`。它接受单图批处理的输入、调度及后处理参数，另接受 `top_k=None` 和 `return_score_details=False`。迭代得到 `RankedBatchResult(input, candidates, status)`。每个请求返回一个列表，其中每项是 `Chem.Mol`，启用评分详情时为 `RankedCandidate`。失败返回空列表及诊断，`raise_on_error=True` 则抛出带有请求的异常。[批量多候选示例](../usage/batches.zh-CN.md#批量获取每个结构的前-k-个候选)
+`molgr.iter_xyz_to_rdmol_candidates_batch` 在单图批处理参数外接受 `top_k=None` 和 `return_score_details=False`。每项返回 `RankedBatchResult(input, candidates, status)`。
+
+- `candidates` 为 `Chem.Mol` 列表，启用评分详情后为 `RankedCandidate` 列表。
+- 失败时返回空列表和诊断。`raise_on_error=True` 时抛出附带原请求的异常。[批量多候选示例](../usage/batches.zh-CN.md#批量获取每个结构的前-k-个候选)
 
 ## 配置默认值
 
@@ -277,7 +293,7 @@ for request, molecule, status in iter_xyz_to_rdmol_batch(requests, ordered=True)
 
 ## 诊断与失败策略
 
-电子目标校验先于后端搜索。以下调用会在输入阶段抛出带诊断的异常，即使打开回退也会在单分子入口抛出异常。
+电子目标在搜索前校验。即使启用回退，以下单图调用仍会抛出输入异常。
 
 ```python
 from molgr import ReconstructionError
@@ -306,9 +322,14 @@ INVALID_ELECTRONIC_TARGET input.electronic_state
 
 若诊断涉及金属评分，按[规则索引](../architecture/search-rules.zh-CN.md#规则索引)查找相应的几何和电子判据。例如，[`metal_pyramidal_pn_geometry_conflict_count`](../architecture/search-rules.zh-CN.md#rule-cyclic-rpn2) 对应环状 RPN₂ 的几何冲突。
 
-未识别的失败策略会在需要处理失败时引发 `ValueError`。选择 `"return_suspicious"` 时，可回退的失败会返回 Open Babel 初始感知图，带有 `_MolGRReconstructionStatus="suspicious_fallback"` 标记，供人工复核。单分子输入校验失败仍抛出异常。显式设置 `config.interface.require_smiles_roundtrip = True` 后，MolGR 会在返回前检查最终图的序列化。[SMILES 往返校验](../smiles-roundtrip.zh-CN.md)
+未知策略在处理失败时触发 `ValueError`。`"return_suspicious"` 可在部分重建或后处理失败时返回 Open Babel 初始图，标记为 `_MolGRReconstructionStatus="suspicious_fallback"`，需人工复核。输入校验失败仍抛出异常。
 
-检测回退图可用 `mol.HasProp("_MolGRReconstructionDiagnostics")`。对应属性保存诊断 JSON，可用 `mol.GetProp("_MolGRReconstructionDiagnostics")` 读取，另可通过 `_MolGRReconstructionFailureCode` 与 `_MolGRReconstructionFailureStage` 单独读取错误代码和阶段。
+用 `mol.HasProp("_MolGRReconstructionDiagnostics")` 检查诊断是否存在，用 `mol.GetProp("_MolGRReconstructionDiagnostics")` 读取 JSON。`_MolGRReconstructionFailureCode` 和 `_MolGRReconstructionFailureStage` 分别记录代码和阶段。
+
+## 序列化与比较
+
+- `config.interface.require_smiles_roundtrip = True` 启用 [SMILES 往返校验](../smiles-roundtrip.zh-CN.md)。重建、`molgr.mol_from_smiles()` 和 `molgr.validate_smiles_roundtrip()` 应使用相同的 `kekulize` 设置。保留原分子可保存坐标和全部电子标注。
+- [`molgr.utils.equivalence.evaluate_equivalence()`](../evaluator-contract.zh-CN.md) 返回 `equivalent`、`not_equivalent` 或 `inconclusive` 判定。默认 `max_resonance=5000`、`use_chirality=False`，忽略金属配位键。
 
 ## 安装与版本
 

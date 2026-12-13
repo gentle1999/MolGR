@@ -25,8 +25,8 @@ RECORDS = PAYLOAD["fixtures"]
 
 def test_review_fixture_manifest_pins_published_dataset():
     assert PAYLOAD["schema_version"] == 2
-    assert PAYLOAD["source_dataset"]["revision"] == corrected.REVISION
-    assert PAYLOAD["source_dataset"]["manifest_sha256"] == corrected.MANIFEST_SHA256
+    assert PAYLOAD["source_dataset"]["revision"] == corrected.FIXTURE_REVISION
+    assert PAYLOAD["source_dataset"]["manifest_sha256"] == corrected.FIXTURE_MANIFEST_SHA256
     assert len({record["case_id"] for record in RECORDS}) == len(RECORDS)
 
 

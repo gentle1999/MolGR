@@ -75,15 +75,27 @@ Se-C bonds: 2
 
 ![左侧为 JEGLOA 参考结构，右侧为各方法的重建结果。](docs/assets/jegloa-grid.svg)
 
-坐标取自 Kneiding 等人的 tmQMg 数据集，参考结构采用 tmQMg-Corrected v2026-11-23 发布的 JEGLOA Lewis 图。[JEGLOA 参考结构与成键证据](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md) · [数据署名与许可](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md) · [评测设置](benchmarks/dataset_xyz_benchmark/README.zh-CN.md)
+坐标取自 Kneiding 等人的 tmQMg 数据集，参考结构采用 tmQMg-Corrected 发布的 JEGLOA Lewis 图。[JEGLOA 参考结构与成键证据](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/README.md) · [数据署名与许可](https://github.com/gentle1999/tmQMg-Corrected/blob/aac372de0e859a6daf451084abe84a9ae58ad8e6/sources/DATA-LICENSE.md) · [评测设置](benchmarks/dataset_xyz_benchmark/README.zh-CN.md)
 
 ## 基准测试
 
-[![九种实现在五个数据集上的 Top-k 参考图匹配率、重建结果及端到端耗时](docs/assets/benchmark.svg)](docs/assets/benchmark.svg)
+十种实现分别处理了七个数据集的 566,800 条输入，其中 566,540 条有经核验的参考图。按输入多重度对整库分组。只要库中含有非单重态，该库的单重态也随整库进入第二组。
 
-五个数据集共含 560,384 个合格输入。MolGR C++ 的 Top-1 参考图匹配率为 99.668%，Top-10 为 99.715%。只要前 *k* 个候选中有一张与参考图等价，该输入在 Top-k 就计为一次命中。分母包含全部合格输入。堆叠条将有候选命中的输入计为“匹配”，重建超时且未交付候选的计为“超时”，其余计为“未匹配”。Top-3、Top-5、Top-10 栏中的短横线表示该方法以单图接口参评。
+### 仅含单重态的三个数据集
 
-P50、P95 和箱线图覆盖所有有重建计时记录的调用，包括未出图的调用。重建超时按 10,000 ms 计，参考图评分另计。MolGR C++ 和 MolGR Python 的方法名均加粗。各数据集和五库合计分别按未舍入的匹配率逐列比较，每个 Top-k 列的最高值均加粗并加下划线，并列者同样标记。[完整评测结果与评分口径](docs/benchmarks/results.zh-CN.md) · [参评方法与原项目](benchmarks/README.zh-CN.md#可用方法)
+在 305,027 个可评分结构中，MolGR C++ 的 Top-1 匹配率为 99.212%，Top-10 为 99.709%。
+
+[![GEOM-QM9、GEOM-Drugs 和 tmQMg-Corrected 的匹配率、重建结果与耗时](docs/assets/benchmark-singlets.svg)](docs/assets/benchmark-singlets.svg)
+
+### 含非单重态的四个数据集
+
+在 261,513 个可评分结构中，MolGR C++ 的 Top-1 匹配率为 99.520%，Top-10 为 99.577%。耗时统计覆盖全部 261,773 条输入。
+
+[![BorylXAT-DB、BDE、Octa-MK 和 Duan 的匹配率、重建结果与耗时](docs/assets/benchmark-nonsinglets.svg)](docs/assets/benchmark-nonsinglets.svg)
+
+前 *k* 个候选中只要有一张图与参考图匹配，该输入在 Top-*k* 就计为一次命中。短横线表示单图接口。每个数据集和组内汇总均标出最高 Top-1。Top-3、Top-5 和 Top-10 各列的最高值只有超过该 Top-1 才标出，并列者一并标记。因此 GEOM-QM9 仅标出 TMC-LewisGen 的 Top-1。
+
+[完整评测结果与评分口径](docs/benchmarks/results.zh-CN.md) · [参评方法与原项目](benchmarks/README.zh-CN.md#可用方法)
 
 ## 文档
 

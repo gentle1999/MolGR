@@ -54,7 +54,7 @@ def _write_csv(path, rows):
 
 def read_release(directory, ids, input_indices=()):
     """Extract exact inputs/native graphs and explicit exclusions from verified parts."""
-    manifest = corrected.load_manifest(directory)
+    manifest = corrected.load_manifest(directory, fixtures=True)
     ids, input_indices = set(ids), set(input_indices)
     records, sdf_records = {}, {}
     input_offset = 0
@@ -212,7 +212,7 @@ def freeze_fixtures(*, dataset: Path, data_dir: Path = DATA):
     selection_path = root / "published/regression_case_ids.json"
     regression_ids = json.loads(selection_path.read_text(encoding="utf-8"))
     ids.update(regression_ids)
-    source = corrected.provenance(dataset)
+    source = corrected.provenance(dataset, fixtures=True)
     records, sdfs = read_release(dataset, ids, SEARCH_INPUT_INDICES)
     notices = {
         name: (dataset / "sources" / name).read_bytes()

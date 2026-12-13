@@ -6,7 +6,7 @@ Reconstruct the Fe–Pd–Fe complex 338-S from XYZ coordinates with Python and 
 
 ## 1. Prepare the input
 
-Download [338-S.xyz](../../tests/data/xyz/338-S.xyz) to your working directory. Open a terminal there and install MolGR and rdkit-dof.
+Download [338-S.xyz](../../tests/data/xyz/338-S.xyz). Open a terminal in the same directory and install the dependencies.
 
 ```bash
 pip install molgr rdkit-dof
@@ -16,7 +16,7 @@ If your platform requires a source build, follow the [build guide](../developmen
 
 ## 2. Run the reconstruction
 
-Save the code below as `reconstruct.py` in the same directory. The XYZ comment gives a total charge of 0 and a spin multiplicity of 1. The coordinates are in ångströms.
+Save `reconstruct.py` alongside the XYZ file. Coordinates are in Å. The comment gives charge 0 and spin multiplicity 1.
 
 ```python
 from pathlib import Path
@@ -37,13 +37,11 @@ svg = MolToDofImage(mol, size=(720, 480), return_image=False)
 Path("338-S.svg").write_text(svg, encoding="utf-8")
 ```
 
-Run the script from the terminal.
-
 ```bash
 python reconstruct.py
 ```
 
-Expected output
+The first line gives the atom count, bond count, coordination bond count and total charge. Each subsequent line gives a metal, its formal charge and its neighbour count.
 
 ```text
 67 89 24 0
@@ -54,12 +52,10 @@ Fe 2 10
 
 ## 3. View the coordination bonds
 
-Open the generated `338-S.svg` in a browser. rdkit-dof draws the reconstructed molecule using its 3D coordinates, including the explicit hydrogen atoms.
+Open `338-S.svg` in a browser. The rendering uses the original coordinates and shows explicit hydrogens.
 
 ![rdkit-dof rendering of the reconstructed 338-S complex with two Fe centers and one Pd center.](../assets/338-S.svg)
 
-Look for the four bonds around Pd. Each Fe contacts ten carbon atoms across two five-membered rings. These contacts account for the 24 dative bonds counted above.
+Pd has four coordination bonds. Each Fe binds ten carbons across two five-membered rings, bringing the total to 24.
 
-Continue with [batch processing](../usage/batches.md), or look up
-[API parameters](../reference/api.md). The [reconstruction model](../explanation/reconstruction-model.md)
-explains charge, multiplicity, and chemical representations.
+[Batch processing](../usage/batches.md) · [API parameters](../reference/api.md) · [Reconstruction model](../explanation/reconstruction-model.md)

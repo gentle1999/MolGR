@@ -20,7 +20,7 @@ from benchmarks.smiles_xyz_benchmark.io import (
     write_summary_csv,
 )
 from benchmarks.smiles_xyz_benchmark.methods.base import MethodRunOutput
-from benchmarks.smiles_xyz_benchmark.methods import get_method_registry
+from benchmarks.smiles_xyz_benchmark.methods import METHOD_IDS, get_method_registry
 from benchmarks.smiles_xyz_benchmark.schema import BenchmarkResult
 from scripts.molgr_cases_smiles_csv import load_smiles_csv_cases
 
@@ -42,6 +42,9 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--input", type=Path, required=True, help="Input CSV path.")
     parser.add_argument("--limit", type=int, default=None, help="Optional case limit.")
     parser.add_argument("--out", type=Path, required=True, help="Output directory.")
+    parser.add_argument(
+        "--method", choices=METHOD_IDS, help="Run one implementation in its own environment."
+    )
     parser.add_argument(
         "--case-timeout-seconds",
         type=float,
@@ -194,9 +197,17 @@ def run(
     limit: int | None = None,
     case_timeout_seconds: float | None = 1.0,
     native_workers: int = 1,
+    method_id: str | None = None,
 ) -> list[BenchmarkResult]:
+    if method_id is not None and method_id not in METHOD_IDS:
+        raise ValueError(f"Unknown benchmark method: {method_id}")
+    environment = runtime_environment()
+    if method_id == "cell2mol_v2":
+        from benchmarks.smiles_xyz_benchmark.methods.cell2mol_v2 import provenance
+
+        environment["cell2mol"] = provenance()
     cases = load_smiles_csv_cases(input_path=input_path, limit=limit)
-    methods = get_method_registry()
+    methods = get_method_registry((method_id,) if method_id is not None else None)
 
     results: list[BenchmarkResult] = []
     for method in methods:
@@ -234,7 +245,7 @@ def run(
 
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "environment.json").write_text(
-        json.dumps(runtime_environment(), indent=2) + "\n", encoding="utf-8"
+        json.dumps(environment, indent=2) + "\n", encoding="utf-8"
     )
     write_results_csv(out_dir / "results.csv", results)
     write_summary_csv(out_dir / "summary.csv", summarize_results(results))
@@ -247,6 +258,7 @@ def main() -> int:
         input_path=args.input,
         out_dir=args.out,
         limit=args.limit,
+        method_id=args.method,
         case_timeout_seconds=args.case_timeout_seconds or None,
         native_workers=args.jobs,
     )

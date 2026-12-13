@@ -485,3 +485,85 @@ def test_unified_run_rejects_incomplete_obsolete_and_unattributed_stores(release
     (out / "molgr_cpp.sqlite").touch()
     with pytest.raises(ValueError, match="Cache provenance is missing"):
         run(store, out, "molgr_cpp", 1)
+
+
+@pytest.fixture
+def v3000_release(release, monkeypatch):
+    root, manifest = release
+    # Synthetic M=CH₂. The deposited XYZ has higher precision than a mol block.
+    original = b"4\n\nFe 0 0 0\nC 1.82000001 0 0\nH 2.4 1 0\nH 2.4 -1 0\n"
+    mol = Chem.MolFromSmiles("[Fe]=C([H])[H]", sanitize=False)
+    mol.SetProp("_Name", "B")
+    mol.AddConformer(Chem.MolFromXYZBlock(original.decode()).GetConformer())
+    mol.UpdatePropertyCache(strict=False)
+    block = Chem.MolToV3KMolBlock(mol).encode()
+    props = {
+        "CASE_ID": "B",
+        "GRAPH_SOURCE": "synthetic",
+        "INPUT_CHARGE": 0,
+        "INPUT_MULTIPLICITY": 1,
+        "XYZ_SHA256": _hash(original),
+        "GRAPH_SHA256": _hash(block),
+        "PAIRED_CARBENES": "[2]",
+        "INFERRED_ASSIGNMENT": "example",
+    }
+    fields = "".join(f">  <{key}>\n{val}\n\n" for key, val in props.items())
+    sdf = block + fields.encode() + b"$$$$\n"
+    xyz = b"".join(
+        original.replace(b"4\n\n", f"4\nid={case} charge=0 multiplicity=1\n".encode())
+        for case in "ABC"
+    )
+    manifest["layout_version"] = 9
+    manifest.pop("benchmark")
+    for name, data in (("sdf", sdf), ("xyz", xyz)):
+        path = manifest["parts"][0][name]
+        (root / path).write_bytes(data)
+        manifest["sha256"][path] = _hash(data)
+    _pin_fixture(root, manifest, monkeypatch)
+    return root, manifest, original
+
+
+def test_v3000_preserves_paired_carbene_and_original_input(v3000_release):
+    from benchmarks.dataset_xyz_benchmark.prepare import tmqmg_cases
+
+    root, _, original = v3000_release
+    assert corrected.provenance(root)["benchmark"]["max_resonance"] == 100000
+    before, case, after = tmqmg_cases(root)
+    assert before[7] == after[7] == "excluded"
+    assert case[1] == "B" and case[7] == "valid"
+    assert zlib.decompress(case[3]) == original
+    assert json.loads(case[9])["inferred"] and json.loads(case[9])["paired"]
+    assert _hash(case[10]) == case[11]
+    graph = Chem.Mol(case[10])
+    assert [a.GetSymbol() for a in graph.GetAtoms()] == ["Fe", "C", "H", "H"]
+    assert all(a.GetNoImplicit() for a in graph.GetAtoms())
+    carbene = graph.GetAtomWithIdx(1)
+    assert carbene.GetIntProp("MOLGR_UNPAIRED_ELECTRON_COUNT") == 0
+    assert not carbene.GetBoolProp("MOLGR_UNRESOLVED_TWO_ELECTRON_CENTER")
+    assert not graph.GetAtomWithIdx(0).HasProp("MOLGR_UNPAIRED_ELECTRON_COUNT")
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [(b"\n[2]\n", b"\n[1]\n", "PAIRED_CARBENES"), (b" Fe ", b" Co ", "checksum")],
+)
+def test_v3000_validates_annotation_and_mol_block(v3000_release, monkeypatch, old, new, message):
+    root, manifest, _ = v3000_release
+    name = manifest["parts"][0]["sdf"]
+    path = root / name
+    path.write_bytes(path.read_bytes().replace(old, new))
+    manifest["sha256"][name] = _hash(path.read_bytes())
+    _pin_fixture(root, manifest, monkeypatch)
+    with pytest.raises(ValueError, match=message):
+        list(corrected.rows(root))
+
+
+def test_benchmark_and_offline_fixture_pins_are_independent(tmp_path):
+    from scripts.tmqmg_fixture_data import ROOT
+
+    (tmp_path / "manifest.json").write_bytes((ROOT / "release-manifest.json").read_bytes())
+    archived = corrected.provenance(tmp_path, fixtures=True)
+    assert archived["revision"] == corrected.FIXTURE_REVISION != corrected.REVISION
+    assert archived["targets"] == 72040
+    with pytest.raises(ValueError, match="Not the pinned"):
+        corrected.provenance(tmp_path)

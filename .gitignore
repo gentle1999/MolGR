@@ -462,3 +462,7 @@ image
 # Historical benchmark exports belong under .local/reports/.
 /docs/assets/tmqmg-performance*
 /docs/assets/TMQMG_PERFORMANCE*.md
+
+# Local manuscript drafts and editor settings
+/literature/
+/.claude/settings.local.json

@@ -22,6 +22,7 @@ class MethodRunOutput:
     equivalent: bool | None = None
     equivalence_method: str | None = None
     timing_ms_breakdown: dict[str, float] | None = None
+    diagnostics: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)

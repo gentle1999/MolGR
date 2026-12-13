@@ -2,7 +2,7 @@
 
 [Documentation](../README.md) · [简体中文](diagnostics.zh-CN.md)
 
-Single-molecule reconstruction raises `ReconstructionError` on invalid input, an unsatisfied reconstruction target, or backend/post-processing failure. Inspect the diagnostic instead of parsing exception text:
+Single-molecule reconstruction raises `ReconstructionError` on validation, search, backend or post-processing failures. Read the cause from `exc.diagnostics`.
 
 ```python
 from molgr import ReconstructionError
@@ -21,8 +21,8 @@ INVALID_ELECTRONIC_TARGET
 input.electronic_state
 ```
 
-For the hydrogen example above, the neutral atom has one electron. If the intended target is neutral atomic hydrogen, repeat the call with `spin_multiplicity=2`. For a failed batch item, inspect its `status` and retain the corresponding request when retrying.
+Neutral hydrogen has one electron. Retry with `spin_multiplicity=2`. For batches, check the failed item’s `status` and original request first.
 
-For exploratory inspection, `config.interface.reconstruction_failure_policy = "return_suspicious"` can return Open Babel's initial bond perception after a reconstruction failure. Such a molecule is **untrusted**, carries `_MolGRReconstructionStatus="suspicious_fallback"`, and must be reviewed; input validation can still raise. In batches, a suspicious molecule retains a non-`None` status. [Diagnostic codes and fields](../../src/molgr/diagnostics.py)
+With `config.interface.reconstruction_failure_policy = "return_suspicious"`, reconstruction failures may return the initial Open Babel graph. Review graphs marked `_MolGRReconstructionStatus="suspicious_fallback"`. Batch `status` remains non-`None`. Invalid input still raises. [Diagnostic fields](../../src/molgr/diagnostics.py)
 
 [Diagnostic codes and failure policy](../reference/api.md#diagnostics-and-failure-policy)

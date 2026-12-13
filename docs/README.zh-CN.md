@@ -2,14 +2,14 @@
 
 [English](README.md) · [项目首页](../README.zh-CN.md)
 
-从 XYZ 重建分子图需要每个原子（包括氢）的坐标、体系总电荷和自旋多重度。单分子接口返回带原始坐标的 RDKit 分子。下面按使用目的选择入口。
+提供所有原子（含氢）的 XYZ 坐标、总电荷和自旋多重度。MolGR 返回保留原始坐标的 RDKit 分子。
 
 <a id="tutorials--教程"></a>
 
 ## 入门
 
-- [直接运行 JEGLOA 示例](../README.zh-CN.md#快速开始)。复制完整坐标，检查 Ru 的形式电荷和二甲硒醚的两条 Se–C 键，查看九种实现在同一结构上的输出。
-- [完成 338-S 教程](tutorials/first-reconstruction.zh-CN.md)。从 XYZ 文件重建 Fe–Pd–Fe 配合物，用 rdkit-dof 绘图，在浏览器中查看它的 24 条配位键。
+- [JEGLOA 快速开始](../README.zh-CN.md#快速开始) · 核对 Ru 形式电荷和两条 Se–C 键，对比十种实现。
+- [338-S 教程](tutorials/first-reconstruction.zh-CN.md) · 从 XYZ 重建 Fe–Pd–Fe 配合物，用 rdkit-dof 绘制 24 条配位键。
 
 <a id="how-to-guides--操作指南"></a>
 
@@ -25,20 +25,18 @@
 
 ## 理解算法与评测结果
 
-[重建模型与适用范围](explanation/reconstruction-model.zh-CN.md)说明体系电荷和多重度如何约束金属与配体的电子分配。[算法总览](architecture/ALGORITHM_ARCHITECTURE.zh-CN.md)展示从坐标到 RDKit 分子的过程，[搜索与排序规则](architecture/search-rules.zh-CN.md)详列搜索何时重试、如何选出候选图。
+[重建模型与适用范围](explanation/reconstruction-model.zh-CN.md) · [算法总览](architecture/ALGORITHM_ARCHITECTURE.zh-CN.md) · [搜索与排序规则](architecture/search-rules.zh-CN.md)
 
-[五库结果](benchmarks/results.zh-CN.md)按化学体系列出匹配率与耗时。[复现指南](../benchmarks/dataset_xyz_benchmark/README.zh-CN.md)给出数据准备、评分与逐例核验方法。
+[七库匹配率与耗时](benchmarks/results.zh-CN.md) · [复现评测](../benchmarks/dataset_xyz_benchmark/README.zh-CN.md) · [软件与版本](../benchmarks/versions.zh-CN.md)
 
 <a id="reference--参考"></a>
 
 ## 查阅接口
 
-- [重建 API](reference/api.zh-CN.md)列出函数签名、默认值、返回对象及诊断代码。
-- [SMILES 往返校验](smiles-roundtrip.zh-CN.md)说明显式氢、芳香性和立体标记的处理。
-- [图等价判定](evaluator-contract.zh-CN.md)定义比较规则、搜索预算和三种判定结果。
+[重建 API](reference/api.zh-CN.md) · [SMILES 往返校验](smiles-roundtrip.zh-CN.md) · [图等价判定](evaluator-contract.zh-CN.md)
 
 ## 开发与发布
 
 [预览文档站](development/DEVELOPMENT.zh-CN.md#构建与预览文档站) · [源码构建与测试](development/DEVELOPMENT.zh-CN.md) · [后端验证](development/backend-validation.zh-CN.md) · [文档插图](assets/README.zh-CN.md) · [发布流程](release/DEVELOPMENT_RELEASE_GUIDE.zh-CN.md)
 
-以上文档对应当前源码。使用已发布版本时，请查阅对应[版本标签](https://github.com/gentle1999/MolGR/tags)下的文档。
+文档对应当前源码。已发布版本的文档见[对应标签](https://github.com/gentle1999/MolGR/tags)。

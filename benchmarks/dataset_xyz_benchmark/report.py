@@ -45,6 +45,38 @@ def ranked_summary(db, top_k, eligible):
     }
 
 
+def graph_delivery(db):
+    """Measure delivery across all inputs, including those without a reference."""
+    import numpy as np
+
+    total = attempted = returned = 0
+    times = []
+    for status, case_id, ms, decision, blob in db.execute("""
+        SELECT c.reference_status, r.case_id, r.method_ms, r.decision, r.detail
+        FROM inputs.cases c LEFT JOIN results r ON r.case_id=c.id
+        WHERE c.reference_status IN ('valid','unresolved') AND c.multiplicity IS NOT NULL
+    """):
+        total += 1
+        if case_id is None:
+            continue
+        attempted += 1
+        record = json.loads(zlib.decompress(blob))
+        if status != "valid" and (decision is not None or record.get("rank_decisions")):
+            raise ValueError(f"Unexpected decision without a reference for case {case_id}")
+        returned += bool(record.get("graph_returned") or record.get("candidate_count"))
+        if ms is not None:
+            times.append(ms)
+    return {
+        "inputs": total,
+        "attempted": attempted,
+        "returned": returned,
+        "coverage": returned / total if total else None,
+        "timed": len(times),
+        "p50_ms": float(np.percentile(times, 50)) if times else None,
+        "p95_ms": float(np.percentile(times, 95)) if times else None,
+    }
+
+
 def summarize(cases, results, *, allow_partial=False):
     provenance_path = results.with_name(results.stem + "-provenance.json")
     if not provenance_path.exists():
@@ -59,6 +91,10 @@ def summarize(cases, results, *, allow_partial=False):
         )
         if not source["complete"]:
             raise ValueError("Case store preparation is incomplete")
+        delivery = graph_delivery(db) if source.get("measure_unresolved") else None
+        measured = delivery is None or delivery["attempted"] == delivery["inputs"]
+        if not measured and not allow_partial:
+            raise ValueError("Incomplete run over inputs without a scoring reference")
         eligible, attempted, matched = db.execute("""
             SELECT count(*), count(r.case_id), coalesce(sum(r.decision='equivalent'),0)
             FROM inputs.cases c LEFT JOIN results r ON c.id=r.case_id
@@ -91,12 +127,13 @@ def summarize(cases, results, *, allow_partial=False):
             timeout_counts = {"timeout_counts_by_phase": dict(phases)}
         return {
             **timeout_counts,
+            **({"graph_delivery": delivery} if delivery is not None else {}),
             **(ranked_summary(db, provenance["top_k"], eligible) if "top_k" in provenance else {}),
             "schema": 2,
             "provenance": provenance,
             "dataset": source["dataset"],
             "pilot": source.get("pilot", False),
-            "complete": attempted == eligible,
+            "complete": attempted == eligible and measured,
             "source_molecules": source["molecules"],
             "source_conformers": source["cases"],
             "reference_statuses": source["reference_statuses"],

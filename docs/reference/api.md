@@ -20,7 +20,7 @@ xyz_to_rdmol(xyz_block, total_charge=0, spin_multiplicity=1, *,
 | `total_charge` | `int`, `0` | Net charge of the whole system, including disconnected fragments. Positive values remove electrons. |
 | `spin_multiplicity` | `int`, `1` | Positive integer 2S + 1. The target unpaired-electron count is multiplicity minus one. |
 
-Supply charge and multiplicity as arguments. The XYZ comment is descriptive. Let N be the sum of atomic numbers minus total charge and M the multiplicity. N must be nonnegative, 1 ≤ M ≤ N + 1, and N and M − 1 must have the same parity. A singlet target requests zero unpaired electrons. Local radicals coupled to a singlet require information beyond this input. [Model and scope](../explanation/reconstruction-model.md)
+Pass total charge and multiplicity M as arguments. The XYZ comment is descriptive. Electron count N equals the sum of atomic numbers minus total charge. Require N ≥ 0, 1 ≤ M ≤ N + 1 and equal parity for N and M − 1. A singlet targets zero unpaired electrons, excluding coupled local radical pairs. [Model and scope](../explanation/reconstruction-model.md)
 
 The single-molecule and batch entry points share the following keyword-only options.
 
@@ -64,7 +64,10 @@ A nitrile donates along its outward bond axis, a phosphine through the open face
 
 ## Ranked candidates
 
-Import `xyz_to_rdmol_candidates` from `molgr` or `molgr.interface`. It accepts the single-molecule inputs and post-processing options. The default result is a single-pass generator of RDKit molecules. The call searches the candidate pool and selects the initial winner in the chosen backend (C++ by default). Each iteration advances the ranking and exports raw graphs until RDKit post-processing yields a distinct valid graph. Both backends stop advancing at the requested number of accepted graphs. Call `graphs.close()` to release a partially consumed pool. Use `next(graphs, None)` for the first graph or `list(graphs)` to keep the remaining results for indexing. With `return_score_details=True` each item is a `RankedCandidate` named tuple that unpacks as `(mol, details)`. Both backends return the same frozen `CandidateScoreDetails` dataclass. Read its fields by attribute or export its nested records with `dataclasses.asdict(details)`. Scoring records also support read-only access by key.
+Import `xyz_to_rdmol_candidates` from `molgr` or `molgr.interface`. It accepts the single-graph inputs and post-processing options. The backend searches the pool and selects the initial winner on call. Iteration advances ranking and post-processing on demand.
+
+- The default is a single-pass generator of `Chem.Mol` objects. Use `next(graphs, None)` for the first graph, `list(graphs)` for the rest or `graphs.close()` to release the pool early.
+- With `return_score_details=True`, each `RankedCandidate` named tuple unpacks as `(mol, details)`. Both backends return a frozen `CandidateScoreDetails` dataclass. Read fields by attribute or key, or export nested records with `dataclasses.asdict(details)`.
 
 ```python
 from molgr import xyz_to_rdmol_candidates
@@ -87,16 +90,26 @@ for row in rows:
 1 Cu 0 1
 ```
 
-Omitting `top_k` returns every valid, distinct graph within the configured search. A positive `top_k=k` returns at most the first k such graphs. Metal-free candidates use fixed organic selection keys and are retrieved from a heap on demand. The following steps apply to metals.
+`top_k=None` yields all distinct valid graphs in the search pool. A positive `top_k=k` limits output to the first k. Metal-free graphs come from a heap with fixed organic keys. Metal complexes follow these steps.
 
-1. Generate and score the combinations in the first successful search layer. Group ligand alternatives by the formal valence and unpaired-electron assignment at every metal.
-2. Select one ligand representative per group, comparing the terminal nitrosyl (NO) geometry penalty first. Across representatives, the first three terms are structural discordance, the NO geometry penalty and the charge-margin flag, in that order. Structural conflicts and conjugation deficits can depend on the remaining competitors. The first round fixes charge references by ligand spin, singlet-center occupation and aromaticity. Each later ligand representative looks up its groups in that first-round table. The force-field score is a later term. Each selection key describes the round in which it was computed.
-3. When another raw graph is needed, remove the previous winner, update its group's representative and repeat the comparison across groups.
-4. During iteration, Python converts raw graphs to RDKit in that order, finalizes each graph and deduplicates the indexed bonds, bond orders, charges and electron labels. Only a distinct, accepted graph consumes an output rank. Iteration stops after k accepted graphs or the end of the pool. If every graph is rejected, the generator yields nothing.
+1. In the first successful layer, group metal–ligand combinations by the formal valence and unpaired-electron count at each metal.
+2. Select one ligand representative per group, comparing the terminal nitrosyl (NO) geometry penalty first. Across groups, compare structural discordance, NO penalty and charge-margin flag in that order. Force-field scores enter later.
+3. Remove the winner, replace only its group’s representative and repeat the comparison.
+4. Python converts each graph to RDKit, finalizes it and deduplicates by indexed bonds, bond orders, formal charges and electron labels. Only distinct accepted graphs consume a rank. Iteration stops at k graphs or pool exhaustion. If all fail, the generator yields nothing.
 
-Both backends use fixed keys within each metal assignment group and preserve the original order for complete ties. Without diagnostics, C++ first finds the best member of each group and sorts the remainder when a replacement is needed. Python and C++ with diagnostics prepare the order within each group up front. C++ caches geometry, local conflicts, ligand structure and energy as needed. Within one reconstruction, Python caches each finalized ligand’s organic key and indexed graph key for use by metal assignments sharing that ligand and by score export. When a representative survives several rounds, Python also reuses geometric sites identified on its fixed graph and metal assignment. Whether those sites have a supporting partner, and the resulting conflict count, are evaluated against the representatives in each round. Removing the winner promotes the next member of its group. When only one group remains, graph-only requests follow its stored order directly. Requests for diagnostics still evaluate the cross-group terms for that round. In the zero-based cross-group key, position 0 includes partner-dependent conflicts, and positions 3–7 and 9 are deficits from current pool maxima. These terms are updated each round. Positions 1, 2, 8 and 10–12 are fixed for the same candidate. Each replacement representative looks up its own ligand state in the first-round charge references and can reuse that comparison in later rounds.
+Round one records charge penalties and metal formal charges by ligand spin, singlet-centre occupation and aromaticity. Later representatives use the reference for their own ligand state. Structural conflicts and conjugation deficits depend on the current representatives.
 
-For the ABAGAM palladium fixture, the default search yields nine distinct graphs. The first three come from raw rounds 1, 2 and 5, so consuming `top_k=3` only finalizes the first five raw graphs. The organic force-field scores of ranks 1 and 9 both round to 766.14. Recovering their order requires the other selection terms. [ABAGAM coordinates](../../tests/data/tmqmg/reconstruction/ABAGAM.xyz)
+<details markdown="1">
+<summary>Ranking keys and backend caches</summary>
+
+- In the zero-based cross-group key, position 0 includes partner-dependent conflicts. Positions 3–7 and 9 measure deficits from current maxima. Positions 1, 2, 8 and 10–12 stay fixed for a candidate.
+- Within-group keys are fixed and ties preserve input order. With one group left, graph-only calls use its stored order. Diagnostics still evaluate cross-group terms for that round.
+- C++ caches geometry, local conflicts, ligand structure and energy on demand. Without diagnostics, it selects each group winner and sorts the rest only when a replacement is needed. Python and C++ with diagnostics prepare group order up front.
+- Python reuses ligand organic and graph keys within one reconstruction. Surviving representatives reuse geometric sites and charge comparisons. Partner support and conflict counts are updated each round.
+
+</details>
+
+[ABAGAM](../../tests/data/tmqmg/reconstruction/ABAGAM.xyz) yields nine distinct graphs by default. The first three come from raw rounds 1, 2 and 5, so `top_k=3` finalizes only five graphs. Ranks 1 and 9 both score 766.14 to two decimals on the organic force-field term. Other terms determine their order.
 
 | Field | Meaning |
 | --- | --- |
@@ -163,11 +176,14 @@ Unpack a `ReconstructionBatchResult` as `(input, result, status)`. The input is 
 
 `item.as_dict()` returns the three fields with their original Python objects. `item.as_pair()` returns only the request and molecule. Check the status before using this pair.
 
-Iteration checks batch-wide arguments first. An unsupported backend, nonpositive worker count or queue size, or a request sequence of the wrong length can raise `ValueError`. The `raise_on_error` option controls individual reconstruction failures. Python processes the requests in input order. Calling either entry point in a forked child after the parent imported MolGR raises `RuntimeError`; use the multiprocessing `spawn` start method. [Batch implementation](../../src/molgr/batch.py)
+Batch validation can raise `ValueError` for unsupported backends, nonpositive worker or queue sizes, or request sequences of length other than three. `raise_on_error` controls individual failures only. Use `spawn` for multiprocessing. After the parent imports MolGR, reconstruction in a forked child raises `RuntimeError`. [Batch implementation](../../src/molgr/batch.py)
 
 ### Ranked batch reconstruction
 
-Import `iter_xyz_to_rdmol_candidates_batch` from `molgr`. It takes the single-graph batch inputs, scheduling and finalization options, plus `top_k=None` and `return_score_details=False`. The iterator yields `RankedBatchResult(input, candidates, status)`. Each request has a list of `Chem.Mol` objects or, with score details enabled, `RankedCandidate` records. A failure yields an empty list and diagnostics. Set `raise_on_error=True` to raise with the failed request attached. [Ranked batch example](../usage/batches.md#get-the-top-k-candidates-for-each-structure)
+`molgr.iter_xyz_to_rdmol_candidates_batch` adds `top_k=None` and `return_score_details=False` to the single-graph batch options. Each item is a `RankedBatchResult(input, candidates, status)`.
+
+- `candidates` lists `Chem.Mol` objects or, with score details, `RankedCandidate` records.
+- Failure returns an empty list and diagnostics. With `raise_on_error=True`, the exception includes the failed request. [Ranked batch example](../usage/batches.md#get-the-top-k-candidates-for-each-structure)
 
 ## Configuration defaults
 
@@ -282,7 +298,7 @@ A multi-worker C++ batch parallelizes across molecules and disables within-molec
 
 ## Diagnostics and failure policy
 
-Electronic validation precedes backend search. This single-frame call raises an input diagnostic even under the fallback policy.
+Electronic targets are checked before search. This single-graph call raises an input error even with fallback enabled.
 
 ```python
 from molgr import ReconstructionError
@@ -298,12 +314,9 @@ except ReconstructionError as exc:
 INVALID_ELECTRONIC_TARGET input.electronic_state
 ```
 
-`ReconstructionError` subclasses `ValueError` and exposes `.diagnostics`.
-`ReconstructionDiagnostics` contains `code`, `stage`, `backend`, `message`,
-`counts`, `details`, `cause_type`, and `cause_message`. Use `.as_dict()` or
+`ReconstructionError` extends `ValueError`. Its `.diagnostics` field holds a [`ReconstructionDiagnostics`](../../src/molgr/diagnostics.py) record with `code`, `stage`, `backend`, `message`, `counts`, `details`, `cause_type` and `cause_message`. Serialize it with `.as_dict()` or `.as_json()`.
 
-For metal scoring diagnostics, consult the [rule index](../architecture/search-rules.md#rule-index). For example, [`metal_pyramidal_pn_geometry_conflict_count`](../architecture/search-rules.md#rule-cyclic-rpn2) records a geometry conflict in cyclic RPN₂.
-`.as_json()` to serialize it. Definitions are in [diagnostics.py](../../src/molgr/diagnostics.py).
+The [rule index](../architecture/search-rules.md#rule-index) explains metal scores. For example, [`metal_pyramidal_pn_geometry_conflict_count`](../architecture/search-rules.md#rule-cyclic-rpn2) records geometry conflicts in cyclic RPN₂.
 
 | Failure code | Meaning |
 | --- | --- |
@@ -318,36 +331,19 @@ For metal scoring diagnostics, consult the [rule index](../architecture/search-r
 | `SMILES_ROUNDTRIP_FAILED` | The final graph failed the explicit-H SMILES round-trip check. |
 | `NO_VALID_RECONSTRUCTION` | Reconstruction failed without a more specific code. |
 
-An unknown policy raises `ValueError` when handling a failure. With `return_suspicious`, eligible reconstruction/finalization failures return an
-initial Open Babel perception graph carrying `_MolGRReconstructionStatus="suspicious_fallback"`.
-It is a diagnostic artifact, not a graph confirmed to satisfy the search targets.
-Input validation still raises. See [failure handling](../usage/diagnostics.md).
+Unknown policies raise `ValueError` when handling a failure. With `return_suspicious`, eligible reconstruction or finalization failures return the initial Open Babel graph marked `_MolGRReconstructionStatus="suspicious_fallback"` for review. Invalid input still raises. [Failure handling](../usage/diagnostics.md)
 
-Use `mol.HasProp("_MolGRReconstructionDiagnostics")` to identify a fallback carrying serialized diagnostics. Read its JSON with `mol.GetProp("_MolGRReconstructionDiagnostics")`. Read `_MolGRReconstructionFailureCode` and `_MolGRReconstructionFailureStage` for its code and stage.
+Use `mol.HasProp("_MolGRReconstructionDiagnostics")` to check for diagnostics and `mol.GetProp("_MolGRReconstructionDiagnostics")` to read the JSON. `_MolGRReconstructionFailureCode` and `_MolGRReconstructionFailureStage` give the code and stage.
 
 ## Serialization and comparison
 
-Use the same `kekulize` setting for reconstruction, `molgr.mol_from_smiles()` and `molgr.validate_smiles_roundtrip()`. Both modes retain explicit hydrogen nodes. Ordinary SMILES does
-not preserve coordinates or all MolGR electron annotations. Use the original
-molecule when these properties are needed; see the [SMILES reference](../smiles-roundtrip.md).
-
-`molgr.utils.equivalence.evaluate_equivalence()` returns `equivalent`,
-`not_equivalent`, or `inconclusive` under its documented representation rules.
-It uses `max_resonance=5000`, ignores metal coordination bonds by default, and
-uses `use_chirality=False`. These are comparison settings, not reconstruction
-parameters. See the [evaluator reference](../evaluator-contract.md).
+- Use the same `kekulize` setting for reconstruction, `molgr.mol_from_smiles()` and `molgr.validate_smiles_roundtrip()`. Both modes retain explicit hydrogen nodes. Keep the original molecule for coordinates and all electron annotations. [SMILES round trips](../smiles-roundtrip.md)
+- [`molgr.utils.equivalence.evaluate_equivalence()`](../evaluator-contract.md) reports `equivalent`, `not_equivalent` or `inconclusive`. Comparison defaults to `max_resonance=5000` and `use_chirality=False` and ignores metal coordination bonds.
 
 ## Installation and compatibility
 
-Install with `pip install molgr`. The package requires Python ≥3.8; the CI matrix
-covers Python 3.8–3.14 on Linux, macOS, and Windows. Runtime dependencies include
-RDKit, NumPy, and Open Babel. Python 3.8–3.9 use `openbabel-wheel`; Python ≥3.10
-uses `openbabel>=3.2.0`. Exact constraints are in [pyproject.toml](../../pyproject.toml).
-Both backends require the native MolGR extension and Open Babel. The Python
-backend is a reference implementation, not a compilation-free installation option.
+Install with `pip install molgr`. Both backends require the native extension, RDKit, NumPy and Open Babel. Python 3.8–3.9 uses `openbabel-wheel` and Python ≥3.10 uses `openbabel>=3.2.0`. CI covers Python 3.8–3.14 on Linux, macOS and Windows. [Dependency constraints](../../pyproject.toml)
 
-Compatible wheels avoid local compilation. Source installation requires the
-[build prerequisites](../development/DEVELOPMENT.md#build-prerequisites).
-The package provides a Python API and has no `molgr` console command. For benchmark commands, see the [repository benchmark guide](../../benchmarks/README.md).
+Without a compatible wheel, install the [build prerequisites](../development/DEVELOPMENT.md#build-prerequisites). MolGR exposes a Python API only. See the [benchmark guide](../../benchmarks/README.md) for repository commands.
 
 For the signatures and docstrings in your installed version, import the functions and call `help(xyz_to_rdmol)` or `help(iter_xyz_to_rdmol_batch)`.

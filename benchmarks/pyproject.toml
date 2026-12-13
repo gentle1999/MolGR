@@ -4,39 +4,41 @@ version = "0.0.0"
 requires-python = ">=3.10,<3.12"
 dependencies = [
     "ase",
-    "cell2mol",
-    "cosymlib>=0.11.1",
+    "cell2mol==2.0.0",
     "cython==3.2.9",
-    "huckelpy>=0.2.3",
     "ipython",
     "matplotlib",
+    "molgr==0.1.12",
     "networkx>=3.1",
-    "numpy>=1.26,<2",
+    "numpy==2.2.6",
+    "openbabel==3.2.1",
     "pandarallel",
     "pandas",
+    "pulp==3.3.0",
     "py-spy>=0.3.14",
+    "pydantic==2.13.4",
+    "pydantic-numpy==8.0.1",
     "pyyaml>=6.0.3",
+    "rdkit==2026.3.1",
     "rdkit-dof",
-    "scipy>=1.10.1",
+    "scipy==1.15.3",
     "setuptools>=77",
     "setuptools-scm>=8",
     "tqdm",
     "xyz2mol-tm==0.1",
-    "xyzgraph>=1.6.1",
+    "xyzgraph==1.6.10",
     "yarp==3.0.1",
 ]
 
 [tool.uv]
 package = false
 
-[tool.uv.extra-build-dependencies]
-huckelpy = ["numpy<2"]
-
 [[tool.uv.index]]
 name = "pypi"
 url = "https://mirrors.zju.edu.cn/pypi/web/simple"
 
 [tool.uv.sources]
-cell2mol = { git = "https://github.com/lcmd-epfl/cell2mol.git", rev = "v2" }
+# The 2.0.0-rc1 checkout reports package version 2.0.0.
+cell2mol = { git = "https://github.com/lcmd-epfl/cell2mol.git", rev = "9453962714d218f27386098be9f6ad30344896b7" }
 xyz2mol-tm = { git = "https://github.com/jensengroup/xyz2mol_tm.git", rev = "db2734b084045ef895528c7a3d5040d38da23983" }
 yarp = { url = "https://github.com/Savoie-Research-Group/yarp/archive/refs/tags/v3.0.1.tar.gz" }

@@ -2,9 +2,9 @@
 
 [Documentation](../README.md) · [简体中文](search-rules.zh-CN.md) · [Architecture overview](ALGORITHM_ARCHITECTURE.md)
 
-For a metal complex, MolGR first assigns a possible formal charge and number of unpaired electrons to each metal. Each combination of **metal states** sets two targets for the remaining ligands. The search reconstructs ligand graphs that meet these targets, then scores them with the metal assignments.
+A **metal state** specifies a formal charge and unpaired-electron count. Each combination of metal states sets both targets for the ligands. MolGR reconstructs ligands under these constraints and scores each metal–ligand combination.
 
-For a metal-free molecule, the input charge and multiplicity minus one are already the targets. Start at [ligand preparation](#ligand-preparation).
+For metal-free inputs, start with [ligand preparation](#ligand-preparation) using total charge Q and multiplicity M minus one.
 
 ## Rule index
 
@@ -153,7 +153,7 @@ Ligand reconstruction temporarily removes metals from the bonding graph but reta
 <details class="rule" markdown="1">
 <summary id="rule-how-does-the-ligand-field-constrain-spin">How does the ligand field constrain spin?</summary>
 
-Low-spin assignments pair more electrons. High-spin assignments leave more unpaired. MolGR estimates shell occupation for each element and valence. Transition-metal s and p electrons can fill the d shell up to ten. Covalent radii and coordination cutoffs identify nearby donor atoms. Halides contribute weak fields, O/S weak to intermediate, N intermediate, and neutral phosphines and carbon donors strong. Distances and coordination geometry adjust the estimate.
+Low-spin states have fewer unpaired electrons than high-spin states. MolGR estimates shell occupation from element and valence, allowing residual transition-metal s and p electrons to fill the d shell up to ten. Covalent radii and coordination cutoffs identify donors. Halides contribute weak fields, O and S weak to intermediate, N intermediate, and neutral phosphines and carbon donors strong. Distance and geometry adjust the estimate.
 
 | Ligand-field score | Spin states tried |
 | --- | --- |
@@ -197,14 +197,7 @@ Each set of ligand coordinates and targets (q, r) defines one organic reconstruc
 
 ### Why distinguish the inner and outer spheres?
 
-Ligand reconstruction runs before metal–ligand bonds are assigned. To decide where
-a metal might influence a local charge assignment, MolGR first uses the XYZ
-coordinates. Even when both oxygens of a carboxylate are far from the metal, one
-can still be closer. The **inner sphere** limits the comparison to plausible direct
-contacts using a distance cutoff specific to the metal and ligand elements.
-Atoms beyond that cutoff are in the **outer sphere**. An inner-sphere atom also
-has to have an unobstructed path to the metal to count as **visible**. Bond
-completion later checks the donor's electronic state and geometry.
+Ligand reconstruction precedes metal–ligand bond assignment. A distance cutoff for each metal–ligand element pair separates the **inner sphere** from the **outer sphere**. Only inner-sphere atoms with an unobstructed path to the metal count as **visible** for local charge assignment. Bond completion also checks donor electronic state and direction.
 
 ### Which oxygen gets the negative charge?
 
@@ -1222,7 +1215,7 @@ Subtract the reference penalty from the candidate’s penalty. With the default 
 
 Within one metal assignment, the terminal nitrosyl (NO) geometry penalty is the first term used to choose a ligand representative. Across metal assignments, compare structural discordance first and the NO penalty second. A valid candidate with a higher penalty can appear at a later rank.
 
-A site contributes when a hydrogen-free NO ligand binds through N to a single metal, with 1.00 Å < *d*(N–O) < 1.25 Å and ∠M–N–O > 160°. For the sum *q* of the N and O formal charges, the contribution is *w* × ((*q* − 1)/2)², where the distance and angle determine *w*. On the same qualifying site, NO⁺, neutral NO and NO⁻ therefore contribute 0, *w*/4 and *w*, respectively.
+The penalty applies only to hydrogen-free NO bound through N to one metal with 1.00 Å < *d*(N–O) < 1.25 Å and ∠M–N–O > 160°. For combined N and O formal charge *q* and geometry weight *w* from bond length and angle, the penalty is *w* × ((*q* − 1)/2)². At fixed geometry, NO⁺, neutral NO and NO⁻ contribute 0, *w*/4 and *w*, respectively.
 
 When structural discordance and the NO penalty tie, compare the charge-margin flag, conjugated atom and bond deficits, aromatic atom and ring deficits, aromatic stability, radical localization, and hyperconjugation. A deficit measures the shortfall from the reference. Prefer fewer Zn centers above +2 before comparing organic-core UFF scores. Enumeration order resolves any remaining tie.
 
@@ -1232,7 +1225,7 @@ In the diagnostic `selection_key`, the nitrosyl geometry term is at index 1 and 
 
 ## Coordination restoration
 
-After selection, a ligand lone pair can donate along a preferred σ direction. A π bond can donate if the metal is close to both endpoints. Here Fe is closer to the nitrile nitrogen, but Zn lies on the outward extension of the C≡N axis, in line with the nitrogen lone pair.
+After graph selection, σ coordination depends on lone-pair direction and π coordination on metal distances to both bond endpoints. Here Fe lies closer to the nitrile nitrogen. MolGR selects Zn because it lies along the outward C≡N axis, aligned with the nitrogen lone pair.
 
 <figure markdown="1">
 

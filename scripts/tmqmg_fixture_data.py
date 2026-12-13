@@ -27,15 +27,15 @@ def fixtures() -> dict:
     if (
         payload.get("schema_version") != 1
         or source.get("dataset") != "tmqmg-corrected"
-        or source.get("version") != corrected.VERSION
+        or source.get("version") != corrected.FIXTURE_VERSION
         or source.get("repository") != corrected.REPOSITORY
-        or source["revision"] != corrected.REVISION
-        or source["manifest_sha256"] != corrected.MANIFEST_SHA256
+        or source["revision"] != corrected.FIXTURE_REVISION
+        or source["manifest_sha256"] != corrected.FIXTURE_MANIFEST_SHA256
     ):
         raise ValueError("tmQMg fixtures must be regenerated for the pinned published standard")
     if (
         hashlib.sha256((ROOT / "release-manifest.json").read_bytes()).hexdigest()
-        != corrected.MANIFEST_SHA256
+        != corrected.FIXTURE_MANIFEST_SHA256
     ):
         raise ValueError("Fixture release manifest checksum mismatch")
     if any(not c["benchmark"] for c in payload["cases"].values()):

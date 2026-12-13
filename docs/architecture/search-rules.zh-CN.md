@@ -2,9 +2,9 @@
 
 [文档目录](../README.zh-CN.md) · [English](search-rules.md) · [架构总览](ALGORITHM_ARCHITECTURE.zh-CN.md)
 
-对含金属的体系，MolGR 先列出每个金属原子可能的形式电荷和未配对电子数。选定这两个数，就得到一种**候选金属态**。每组金属态决定配体还要承担多少电荷、保留几个未配对电子。配体按这两个目标重建后，才与金属态配对评分。
+每个**候选金属态**由形式电荷和未配对电子数确定。每组金属态为配体留下相应的电荷和未配对电子数。MolGR 按这两个目标重建配体，再对金属与配体的组合评分。
 
-无金属分子直接用输入的总电荷和“自旋多重度减一”作为目标，从[有机部分的准备与搜索](#无金属准备种子枚举与恢复层)开始。
+无金属时，以总电荷 Q 和多重度 M 减一为目标，直接[准备并搜索有机部分](#无金属准备种子枚举与恢复层)。
 
 ## 规则索引
 
@@ -153,9 +153,9 @@ Open Babel 先从 XYZ 中识别金属原子。对每个金属，MolGR 从元素�
 <details class="rule" markdown="1">
 <summary id="rule-how-does-the-ligand-field-constrain-spin">配体场怎样限定自旋分支</summary>
 
-同一种金属价态可能有几种电子排布。电子较多地成对时，未配对电子较少，称为**低自旋**；未配对电子较多时称为**高自旋**。周围配体对这种排布的影响称为**配体场**。
+同一价态的金属可有多种电子排布。**低自旋**态的未配对电子较少，**高自旋**态较多。周围配体对排布的影响称为**配体场**。
 
-MolGR 先根据元素和候选价态估算各电子壳层的占据。对过渡金属，剩余的 s、p 电子可计入 d 壳层，直到其达到 10 个电子。随后用共价半径和配位距离上限筛出可能向金属提供电子的原子（**供体**）。模型把卤素视为弱场，氧、硫为弱至中等场，氮为中等场，中性膦和碳供体为强场，再按距离和配位构型修正评分。
+MolGR 按元素和价态估算壳层占据。过渡金属剩余的 s、p 电子可计入 d 壳层，最多填至 10 个电子。模型按共价半径和配位距离上限筛选**供体**，再按距离和构型修正场强。卤素为弱场，氧和硫为弱至中等场，氮为中等场，中性膦和碳供体为强场。
 
 | 评分落点 | 保留哪些电子排布 |
 | --- | --- |
@@ -163,7 +163,7 @@ MolGR 先根据元素和候选价态估算各电子壳层的占据。对过渡�
 | 高于强场阈值加上模糊区宽度 | 只试低自旋端 |
 | 在两者之间，含边界 | 两端都试，较接近的一端优先 |
 
-这两个阈值分别由 `weak_field_threshold` 和 `strong_field_threshold` 设置，`field_ambiguity_margin` 控制判定留出的余量。平面四方配位、d 壳层有 7、8 或 9 个电子的金属，另按该构型的低自旋规则处理。
+`weak_field_threshold` 和 `strong_field_threshold` 设定弱场和强场阈值，`field_ambiguity_margin` 设定模糊区宽度。平面四方 d⁷、d⁸、d⁹ 中心另用低自旋规则。
 
 </details>
 
@@ -182,7 +182,7 @@ MolGR 先根据元素和候选价态估算各电子壳层的占据。对过渡�
 
 <figure markdown="1">
 
-[![双金属电荷分配算例。两个位点分别取 +1、+2 或 +2、+1，都需要配体净电荷 −3 和零个未配对电子。](../assets/search-rules/charge-bucket.svg)](../assets/search-rules/charge-bucket.svg)
+[![双金属电荷分配算例。两个位点分别取 +1、+2 或 +2、+1，都需要配体净电荷 −3 和零个未配对电子。](../assets/search-rules/charge-bucket.zh-CN.svg)](../assets/search-rules/charge-bucket.zh-CN.svg)
 
 </figure>
 
@@ -207,7 +207,7 @@ MolGR 先根据元素和候选价态估算各电子壳层的占据。对过渡�
 
 重建配体时，金属–配体键还没有确定。此时若用“哪个原子已经与金属成键”来分配配体电荷，就得先知道正在求的答案。只选离金属最近的原子也有问题：即使所有原子都离得很远，总有一个排第一。
 
-MolGR 用距离先圈出**可能直接配位**的原子。对每个金属，落在该金属与配体原子这对元素的距离阈值内，称为**内圈**；超过阈值则在**外圈**。随后再看两者之间是否有其他原子遮挡。足够近且路径通畅，才叫**内圈可见**。这给配体重建提供了一条局部线索；最终是否补配位键，还要检查供体的电子状态和方向。
+配体重建先于金属配位键赋值。模型按金属与配体元素对设定距离阈值，阈值内为**内圈**，以外为**外圈**。内圈原子与金属之间无遮挡时才算**内圈可见**，可用于判断局部电荷位置。补配位键时还需检查供体的电子状态和方向。
 
 ### 两个氧都能带负电，选哪一个？
 
@@ -215,7 +215,7 @@ MolGR 用距离先圈出**可能直接配位**的原子。对每个金属，落�
 
 <figure markdown="1">
 
-[![钠在上方时，上方氧得到单键和负电荷；钠移到下方后，单键和负电荷随之换到下方氧。](../assets/search-rules/formate.svg)](../assets/search-rules/formate.svg)
+[![钠在上方时，上方氧得到单键和负电荷；钠移到下方后，单键和负电荷随之换到下方氧。](../assets/search-rules/formate.zh-CN.svg)](../assets/search-rules/formate.zh-CN.svg)
 
 </figure>
 
@@ -255,7 +255,7 @@ MolGR 用距离先圈出**可能直接配位**的原子。对每个金属，落�
 
 <figure markdown="1">
 
-[![BUBNUK 的完整分子和四配位磷的局部放大。两轴向氧接近共线，本例最终选中 P⁻。](../assets/search-rules/phosphoranide.svg)](../assets/search-rules/phosphoranide.svg)
+[![BUBNUK 的完整分子和四配位磷的局部放大。两轴向氧接近共线，本例最终选中 P⁻。](../assets/search-rules/phosphoranide.zh-CN.svg)](../assets/search-rules/phosphoranide.zh-CN.svg)
 
 </figure>
 
@@ -330,7 +330,7 @@ C⁻=C⁻ 种子消费这两个负电荷，同时保留原有闭键种子。
 
 <figure markdown="1">
 
-[![第零层尝试将 A–B 改为双键；第一层允许一次电荷分离，分别尝试把负电荷放在 A 或 B。](../assets/search-rules/radical-pair.svg)](../assets/search-rules/radical-pair.svg)
+[![第零层尝试将 A–B 改为双键；第一层允许一次电荷分离，分别尝试把负电荷放在 A 或 B。](../assets/search-rules/radical-pair.zh-CN.svg)](../assets/search-rules/radical-pair.zh-CN.svg)
 
 </figure>
 
@@ -363,7 +363,7 @@ C⁻=C⁻ 种子消费这两个负电荷，同时保留原有闭键种子。
 
 <figure markdown="1">
 
-[![两个种子分别在主搜索和加深搜索首次成功，各自跳过后续重试。](../assets/search-rules/recovery.svg)](../assets/search-rules/recovery.svg)
+[![两个种子分别在主搜索和加深搜索首次成功，各自跳过后续重试。](../assets/search-rules/recovery.zh-CN.svg)](../assets/search-rules/recovery.zh-CN.svg)
 
 </figure>
 
@@ -418,7 +418,7 @@ C⁻=C⁻ 种子消费这两个负电荷，同时保留原有闭键种子。
 
 <figure markdown="1">
 
-[![相同的 O=N⁺=O 分配弯曲到 125° 时被排除，伸直到 180° 时通过这项局部检查。](../assets/search-rules/nitronium.svg)](../assets/search-rules/nitronium.svg)
+[![相同的 O=N⁺=O 分配弯曲到 125° 时被排除，伸直到 180° 时通过这项局部检查。](../assets/search-rules/nitronium.zh-CN.svg)](../assets/search-rules/nitronium.zh-CN.svg)
 
 </figure>
 
@@ -847,7 +847,7 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 
 <figure markdown="1">
 
-[![YEVWAX 的含氢完整图与两个过氧片段。两个 O–O 键均为单键，四个氧分别带 −1。](../assets/search-rules/peroxide.svg)](../assets/search-rules/peroxide.svg)
+[![YEVWAX 的含氢完整图与两个过氧片段。两个 O–O 键均为单键，四个氧分别带 −1。](../assets/search-rules/peroxide.zh-CN.svg)](../assets/search-rules/peroxide.zh-CN.svg)
 
 </figure>
 
@@ -1118,9 +1118,9 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 
 端位亚硝酰（NO）的几何罚分用于两次比较。同一金属电子分配下，先比较配体候选的 NO 罚分，较小者优先。跨金属电子分配比较时，先比结构冲突，再比 NO 罚分。两项都相同才比电荷局域化超容差标志。罚分较高的有效候选仍可出现在后续名次。
 
-只有无氢、经 N 端与单个金属配位、且满足 1.00 Å < *d*(N–O) < 1.25 Å 和 ∠M–N–O > 160° 的 NO 位点才贡献罚分。以 N 和 O 的形式电荷之和为 *q*，每个位点贡献 *w* × ((*q* − 1)/2)²，*w* 由键长和键角决定。因此在同一合格位点，NO⁺、中性 NO 和 NO⁻ 的贡献分别为 0、*w*/4 和 *w*。
+只有无氢、经 N 端与单个金属配位且满足 1.00 Å < *d*(N–O) < 1.25 Å 和 ∠M–N–O > 160° 的 NO 才计罚分。设 *q* 为 N 和 O 的形式电荷之和，*w* 由键长和键角决定。每个位点罚分为 *w* × ((*q* − 1)/2)²，对 NO⁺、中性 NO 和 NO⁻ 分别为 0、*w*/4 和 *w*。
 
-后续按固定顺序逐项比较。先看电荷罚分是否超出容差，再看共轭原子和键、芳香原子和环、芳香稳定性，接着看自由基局域化罚分和超共轭。这里的“缺口”表示某项指标距离参照值还差多少。若此前指标相同，先比较形式价态高于 +2 的锌中心数，优先取较少者，再用有机骨架的通用力场（UFF）评分区分仍然并列的图。若仍相同，则按金属组合的枚举编号选定结果。
+结构冲突和 NO 罚分相同时，依次比较电荷罚分是否超出容差、共轭原子和键的缺口、芳香原子和环的缺口、芳香稳定性、自由基局域化罚分及超共轭。缺口指相对参照值的差额。若仍并列，优先选形式价态高于 +2 的锌中心较少的图，再比较有机骨架的通用力场（UFF）评分，最后按金属组合的枚举顺序决定。
 
 诊断信息里的 `selection_key` 依次记录这些比较值，亚硝酰几何罚分和电荷超容差标志的索引分别为 1 和 2，枚举编号 `combination_index` 排在最后。[评分条件与完整排序键](../../src/molgr/fallback/utils/metals/scoring.py)
 
@@ -1128,11 +1128,11 @@ C–C–O 角为 90–150°，相邻环内 C–C 为 1.38–1.45 Å，邻位末�
 
 ## 配位恢复
 
-选定分子图后，MolGR 可根据坐标补上配体指向金属的配位键。配体若用一个原子的孤对电子给电子，模型检查其 σ 配位方向；若用多重键的 π 电子配位，则检查金属与键的两端是否都足够接近。图中的 Fe 离腈氮更近，但 Zn 正对 C≡N 键轴的外侧，与氮的给电子方向更吻合。后处理因此选中 Zn。
+选定分子图后，MolGR 可按坐标补上配体指向金属的配位键。σ 配位检查孤对电子方向，π 配位检查金属到多重键两端的距离。图中 Fe 更靠近腈氮，Zn 位于 C≡N 键轴外延方向，与氮的孤对电子方向一致，因此选中 Zn。
 
 <figure markdown="1">
 
-[![保留显式氢的 H–C≡N 与 Fe、Zn。几何坐标相同，补键后只有较远的轴向 Zn 收到 N 的配位键。](../assets/search-rules/nitrile.svg)](../assets/search-rules/nitrile.svg)
+[![保留显式氢的 H–C≡N 与 Fe、Zn。几何坐标相同，补键后只有较远的轴向 Zn 收到 N 的配位键。](../assets/search-rules/nitrile.zh-CN.svg)](../assets/search-rules/nitrile.zh-CN.svg)
 
 </figure>
 

@@ -6,7 +6,7 @@
 
 ## 批量处理
 
-迭代器为每个输入返回 `(request, molecule, status)`。成功时，`molecule` 是重建的分子，`status` 为 `None`。失败时，`status` 是 `ReconstructionDiagnostics` 诊断对象，`molecule` 通常为 `None`。启用 `return_suspicious` 后，`molecule` 也可能是带有待审核标记的分子。
+每项返回 `(request, molecule, status)`。成功时 `status=None`。失败时 `status` 为 `ReconstructionDiagnostics`，`molecule` 通常为 `None`。启用 `return_suspicious` 后也可能返回待审核的分子。
 
 ```python
 from pathlib import Path
@@ -31,14 +31,14 @@ for request, molecule, status in iter_xyz_to_rdmol_batch(requests):
     print(Chem.MolToSmiles(molecule))
 ```
 
-- 默认按完成顺序返回；`ordered=True` 保持输入顺序，`raise_on_error=True` 在单项失败时抛出异常并停止迭代。
-- `max_workers=None` 按配置选择原生 worker 数量，`queue_size=16` 控制结果队列。多个 worker 会关闭单分子内部并行，避免嵌套线程池。Python 后端保持串行，`max_workers` 只接受 `None` 或 `1`。
-- **结果流式返回，但输入会先全部转为列表。** 支持有限生成器；大数据集应分块提交。`queue_size` 不限制输入占用的内存。
-- Windows 默认使用一个原生线程。未经本地工作负载验证，请保持该默认值，并使用 `max_workers=None` 或 `1`；Open Babel 并发重建可能触发原生 access violation。
+- 默认按完成顺序返回。`ordered=True` 保持输入顺序，`raise_on_error=True` 遇单项失败即抛出异常并停止。
+- `max_workers=None` 使用配置的原生线程数。多线程批处理关闭单分子内部并行。Python 后端串行运行，仅接受 `None` 或 `1`。
+- **输入会先全部转为列表**，仅传入有限序列或有限生成器。`queue_size=16` 只限制结果队列。
+- Windows 建议保留 `max_workers=None` 或 `1`。Open Babel 并发重建可能触发访问冲突。
 
 ### 限制每批输入数量
 
-处理大型有限输入时，可以逐块读取请求。下面的循环每批最多提交 256 条，并在失败时保留对应的请求。
+每批最多提交 256 条请求，将失败项写入 CSV。
 
 ```python
 import csv
@@ -61,7 +61,7 @@ with open("failed.csv", "w", encoding="utf-8", newline="") as failures:
 
 ## 批量获取每个结构的前 k 个候选
 
-使用 `iter_xyz_to_rdmol_candidates_batch`，为每个请求取得按 MolGR 判据排序的 RDKit 分子列表。下面的批次同时包含铜配合物和氯离子。
+`iter_xyz_to_rdmol_candidates_batch` 为每个请求返回按名次排列的候选列表。
 
 ```python
 from molgr import ReconstructionBatchRequest, iter_xyz_to_rdmol_candidates_batch
@@ -81,15 +81,15 @@ for request, candidates, status in iter_xyz_to_rdmol_candidates_batch(
     print(request.request_id, len(candidates))
 ```
 
-预期输出为 `CuCl2 2` 和 `Cl 1`。每个结构独立计数，重复或未通过后处理的图会跳过。有些结构只有一个有效候选。若一张有效图都没有，返回空列表和该请求的诊断。
+输出为 `CuCl2 2` 和 `Cl 1`。每帧只计通过后处理的不同图。无有效图时返回空列表和诊断。
 
-默认使用 C++ 工作池并行搜索各帧的候选池。取出一帧时逐名完成排序、RDKit 后处理和去重，凑满 `top_k` 或候选耗尽后交付整帧列表。上例中的 `ordered=True` 控制帧的返回顺序。需要逐名诊断时，传入 `return_score_details=True`，按 `for mol, details in candidates` 解包。
+C++ 默认并行搜索各帧，取出时逐名排序、后处理并去重，满 `top_k` 或候选耗尽即返回整帧。`ordered=True` 只控制帧序。启用 `return_score_details=True` 后用 `for mol, details in candidates` 读取评分。
 
 ## 多进程并行
 
-Windows 下 `config.cpp_backend.max_threads` 默认为 `1`，并非强制上限；显式传入批处理 `max_workers` 会优先于该配置。在 Windows、Linux 和 macOS 上，都可以通过多个进程并行处理，同时让每个进程内的 MolGR 保持单线程。
+Windows 默认 `config.cpp_backend.max_threads=1`，显式指定的 `max_workers` 优先。各平台均可用多个进程并行，每个进程只用一个线程。
 
-将以下代码保存为 `.py` 文件后运行。worker 函数需要定义在模块顶层，创建进程池的代码必须放在 `__main__` 保护块内。将示例请求替换为实际 XYZ 输入及各自的电荷、多重度。
+将示例保存为 `.py` 文件。工作函数放在模块顶层，在 `__main__` 保护块中创建进程池。
 
 ```python
 import multiprocessing as mp
@@ -119,4 +119,6 @@ if __name__ == "__main__":
             print(smiles)
 ```
 
-示例在子进程中生成 SMILES，再将字符串传回主进程，保留 RDKit 写出的 Pd 方平面立体标记。这里 `ProcessPoolExecutor(max_workers=4)` 控制的是**进程数**。每个进程一次重建一个分子，并关闭内部并行。如果在 worker 中改用 `iter_xyz_to_rdmol_batch()`，也应显式设置其 `max_workers=1`。使用 `spawn` 让每个进程独立初始化 MolGR/Open Babel 状态；MolGR 会拒绝在初始化后通过 fork 创建的子进程中继续调用。`pool.map()` 按输入顺序返回结果，并向调用方传播重建异常。
+- `ProcessPoolExecutor(max_workers=4)` 启动最多四个单线程进程。若进程内调用 `iter_xyz_to_rdmol_batch()`，设 `max_workers=1`。
+- 用 `spawn` 独立初始化 MolGR 和 Open Babel。初始化后再 `fork`，子进程调用 MolGR 会触发 `RuntimeError`。
+- 子进程写出 SMILES，保留 Pd 的平面四方立体标记。`pool.map()` 按输入顺序返回结果并传播异常。

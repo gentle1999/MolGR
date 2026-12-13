@@ -11,10 +11,15 @@ arc_rev=08742a03375eabd0f5f9e4dfaea05271eb9bcdb5
 rdl_rev=ab888b96b8b21d61a3cc9f2e2841a702f21088b7
 lp_rev=0b42fcd248a6b8b40e5f43ab759904a1f47720d4
 mkdir -p "$cache" "$prefix/share" "$prefix/lib"
-recipe=$(sha256sum "$0" | cut -c1-12)
+# A NumPy or Python upgrade can invalidate the compiled modules even when the
+# upstream ARC revision stays the same.
+recipe=$({
+    sha256sum < "$0"
+    "$python" -I -c 'import numpy, sys; print(sys.implementation.cache_tag, numpy.__version__)'
+} | sha256sum | cut -c1-12)
 dest="$prefix/share/molgr-benchmark-arc-$recipe"
 if [[ -f "$site/molgr_benchmark_arc.pth" && "$(cat "$site/molgr_benchmark_arc.pth")" == "$dest" ]] &&
-    "$python" -I -c 'from arc.species.perceive import perceive_molecule_from_xyz; from py_rdl.wrapper import DataInternal; from lpsolve55 import lpsolve'; then
+    "$python" -I -c 'from arc.species.perceive import perceive_molecule_from_xyz; from arc.molecule.resonance import generate_resonance_structures_safely; from py_rdl.wrapper import DataInternal; from lpsolve55 import lpsolve'; then
     exit 0
 fi
 work=$(mktemp -d "$prefix/share/.arc-build-XXXXXXXX")

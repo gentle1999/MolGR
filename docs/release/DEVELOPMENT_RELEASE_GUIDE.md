@@ -1,40 +1,41 @@
 # Publish to PyPI
 
-Create a stable tag of the form `vX.Y.Z` and use it to create a GitHub Release. Select `main` as the target, clear the prerelease checkbox, and click **Publish release**. Once checks pass, the workflow uploads the wheels and source distribution to PyPI and attaches them to the release.
+Create a `vX.Y.Z` tag and GitHub Release from `main`. Clear the pre-release option and select **Publish release**. After checks pass, the workflow uploads wheels and the source archive to PyPI and attaches them to the release.
 
-After the package is published to PyPI, the release workflow archives the bilingual documentation from the same tag. [Documentation versions](../development/DEVELOPMENT.md#publish-the-documentation)
+After PyPI publication, the workflow [archives both documentation languages](../development/DEVELOPMENT.md#publish-the-documentation) from the same tag.
 
 ## Check wheels before release
 
-Run **Build, Test, and Deploy** manually in GitHub Actions. Select `build_release_wheels` and leave `release_tag` empty. The workflow builds and tests the release wheel matrix. Download the wheels from the run’s Artifacts section for inspection.
+Run **Build, Test, and Deploy** manually with `build_release_wheels` checked and `release_tag` empty. Download the tested wheels from **Artifacts**.
 
 ## Resume an interrupted stable release
 
-If a stable GitHub Release has been published but the build or upload was interrupted, run the same workflow manually from `main` and set `release_tag` to the existing tag. The workflow verifies that the tagged commit is reachable from `main` and that the published release is stable and targets `main`. It then rebuilds and publishes from that tagged commit.
+Run the same workflow from `main` with `release_tag` set to the published stable tag. It verifies that the commit belongs to `main` history and the published stable release targets `main`, then rebuilds and publishes from the tag.
 
 See the [GitHub workflow](../../.github/workflows/ci.yaml) for the platform matrix and publication conditions.
 
-## Queue a benchmark for the next stable release
+## Benchmark archives
 
-For the five-dataset Top-k comparison, stage the verified ZIP and its SHA-256 sidecar. The full commit in the filename identifies the measured revision.
+[MolGR v0.1.12](https://github.com/gentle1999/MolGR/releases/tag/v0.1.12) includes the [seven-dataset archive](https://github.com/gentle1999/MolGR/releases/download/v0.1.12/molgr-benchmark-f7f8aa007957bd467218062aad5455ae93db9be3.zip). The ZIP filename identifies the tested release commit. `deployment/project/` contains the benchmark scripts and lockfile used for the run.
+
+Run the [archive script](../../scripts/archive_benchmark.py) from the repository root with Python ≥3.10. Keep the server’s `deployment/`, `results/`, audit tables, figures and workbooks under `run`. Point `case-stores/` to the six original input databases. The script checks the documented values, extracts and recomputes the results, then writes the verified ZIP and SHA-256 sidecar to `.local/exports/`.
 
 ```bash
-commit=be425cfcfbce2bdcbeaf37411b920316a19d53e3
+run=.local/reports/unified-20261213
+python3 scripts/archive_benchmark.py --run "$run" --cases "$run/case-stores"
+```
+
+### Queue a new archive for a future release
+
+[Verify the new archive](../../benchmarks/dataset_xyz_benchmark/README.md) and set `tested_tag` to the tag of the tested release.
+
+```bash
+commit=$(git rev-parse "${tested_tag:?}^{}")
 out=.local/exports
-(cd "$out" && sha256sum -c "molgr-benchmark-$commit.zip.sha256")
-gh release create benchmark-next --draft --title "Frozen benchmark" --notes "$commit" \
-  "$out/molgr-benchmark-$commit.zip" "$out/molgr-benchmark-$commit.zip.sha256"
+asset="molgr-benchmark-$commit.zip"
+(cd "$out" && sha256sum -c "$asset.sha256") &&
+  gh release create benchmark-next --draft --title "Frozen benchmark" --notes "$commit" \
+    "$out/$asset" "$out/$asset.sha256"
 ```
 
-The next stable release job verifies and uploads both files, then renames the staging draft. The draft keeps the files accessible to repository writers until publication.
-
-For the earlier seven-method single-graph format, set `commit`, `cases` and `results` to that run’s revision and directories, then use its exporter.
-
-```bash
-python -m benchmarks.dataset_xyz_benchmark.freeze --commit "$commit" --out "$out" \
-  --dataset geom-qm9 "$cases/qm9.sqlite" "$results/geom-qm9" \
-  --dataset geom-drugs "$cases/drugs.sqlite" "$results/geom-drugs" \
-  --dataset borylxat "$cases/borylxat.sqlite" "$results/borylxat" \
-  --dataset tmqmg-corrected "$cases/tmqmg.sqlite" "$results/tmqmg-corrected" \
-  --dataset bde "$cases/bde.sqlite" "$results/bde"
-```
+The stable release workflow verifies and uploads both attachments, then renames the staging draft.

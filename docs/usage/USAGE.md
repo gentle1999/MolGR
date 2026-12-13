@@ -2,14 +2,14 @@
 
 [Documentation](../README.md) · [简体中文](USAGE.zh-CN.md)
 
-Run file-based examples from the repository root with MolGR installed. For your first molecule, follow the [338-S tutorial](../tutorials/first-reconstruction.md).
+Run file examples from the repository root with MolGR installed. For a first example, see the [338-S tutorial](../tutorials/first-reconstruction.md).
 
 - [Process a batch or use a process pool](batches.md)
 - [Inspect and retry a failed input](diagnostics.md)
 
 ## Select the backend and postprocessing
 
-This example reconstructs the `ABACAL` fixture with the Python reference backend. It disables both coordination-bond completion and stereochemistry assignment.
+Reconstruct `ABACAL` with the Python backend, disabling coordination assignment and stereochemistry.
 
 ```python
 from pathlib import Path
@@ -39,9 +39,9 @@ for mol, details in rows:
     print(details.rank, cu.formal_charge, cu.unpaired_electrons)
 ```
 
-The output is `1 2 1` followed by `2 1 0`. The first column is the rank. The other columns describe the electronic assignment to copper in that graph. By default each item is an RDKit molecule with coordinates. Set `return_score_details=True` to inspect its selection criteria.
+The rows `1 2 1` and `2 1 0` give rank, Cu formal charge and Cu unpaired-electron count. Each item is an RDKit molecule with coordinates. Set `return_score_details=True` to include scores.
 
-`top_k` limits the number of distinct finalized graphs per frame. Use `next(rows, None)` for one candidate or `list(rows)` to keep the remaining candidates. The generator is single-pass. Call `rows.close()` if you stop early. Omit `top_k` to exhaust the valid distinct graphs in the search pool.
+`top_k` caps distinct graphs per frame. Omit it for all distinct graphs that pass post-processing within the search. The generator is single-pass. Use `next(rows, None)` for the next graph, `list(rows)` for the rest or `rows.close()` to stop early.
 
 ## Configure a call independently
 
@@ -63,12 +63,10 @@ mol = xyz_to_rdmol(
 )
 ```
 
-Omitting `config` uses the mutable global `molgr.config.CONFIG`; an explicit instance keeps settings local to the call. See [all configuration fields](../../src/molgr/config.py) and [batch and multiprocessing settings](batches.md#process-based-parallelism).
+The default is the mutable global `molgr.config.CONFIG`. Pass a separate `config` to scope settings to one call. [Configuration fields](../../src/molgr/config.py) · [Batch parallelism](batches.md#process-based-parallelism)
 
 ## SMILES and explicit hydrogens
 
-Reconstruction returns an RDKit molecule with the input 3D coordinates and all explicit hydrogen atoms. SMILES strings and SDF files are derived exports. Each format and its writer settings determine which properties survive conversion.
+Keep the original RDKit molecule for coordinates, explicit hydrogens and electron annotations. Ordinary SMILES loses coordinates and some electron annotations.
 
-Set `config.interface.require_smiles_roundtrip = True` to validate successful outputs by writing and reading explicit-H SMILES with the installed RDKit. Use `molgr.mol_from_smiles()` to retain explicit hydrogen nodes and localized bond orders. For RDKit aromatic output, pass `kekulize=False` to both reconstruction and reading. Ordinary SMILES does not preserve 3D coordinates or all of MolGR's electronic-state information; retain the original Mol or export an appropriate structure file when geometry matters.
-
-See the [SMILES round-trip contract](../smiles-roundtrip.md) for details, `SMILES_ROUNDTRIP_FAILED` diagnostics, and optional stereochemistry validation.
+Set `config.interface.require_smiles_roundtrip = True` to [validate SMILES](../smiles-roundtrip.md) before return. Read explicit hydrogens and localized bond orders with `molgr.mol_from_smiles()`. For RDKit aromatic bonds, pass `kekulize=False` during both reconstruction and reading.

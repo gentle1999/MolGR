@@ -19,6 +19,8 @@ def external_sources():
     """Pages and downloadable inputs maintained outside docs/."""
     yield from ROOT.glob("README*.md")
     yield from BENCHMARKS.glob("README*.md")
+    yield from BENCHMARKS.glob("versions*.md")
+    yield BENCHMARKS / "versions.csv"
     yield from BENCHMARKS.glob("*_benchmark/README*.md")
     yield from (BENCHMARKS / "dataset_xyz_benchmark/manifests").glob("*.csv.gz")
     yield ROOT / "tests/data/xyz/338-S.xyz"

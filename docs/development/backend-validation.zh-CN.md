@@ -1,6 +1,6 @@
 # 后端验证
 
-Python 是重建算法的参考实现。对同一份 XYZ、总电荷、自旋多重度和配置，C++ 后端应选出相同的候选结构。先[编译当前源码](DEVELOPMENT.zh-CN.md#编译环境)，再按要检查的行为选择测试。
+以 Python 为参考，同一 XYZ、电荷、多重度和配置下，C++ 应选出相同的候选图。测试前先[编译当前源码](DEVELOPMENT.zh-CN.md#编译环境)。
 
 | 要检查什么 | 测试比较什么 |
 | --- | --- |
@@ -8,10 +8,10 @@ Python 是重建算法的参考实现。对同一份 XYZ、总电荷、自旋多
 | 候选生成与排序 | [候选一致性测试](../../tests/test_cpp_python_metal_candidate_parity.py)逐项比较两端生成的候选、评分和最终选择，可定位首次出现差异的阶段。 |
 | C++ 加速选项 | 同一测试文件中的 `test_cpp_all_accelerations_preserve_python_final_smiles` 比较开启加速选项后的结果与 Python 输出。 |
 
-从仓库根目录运行两组测试。pytest 会列出失败的样例；`-rs` 显示跳过测试的原因。
+在仓库根目录运行测试。`-rs` 显示跳过原因。
 
 ```bash
 uv run --no-sync python -m pytest -rs tests/test_backend_reconstruction_regression.py tests/test_cpp_python_metal_candidate_parity.py
 ```
 
-两端结果一致说明实现吻合。判断重建是否符合独立参考结构，则使用[基准测试评分协议](../../benchmarks/dataset_xyz_benchmark/README.zh-CN.md)。
+与独立参考图的比较方法见[基准测试评分协议](../../benchmarks/dataset_xyz_benchmark/README.zh-CN.md)。

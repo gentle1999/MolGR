@@ -4,7 +4,7 @@
 
 从源码运行 MolGR 需要 uv、CMake 3.15 或更高版本、C++17 编译器，以及与解释器匹配的 Python 开发头文件。构建过程从当前 Python 环境的 Open Babel 包中读取头文件和库。各平台使用的包见[构建依赖](../../pyproject.toml)。
 
-在仓库根目录运行以下命令。第一步安装开发依赖，第二步用同一环境编译可编辑扩展，最后一行检查扩展是否能加载。
+在仓库根目录安装开发依赖，编译可编辑扩展并检查导入。
 
 ```bash
 uv sync --dev --no-install-project
@@ -16,9 +16,9 @@ uv run --no-sync python -c "import molgr._core"
 
 ## 运行测试
 
-PR 在 Linux、macOS 和 Windows 上分别运行 Python 3.8 至 3.14 的全部 21 个组合。每个组合都检查两种后端。常规套件在 SMILES 双后端回归中选取代表分子，在金属候选回归中覆盖清单里的每一种恢复机制。完整套件会对所有样例执行这些检查，并运行旧版 Python 图等价判定器的回归测试。公开的图等价判定接口和两种重建后端均在常规套件中验证。每个 PR 组合的 GitHub Actions 作业摘要按模块列出用例数、跳过数、失败数和耗时，耗时包含夹具的准备与清理。
+PR 在 Linux、macOS 和 Windows 上测试 Python 3.8–3.14，共 21 个组合。常规测试覆盖两个后端、公开图判定接口、代表性 SMILES 和清单中每种金属恢复机制。GitHub Actions 按模块汇总用例数、跳过数、失败数和耗时（含夹具准备与清理）。
 
-日常开发可运行与 GitHub CI 相同的常规检查。去掉 pytest 的筛选条件并运行 `uv run --no-sync python -m pytest`，即可执行含全量样例、压力测试和覆盖率统计的完整套件。
+以下命令运行常规检查。完整测试用 `uv run --no-sync python -m pytest`，另含全量样例、旧版 Python 判定器回归、压力测试和覆盖率统计。
 
 ```bash
 uv run ruff check src
@@ -30,17 +30,17 @@ uv run --no-sync python -m pytest --no-cov -m "not exhaustive and not stress"
 
 ## 构建与预览文档站
 
-从仓库根目录运行以下命令即可预览中英文页面。uv 会在独立的 Python 3.11 环境中安装锁定的文档依赖，构建时直接读取已有插图。
+在仓库根目录用独立的 Python 3.11 环境预览双语文档。构建使用锁定的依赖和已有插图。
 
 ```bash
 uv run --isolated --locked --only-group docs --python 3.11 mkdocs serve
 ```
 
-打开终端显示的地址。新增页面时，将英文文件加入 [mkdocs.yml](../../mkdocs.yml) 的 `nav`，中文文件放在同一目录，命名为 `原文件名.zh-CN.md`。提交前运行 `uv run --isolated --locked --only-group docs --python 3.11 mkdocs build --strict` 检查导航和链接。
+打开终端显示的地址。新增页面时，把英文文件加入 [mkdocs.yml](../../mkdocs.yml) 的 `nav`，中文文件在同目录命名为 `原文件名.zh-CN.md`。提交前运行 `uv run --isolated --locked --only-group docs --python 3.11 mkdocs build --strict`。
 
 ## 发布文档
 
-面向 `main` 或 `develop` 的 PR 会严格构建中英文站点。页首的版本选择器切换文档版本，语言菜单切换同一版本内的中英文页面。
+面向 `main` 或 `develop` 的 PR 会严格构建双语站点。页首菜单可切换版本和语言。
 
 | 入口 | 内容 | 更新时间 |
 | --- | --- | --- |
@@ -49,8 +49,10 @@ uv run --isolated --locked --only-group docs --python 3.11 mkdocs serve
 | `vX.Y.Z/` | 对应正式 Git 标签的中英文快照 | 对应稳定版包成功发布到 PyPI 后归档一次 |
 | `latest/` | 已归档的最高稳定版本 | 更高的稳定版本归档后 |
 
-在版本菜单中选择 **Baseline** 可查看最初的双语文档。菜单显示基线的短提交号，站点根目录的 `versions.json` 在 `properties.commit` 中记录完整 Git SHA。即使延后部署或重试，归档也从最初合入的提交构建。
+**Baseline** 始终从首次合入的提交构建。菜单显示短提交号，`versions.json` 的 `properties.commit` 保存完整 SHA。
 
-首个正式版快照发布前，首页进入 `dev/`，之后进入 `latest/`。引用基线 API 时可使用 `baseline/zh-CN/docs/reference/api.html`，引用正式版时将 `baseline` 换成完整标签。每个版本的源码链接都指向构建时的提交。基线之前的软件发布记录可查阅[Git 标签](https://github.com/gentle1999/MolGR/tags)。
+首页在首个正式版快照发布前指向 `dev/`，之后指向 `latest/`。引用基线 API 用 `baseline/zh-CN/docs/reference/api.html`，正式版将 `baseline` 换为完整标签。源码链接指向构建提交。更早的版本见 [Git 标签](https://github.com/gentle1999/MolGR/tags)。
 
-首次部署需在 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。如为 `github-pages` 环境设置了部署限制，请允许 `main` 和稳定版标签。要重试，在 **Actions → Documentation → Run workflow** 选择 `main`。留空 `release_tag` 会更新开发文档；填写已发布的稳定标签可恢复该版本的部署。重新运行会复用已归档的快照。[文档工作流](../../.github/workflows/docs.yml)
+首次部署在 **Settings → Pages → Build and deployment → Source** 选择 **GitHub Actions**。若 `github-pages` 限制部署来源，允许 `main` 和稳定版标签。
+
+重试时在 **Actions → Documentation → Run workflow** 选择 `main`。`release_tag` 留空更新开发文档，填写已发布的稳定标签恢复对应版本。重试复用已归档的快照。[文档工作流](../../.github/workflows/docs.yml)

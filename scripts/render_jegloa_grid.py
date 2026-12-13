@@ -1,11 +1,13 @@
 """Render the README grid from the prepared tmQMg-Corrected benchmark case.
 
-From the repository root, in the full benchmark environment with rdkit-dof::
-    python -m scripts.render_jegloa_grid
+See docs/assets/README.md for the two environments used to render the grid.
 """
 
 from __future__ import annotations
 
+import argparse
+import hashlib
+import json
 import sqlite3
 import sys
 import xml.etree.ElementTree as ET
@@ -14,20 +16,24 @@ from pathlib import Path
 
 import numpy as np
 from rdkit import Chem
-from rdkit_dof import DofDrawSettings, MolsToGridDofImage
 
 from benchmarks.dataset_xyz_benchmark.comparison import compare_output, native_reference
 
 # Load the benchmark registry before Open Babel and MolGR native modules.
 from benchmarks.dataset_xyz_benchmark.run import get_method_registry, reconstruction_input
+from benchmarks.smiles_xyz_benchmark.methods.base import MethodRunOutput
+from benchmarks.smiles_xyz_benchmark.methods.cell2mol_v2 import REVISION, TAG, provenance
 from benchmarks.smiles_xyz_benchmark.methods.postprocess import remove_hs_without_sanitize
 
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / ".local/datasets/benchmark-cases/tmqmg-corrected.sqlite"
+PREPARED = ROOT / ".local/reports/jegloa"
 PANELS = (
     ("molgr_cpp", "MolGR (C++)", "equivalent", "Reference match"),
     ("molgr_fallback", "MolGR (Python)", "equivalent", "Reference match"),
+    ("cell2mol_v2", "cell2mol", "equivalent", "Reference match"),
+    ("tmc_lewisgen", "TMC-LewisGen", "equivalent", "Match after projection"),
     ("xyz2mol_tm", "xyz2mol_tm (Huckel)", "not_equivalent", "Detached methyl group"),
     ("yarp", "YARP", "not_equivalent", "Ru formal charge: 0"),
     ("openbabel_read_xyz", "Open Babel", "not_equivalent", "Reference mismatch"),
@@ -39,7 +45,6 @@ PANELS = (
         "Error: intermediate graph",
     ),
     ("arc_perceive", "ARC", None, "No molecule returned"),
-    ("cell2mol_v2", "cell2mol v2", None, "No molecule returned"),
 )
 
 
@@ -57,30 +62,78 @@ def display_copy(mol):
     return copy
 
 
-def run_with_display_graph(method, case, xyz_atoms):
+def export_result(method_id, case, folder):
+    """Allow a separate Python environment for the RC1 and ARC adapters."""
+    method = get_method_registry((method_id,))[0]
+    meta = provenance() if method_id == "cell2mol_v2" else {}
+    result = method.run(case)
+    record = {
+        "method": method_id,
+        "input": hashlib.sha256(json.dumps(case, sort_keys=True).encode()).hexdigest(),
+        "source": meta,
+        "status": result.status,
+        "error": result.error,
+        "graph": result.rdkit_mol.ToBinary().hex() if result.rdkit_mol is not None else None,
+        "smiles": result.predicted_smiles,
+    }
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{method_id}.json").write_text(json.dumps(record, indent=2) + "\n")
+
+
+def load_result(folder, method_id, case):
+    data = json.loads((folder / f"{method_id}.json").read_text())
+    fingerprint = hashlib.sha256(json.dumps(case, sort_keys=True).encode()).hexdigest()
+    if data["method"] != method_id or data["input"] != fingerprint:
+        raise ValueError(f"Stale JEGLOA result for {method_id}")
+    if method_id == "cell2mol_v2" and data["source"].get("revision") != REVISION:
+        raise ValueError(f"Expected cell2mol {TAG}")
+    return MethodRunOutput(
+        status=data["status"],
+        error=data["error"],
+        rdkit_mol=Chem.Mol(bytes.fromhex(data["graph"])) if data["graph"] else None,
+        predicted_smiles=data["smiles"],
+    )
+
+
+def restore_xyz(graph, xyz_atoms):
+    if [a.GetAtomicNum() for a in graph.GetAtoms()] != [
+        a.GetAtomicNum() for a in xyz_atoms.GetAtoms()
+    ]:
+        raise ValueError("Output atom order differs from JEGLOA XYZ")
+    copy = Chem.Mol(graph)
+    copy.RemoveAllConformers()
+    copy.AddConformer(xyz_atoms.GetConformer(), assignId=True)
+    return copy
+
+
+def run_with_display_graph(method_id, case, xyz_atoms, folder):
     """Observe the explicit-H graph before the adapter serializes it for scoring."""
     from xyz2mol_tm.huckel_to_smiles.xyz2mol_tmc import get_tmc_mol
 
-    if method.method_id == "yarp":
+    if method_id in ("cell2mol_v2", "arc_perceive"):
+        result = load_result(folder, method_id, case)
+        if method_id == "arc_perceive":
+            if result.error != "ARC returned no molecule":
+                raise ValueError(f"Unexpected ARC result: {result}")
+            return result, None
+        if (
+            result.rdkit_mol is None
+            or Chem.MolToSmiles(result.rdkit_mol) != result.predicted_smiles
+        ):
+            raise ValueError(f"Unexpected cell2mol result: {result}")
+        return result, restore_xyz(result.rdkit_mol, xyz_atoms)
+
+    method = get_method_registry((method_id,))[0]
+    if method_id in ("yarp", "tmc_lewisgen"):
         result = method.run(case)
         if result.rdkit_mol is None:
             return result, None
-        # The adapter builds the graph in XYZ atom order without a conformer.
-        graph = Chem.Mol(result.rdkit_mol)
-        if [a.GetAtomicNum() for a in graph.GetAtoms()] != [
-            a.GetAtomicNum() for a in xyz_atoms.GetAtoms()
-        ]:
-            raise ValueError("YARP output atom order differs from the input XYZ")
-        graph.AddConformer(xyz_atoms.GetConformer(), assignId=True)
-        if [a.GetFormalCharge() for a in graph.GetAtoms() if a.GetSymbol() == "Ru"] != [0]:
+        graph = restore_xyz(result.rdkit_mol, xyz_atoms)
+        if method_id == "yarp" and [
+            a.GetFormalCharge() for a in graph.GetAtoms() if a.GetSymbol() == "Ru"
+        ] != [0]:
             raise ValueError("YARP Ru formal charge differs from the panel label")
         return result, graph
-
-    if method.method_id == "arc_perceive":
-        result = method.run(case)
-        if result.error != "ARC returned no molecule":
-            raise ValueError(f"Unexpected ARC result: {result}")
-        return result, None
 
     graphs = []
 
@@ -126,6 +179,8 @@ def verify_geometry(mol, xyz_atoms):
 
 
 def draw_grid(molecules, legends, columns):
+    from rdkit_dof import DofDrawSettings, MolsToGridDofImage
+
     svg = MolsToGridDofImage(
         [display_copy(mol) for mol in molecules],
         legends=legends,
@@ -141,7 +196,12 @@ def draw_grid(molecules, legends, columns):
 
 
 def main() -> None:
-    with sqlite3.connect(f"{CASES.as_uri()}?mode=ro", uri=True) as db:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cases", type=Path, default=CASES)
+    parser.add_argument("--prepared", type=Path, default=PREPARED)
+    parser.add_argument("--export", choices=("cell2mol_v2", "arc_perceive"))
+    args = parser.parse_args()
+    with sqlite3.connect(f"{args.cases.resolve().as_uri()}?mode=ro", uri=True) as db:
         xyz, charge, spin, native, digest = db.execute(
             "SELECT xyz, charge, multiplicity, reference_native, reference_sha256 "
             "FROM cases WHERE molecule = 'JEGLOA' AND reference_status = 'valid'"
@@ -149,14 +209,16 @@ def main() -> None:
 
     reference = native_reference(native, digest)
     case = reconstruction_input(zlib.decompress(xyz).decode(), charge, spin)
-    methods = {method.method_id: method for method in get_method_registry()}
+    if args.export:
+        export_result(args.export, case, args.prepared)
+        return
     xyz_atoms = Chem.MolFromXYZBlock(case["xyz_block"])
     verify_geometry(reference, xyz_atoms)
-    molecules = []
-    legends = []
+    molecules = [reference]
+    legends = ["tmQMg-Corrected\nReference graph"]
     no_graph = []
     for method_id, name, expected, label in PANELS:
-        result, graph = run_with_display_graph(methods[method_id], case, xyz_atoms)
+        result, graph = run_with_display_graph(method_id, case, xyz_atoms, args.prepared)
         comparison = compare_output(
             {"reference_status": "valid", "ground_truth_rdmol": reference},
             result,
@@ -178,40 +240,29 @@ def main() -> None:
 
     ns = "http://www.w3.org/2000/svg"
     ET.register_namespace("", ns)
-    grid = ET.Element(f"{{{ns}}}svg", width="1720", height="560", viewBox="0 0 1720 560")
-    ET.SubElement(grid, f"{{{ns}}}rect", width="1720", height="560", fill="white")
-    ref_panel = draw_grid([reference], ["tmQMg-Corrected\nReference graph"], 1)
-    ref_panel.set("y", "142")
-    grid.append(ref_panel)
+    if len(molecules) != 10 or no_graph != ["ARC"]:
+        raise ValueError("JEGLOA panel coverage changed")
+    grid = ET.Element(f"{{{ns}}}svg", width="1700", height="606", viewBox="0 0 1700 606")
+    ET.SubElement(grid, f"{{{ns}}}rect", width="1700", height="606", fill="white")
+    grid.append(draw_grid(molecules, legends, 5))
     ET.SubElement(
         grid,
         f"{{{ns}}}line",
-        x1="345",
-        x2="345",
+        x1="340",
+        x2="340",
         y1="12",
-        y2="548",
+        y2="268",
         stroke="#8a989f",
         attrib={"stroke-width": "2"},
     )
-    methods_grid = draw_grid(molecules, legends, 4)
-    methods_grid.set("x", "358")
-    grid.append(methods_grid)
     ET.SubElement(
         grid,
         f"{{{ns}}}text",
-        x="1548",
-        y="408",
-        fill="#374151",
-        attrib={"font-family": "sans-serif", "font-size": "21", "text-anchor": "middle"},
-    ).text = " / ".join(no_graph)
-    ET.SubElement(
-        grid,
-        f"{{{ns}}}text",
-        x="1548",
-        y="436",
+        x="850",
+        y="591",
         fill="#374151",
         attrib={"font-family": "sans-serif", "font-size": "19", "text-anchor": "middle"},
-    ).text = "No molecule returned"
+    ).text = "ARC returned no molecule"
     ET.ElementTree(grid).write(ROOT / "docs/assets/jegloa-grid.svg", encoding="utf-8")
 
 

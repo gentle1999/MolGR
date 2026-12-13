@@ -2,7 +2,7 @@
 
 [文档目录](../README.zh-CN.md) · [English](diagnostics.md)
 
-输入无效、找不到满足目标的重建结果，或后端与后处理失败时，单分子接口会抛出 `ReconstructionError`。可直接读取结构化诊断：
+单分子接口在输入校验、搜索、后端执行或后处理失败时抛出 `ReconstructionError`。从 `exc.diagnostics` 读取原因。
 
 ```python
 from molgr import ReconstructionError
@@ -21,8 +21,8 @@ INVALID_ELECTRONIC_TARGET
 input.electronic_state
 ```
 
-上例的中性氢原子只有一个电子。如果输入确实是中性氢原子，使用 `spin_multiplicity=2` 重新调用。处理批量失败项时，先检查该项的 `status`，重试时使用对应请求。
+中性氢原子只有一个电子，重试时设 `spin_multiplicity=2`。批量重试前检查失败项的 `status` 和原请求。
 
-需要检查失败样例时，可设置 `config.interface.reconstruction_failure_policy = "return_suspicious"`，在重建失败后返回 Open Babel 的初始键感知结果。此分子是**待审核结果**，携带 `_MolGRReconstructionStatus="suspicious_fallback"`；输入校验仍可能抛出异常。批量处理中，此类分子的 `status` 仍非 `None`。[诊断代码与字段](../../src/molgr/diagnostics.py)
+设置 `config.interface.reconstruction_failure_policy = "return_suspicious"` 后，重建失败时可能返回 Open Babel 初始图。带 `_MolGRReconstructionStatus="suspicious_fallback"` 的图需人工复核，批处理的 `status` 仍非 `None`。输入校验失败仍会抛出异常。[诊断字段](../../src/molgr/diagnostics.py)
 
 [诊断代码与失败策略](../reference/api.zh-CN.md#诊断与失败策略)

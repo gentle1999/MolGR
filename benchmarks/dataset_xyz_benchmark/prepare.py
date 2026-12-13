@@ -23,12 +23,20 @@ from pathlib import Path
 
 from rdkit import Chem
 
-from benchmarks.dataset_xyz_benchmark import borylxat, tmqmg
+from benchmarks.dataset_xyz_benchmark import borylxat, spin_pairs, tmqmg
 from benchmarks.dataset_xyz_benchmark.comparison import DEFAULT_POLICY, comparison_policy
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DATASETS = ("geom-qm9", "geom-drugs", "borylxat", "borylxat-fixtures", "bde", "tmqmg-corrected")
+DATASETS = (
+    "geom-qm9",
+    "geom-drugs",
+    "borylxat",
+    "borylxat-fixtures",
+    "bde",
+    "tmqmg-corrected",
+    *spin_pairs.SECTIONS,
+)
 SCHEMA_VERSION = 2
 GEOM_URL = "https://doi.org/10.7910/DVN/JNGTDF"
 
@@ -409,7 +417,17 @@ def tmqmg_cases(path):
             f"Published {tmqmg.VERSION} native target"
             if native is not None
             else "No reference released; excluded by the published standard",
-            json.dumps({"source_id": row["id"], "revision": tmqmg.REVISION}),
+            json.dumps(
+                {
+                    "source_id": row["id"],
+                    "revision": tmqmg.REVISION,
+                    **{
+                        k: row[k]
+                        for k in ("graph_sha256", "paired", "inferred", "graph_source")
+                        if k in row
+                    },
+                }
+            ),
             native,
             hashlib.sha256(native).hexdigest() if native is not None else None,
         )
@@ -458,6 +476,10 @@ def prepare(
     elif dataset == "tmqmg-corrected":
         release = tmqmg.provenance(source)  # Validate with actionable checkout instructions first.
         cases = tmqmg_cases(source)
+    elif dataset in spin_pairs.SECTIONS:
+        if limit_molecules is not None:
+            raise ValueError("Use complete TMC-SpinPairs datasets")
+        release, cases = spin_pairs.load(source, dataset)
     else:  # BDE also supports explicitly attributed, custom SDF inputs.
         compressed = source.suffix == ".gz"
         if file_hash(source, "md5" if compressed else "sha256") == (
@@ -477,9 +499,7 @@ def prepare(
         "schema": SCHEMA_VERSION,
         "dataset": dataset,
         "source": str(source.resolve()),
-        "source_sha256": file_hash(source)
-        if source.is_file()
-        else file_hash(source / "manifest.json"),
+        "source_sha256": file_hash(source if source.is_file() else source / "manifest.json"),
         "source_url": source_url,
         "limit_molecules": limit_molecules,
         "conformer_policy": "all released conformers, no degeneracy replication",
@@ -515,6 +535,15 @@ def prepare(
             source_url=tmqmg.REPOSITORY,
             release=release,
             comparison_policy=release["benchmark"],
+            comparison_policy_locked=True,
+        )
+    if dataset in spin_pairs.SECTIONS:
+        provenance.update(
+            source_url=spin_pairs.REPOSITORY,
+            release=release,
+            conformer_policy="one LS and one HS geometry per primary pair",
+            measure_unresolved=True,
+            comparison_policy={**DEFAULT_POLICY, "max_resonance": 100000},
             comparison_policy_locked=True,
         )
     comparison_policy(provenance)  # Validate before creating a case store.

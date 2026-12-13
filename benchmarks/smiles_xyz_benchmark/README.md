@@ -1,10 +1,10 @@
 # Benchmark reconstruction from SMILES
 
-The runner uses RDKit to generate coordinates from a list of SMILES and checks whether each method reconstructs the original graph. Use a short list for regression checks. [简体中文](README.zh-CN.md)
+Generate 3D coordinates from SMILES with RDKit and test recovery of the source graph. [简体中文](README.zh-CN.md)
 
 ## Run the example
 
-From the repository root, activate the [benchmark environment](../README.md#environment) and run the first ten entries in the example file.
+[Set up the benchmark environment](../README.md#environment), then run the first ten examples from the repository root.
 
 ```bash
 source .venv-benchmark/bin/activate
@@ -13,11 +13,11 @@ python -m benchmarks.smiles_xyz_benchmark.run \
   --out benchmarks/_runs/smiles-demo
 ```
 
-Open `results.csv` in the output directory. Nine methods and ten inputs give 90 records. The file `summary.csv` gives match counts and timings for each method. [CSV fields and denominators](../README.md#interpret-the-results)
+With nine methods and ten inputs, `results.csv` contains 90 rows. `summary.csv` gives matches and times by method. [CSV fields and denominators](../README.md#interpret-the-results)
 
 ## Use your own SMILES
 
-Set `--input` to a UTF-8 text file with one SMILES per nonempty line. For example, the runner accepts the following single column.
+Point `--input` to a UTF-8 text file with one SMILES per nonempty line.
 
 ```text
 smiles
@@ -25,7 +25,7 @@ CCO
 c1ccccc1
 ```
 
-The optional header can be `smiles`, `canonicalsmiles`, or `canonicalsmi`. A first line of `general` can precede any of these headers. The runner skips headers and empty lines before applying `--limit`. [Example input](../../tests/test_cases.csv)
+Optional headers are `smiles`, `canonicalsmiles` or `canonicalsmi`, optionally preceded by `general`. `--limit` applies after blank lines and headers are skipped. [Sample file](../../tests/test_cases.csv)
 
 ## Coordinates and reference graph
 
@@ -36,6 +36,6 @@ The optional header can be `smiles`, `canonicalsmiles`, or `canonicalsmi`. A fir
 <details class="rule" markdown="1">
 <summary>Compare runs or measure MolGR C++ batch throughput</summary>
 
-Use the same inputs, entry limit, registry, and dependency lockfile. Record the Git commit and write each run to a separate output directory. By default, cases run serially while MolGR C++ can parallelize within a molecule. Add `--jobs N` with N greater than one to schedule cases through native batching. [Benchmark lockfile](../uv.lock)
+For comparisons, keep inputs, count, method registry and [lockfile](../uv.lock) fixed. Record the Git commit and save outputs separately. By default, samples run serially with parallelism within each MolGR C++ reconstruction. Use `--jobs N` (N > 1) for native batch parallelism across samples.
 
 </details>

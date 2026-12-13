@@ -25,6 +25,7 @@ from dataclasses import replace
 from multiprocessing.connection import wait
 from pathlib import Path
 
+from benchmarks.dataset_xyz_benchmark import spin_pairs
 from benchmarks.dataset_xyz_benchmark.comparison import (
     compare_output,
     comparison_policy,
@@ -39,7 +40,7 @@ from benchmarks.environment import THREAD_VARIABLES, runtime_environment, worker
 from benchmarks.smiles_xyz_benchmark.methods import METHOD_IDS, get_method_registry
 
 
-DATASET_METHOD_IDS = (*METHOD_IDS, "xyz2mol_tm_local")
+DATASET_METHOD_IDS = (*METHOD_IDS, "xyz2mol_tm_local", "tmc_lewisgen")
 ROOT = Path(__file__).resolve().parents[2]
 INPUT_TIMEOUT_SECONDS = 120
 # Mirrors xyz2mol_tmc.TRANSITION_METALS. Route from XYZ elements before importing the upstream implementation.
@@ -68,6 +69,24 @@ def reconstruction_input(xyz, charge, multiplicity):
         "total_charge": charge,
         "total_radical_electrons": multiplicity - 1,
     }
+
+
+def metal_labels(graph):
+    """Read the Top-1 formal charge and explicitly supplied metal spin label."""
+    if graph is None:
+        return {}
+    centers = [a for a in graph.GetAtoms() if a.GetSymbol() in _XYZ2MOL_TMC_ELEMENTS]
+    if len(centers) != 1:
+        return {}
+    center = centers[0]
+    labels = {"metal_charge": center.GetFormalCharge()}
+    name = "MOLGR_METAL_UNPAIRED_ELECTRONS"
+    if center.HasProp(name):
+        with suppress(ValueError, RuntimeError, OverflowError):
+            count = int(center.GetProp(name))
+            if count >= 0:
+                labels["metal_radicals"] = count
+    return labels
 
 
 def worker(conn, cpu, source, method_id, log, policy, timeout, scratch, top_k=None):
@@ -106,6 +125,12 @@ def worker(conn, cpu, source, method_id, log, policy, timeout, scratch, top_k=No
         signal.signal(signal.SIGALRM, signal.SIG_DFL)
         conn.send(("ready", None))
         scoring_options = {k: v for k, v in policy.items() if k != "comparison_timeout_seconds"}
+        spin_diagnostics = (
+            json.loads(
+                db.execute("SELECT value FROM metadata WHERE key='provenance'").fetchone()[0]
+            ).get("dataset")
+            in spin_pairs.SECTIONS
+        )
         reference_id = None
         while True:
             case_id = conn.recv()
@@ -150,7 +175,10 @@ def worker(conn, cpu, source, method_id, log, policy, timeout, scratch, top_k=No
                     "status": output.status,
                     "error": output.error,
                     "predicted_smiles": output.predicted_smiles,
+                    "graph_returned": output.rdkit_mol is not None,
                 }
+                if output.diagnostics is not None:
+                    record["diagnostics"] = output.diagnostics
             except Exception as exc:
                 record = {"status": "error", "error": repr(exc)}
             finally:
@@ -170,13 +198,19 @@ def worker(conn, cpu, source, method_id, log, policy, timeout, scratch, top_k=No
                 )
                 continue
             record.update(method_ms=elapsed * 1000, decision=None)
+            if spin_diagnostics and record.get("graph_returned"):
+                record.update(metal_labels(output.rdkit_mol))
             if method_id == "xyz2mol_tm":
                 record["upstream_entry"] = entry
+            if reference_status != "valid":
+                conn.send(("result", record))
+                continue
             conn.send(("comparison", record))
             # The reference graph is never passed to the reconstruction adapter.
-            reference = {"reference_status": reference_status, "ground_truth_rdmol": None}
-            if reference_status == "valid":
-                reference["ground_truth_rdmol"] = native_reference(native, digest)
+            reference = {
+                "reference_status": reference_status,
+                "ground_truth_rdmol": native_reference(native, digest),
+            }
             record.update(
                 compare_output(
                     reference,
@@ -271,6 +305,18 @@ def run(source, out, method, workers, timeout=30.0, comparison_timeout=None, *, 
         provenance["python_hash_seed"] = os.environ.get("PYTHONHASHSEED")
         if method.startswith("molgr_"):
             provenance["molgr_output_options"]["require_smiles_roundtrip"] = False
+    if method == "cell2mol_v2":
+        from benchmarks.smiles_xyz_benchmark.methods.cell2mol_v2 import (
+            provenance as cell2mol_provenance,
+        )
+
+        provenance["cell2mol"] = cell2mol_provenance()
+    if method == "tmc_lewisgen":
+        from benchmarks.smiles_xyz_benchmark.methods.tmc_lewisgen import (
+            provenance as tmc_provenance,
+        )
+
+        provenance["tmc_lewisgen"] = tmc_provenance()
     if method == "yarp":
         get_method_registry((method,))
         import yarp
@@ -311,6 +357,17 @@ def run(source, out, method, workers, timeout=30.0, comparison_timeout=None, *, 
         f"status TEXT, decision TEXT, detail BLOB{ranked_columns})"
     )
     results.execute("ATTACH DATABASE ? AS inputs", (f"{Path(source).resolve().as_uri()}?mode=ro",))
+    # Some sources have complete XYZ/Q/M but only a subset of auditable graphs.
+    # These rows measure graph delivery only. Never schedule a reference comparison.
+    coverage_only = set()
+    if source_provenance.get("measure_unresolved"):
+        coverage_only = {
+            i
+            for (i,) in results.execute(
+                "SELECT id FROM inputs.cases WHERE reference_status='unresolved'"
+            )
+        }
+    extra_status = "unresolved" if coverage_only else "valid"
     # Keyset pagination avoids retaining millions of pending cases in memory.
     cursor_id = 0
     pending = iter(())
@@ -325,8 +382,8 @@ def run(source, out, method, workers, timeout=30.0, comparison_timeout=None, *, 
             return next(pending)
         except StopIteration:
             rows = results.execute(
-                "SELECT c.id FROM inputs.cases c LEFT JOIN results r ON r.case_id=c.id WHERE c.id>? AND r.case_id IS NULL AND c.multiplicity IS NOT NULL AND c.reference_status = 'valid' ORDER BY c.id LIMIT 1000",
-                (cursor_id,),
+                "SELECT c.id FROM inputs.cases c LEFT JOIN results r ON r.case_id=c.id WHERE c.id>? AND r.case_id IS NULL AND c.multiplicity IS NOT NULL AND c.reference_status IN ('valid',?) ORDER BY c.id LIMIT 1000",
+                (cursor_id, extra_status),
             ).fetchall()
             if not rows:
                 return None
@@ -448,10 +505,15 @@ def run(source, out, method, workers, timeout=30.0, comparison_timeout=None, *, 
             results.commit()
 
     def advance(attempt):
-        if attempt.needs_score:
+        if attempt.needs_score and attempt.case_id not in coverage_only:
             awaiting_score.append(attempt)
         else:
-            save(attempt.case_id, attempt.record())
+            record = attempt.record()
+            if source_provenance.get("dataset") in spin_pairs.SECTIONS and attempt.graphs:
+                from rdkit import Chem
+
+                record.update(metal_labels(Chem.Mol(attempt.graphs[0])))
+            save(attempt.case_id, record)
 
     try:
         while active or to_launch:

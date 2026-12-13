@@ -39,6 +39,7 @@ plugins:
             Benchmarks: 基准测试
             Results: 评测结果
             Reproduction guide: 复现指南
+            Software manifest: 评测软件清单
             Benchmark environment: 评测环境
             SMILES inputs: SMILES 输入
             Molfile inputs: Molfile 输入
@@ -93,6 +94,7 @@ nav:
   - Benchmarks:
       - Results: docs/benchmarks/results.md
       - Reproduction guide: benchmarks/dataset_xyz_benchmark/README.md
+      - Software manifest: benchmarks/versions.md
       - Benchmark environment: benchmarks/README.md
       - SMILES inputs: benchmarks/smiles_xyz_benchmark/README.md
       - Molfile inputs: benchmarks/molfile_xyz_benchmark/README.md

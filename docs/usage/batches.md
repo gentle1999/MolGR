@@ -6,7 +6,7 @@ Run these examples from a MolGR checkout with the package installed. Give each s
 
 ## Batch processing
 
-The iterator yields `(request, molecule, status)` for each input. On success, `molecule` holds the reconstructed graph and `status` is `None`. On failure, `status` holds a `ReconstructionDiagnostics` object. The molecule field is normally `None`, but can hold a graph marked for review when `return_suspicious` is enabled.
+Each item yields `(request, molecule, status)`. Success sets `status=None`. Failure returns `ReconstructionDiagnostics` in `status` and usually `None` in `molecule`. With `return_suspicious`, a flagged molecule may be returned for review.
 
 ```python
 from pathlib import Path
@@ -31,14 +31,14 @@ for request, molecule, status in iter_xyz_to_rdmol_batch(requests):
     print(Chem.MolToSmiles(molecule))
 ```
 
-- Results default to completion order. Set `ordered=True` to preserve input order, or `raise_on_error=True` to stop iteration on an item failure.
-- `max_workers=None` selects the native worker count from the configuration; `queue_size=16` controls the result queue. Multi-worker batches disable per-molecule parallelism to avoid nested worker pools. The Python backend is serial and accepts only `max_workers=None` or `1`.
-- **Results stream, but inputs are materialized before scheduling.** A generator is accepted only if finite; large datasets should be split into bounded chunks. `queue_size` does not limit input memory.
-- Windows defaults to one native thread. Keep that default, including `max_workers=None` or `1`, unless the workload has been validated locally; concurrent Open Babel reconstruction can cause native access violations.
+- Results arrive in completion order. Set `ordered=True` for input order or `raise_on_error=True` to raise and stop on failure.
+- `max_workers=None` uses the configured native thread count. Multiple workers disable parallelism within a molecule. The serial Python backend accepts only `None` or `1`.
+- **Inputs are materialized as a list.** Use finite sequences or generators. `queue_size=16` limits only the result queue.
+- On Windows, keep `max_workers=None` or `1` unless tested locally. Concurrent Open Babel calls may trigger access violations.
 
 ### Bound the input size
 
-For a large finite input, consume requests in chunks. The following loop keeps at most 256 input requests in each batch and reports the original request with each failure.
+Submit up to 256 requests at a time and log failures to CSV.
 
 ```python
 import csv
@@ -61,7 +61,7 @@ with open("failed.csv", "w", encoding="utf-8", newline="") as failures:
 
 ## Get the top k candidates for each structure
 
-Use `iter_xyz_to_rdmol_candidates_batch` to obtain a list of RDKit molecules in MolGR rank order for each request. This batch includes a copper complex and a chloride ion.
+`iter_xyz_to_rdmol_candidates_batch` returns a ranked list for each request.
 
 ```python
 from molgr import ReconstructionBatchRequest, iter_xyz_to_rdmol_candidates_batch
@@ -81,15 +81,15 @@ for request, candidates, status in iter_xyz_to_rdmol_candidates_batch(
     print(request.request_id, len(candidates))
 ```
 
-The example prints `CuCl2 2` and `Cl 1`. Each frame has its own limit. Duplicate or rejected graphs are skipped, so a frame can have fewer than k candidates. If a frame yields no valid graph, its list is empty and its status carries the diagnostic.
+The output is `CuCl2 2` and `Cl 1`. Only distinct graphs passing post-processing count. A frame with no valid graphs returns an empty list and diagnostics.
 
-The default C++ worker pool searches frames in parallel. As each frame is consumed, ranks are advanced, finalized in RDKit and deduplicated until the list reaches `top_k` or the pool is exhausted. Here `ordered=True` controls frame order. For per-rank diagnostics, pass `return_score_details=True` and unpack `for mol, details in candidates`.
+C++ searches frames in parallel. On retrieval, it ranks, finalizes and deduplicates graphs until `top_k` is reached or the pool is exhausted. `ordered=True` controls frame order only. With `return_score_details=True`, unpack scores using `for mol, details in candidates`.
 
 ## Process-based parallelism
 
-Windows sets `config.cpp_backend.max_threads=1` by default; this is not a mandatory cap. Explicit batch `max_workers` takes precedence over that configuration. For parallel processing on Windows, Linux, or macOS, use multiple processes with one MolGR thread per process.
+Windows defaults to `config.cpp_backend.max_threads=1`. An explicit `max_workers` overrides it. For more concurrency, run several single-threaded processes on any platform.
 
-Save the following as a `.py` file and run it as a script. The worker function must be defined at module scope, and process creation must be inside the `__main__` guard. Replace the sample requests with your XYZ inputs and their charges and multiplicities.
+Save the example as a `.py` file. Define workers at module level and create the pool under the `__main__` guard.
 
 ```python
 import multiprocessing as mp
@@ -119,4 +119,6 @@ if __name__ == "__main__":
             print(smiles)
 ```
 
-The worker writes the SMILES before returning it so the parent receives the square-planar Pd label as written by RDKit. Here, `ProcessPoolExecutor(max_workers=4)` controls the number of **processes**. Each process reconstructs one molecule at a time with internal parallelism disabled. If you call `iter_xyz_to_rdmol_batch()` inside a worker instead, also set its `max_workers=1`. Use `spawn` so each process initializes its own MolGR/Open Babel state; MolGR rejects calls from a child forked after initialization. `pool.map()` returns results in input order and propagates reconstruction errors.
+- `ProcessPoolExecutor(max_workers=4)` runs up to four single-threaded processes. Set `max_workers=1` for `iter_xyz_to_rdmol_batch()` inside a worker.
+- Use `spawn` to initialize MolGR and Open Babel independently. Calling MolGR in a child forked after initialization raises `RuntimeError`.
+- Workers write SMILES with square-planar Pd stereochemistry. `pool.map()` returns results in input order and propagates exceptions.

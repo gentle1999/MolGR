@@ -1116,8 +1116,8 @@ def load_review_fixture_cases(
             published = fixture(case_id)
             source = raw_record.get("source_dataset") or payload.get("source_dataset", {})
             if (
-                source.get("revision") != corrected.REVISION
-                or source.get("manifest_sha256") != corrected.MANIFEST_SHA256
+                source.get("revision") != corrected.FIXTURE_REVISION
+                or source.get("manifest_sha256") != corrected.FIXTURE_MANIFEST_SHA256
             ):
                 raise ValueError(f"Published review source mismatch: {case_id}")
             expected_kind = (

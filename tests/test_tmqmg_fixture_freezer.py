@@ -28,7 +28,10 @@ def test_all_offline_inputs_and_native_targets_are_consistent():
     cases = data.fixtures()
     assert len(cases) == 941
     assert sum(c["benchmark"] for c in cases.values()) == 941
-    assert digest((data.ROOT / "release-manifest.json").read_bytes()) == corrected.MANIFEST_SHA256
+    assert (
+        digest((data.ROOT / "release-manifest.json").read_bytes())
+        == corrected.FIXTURE_MANIFEST_SHA256
+    )
     assert set(freezer.DIRECT_CASE_IDS) <= cases.keys()
     for case_id in cases:
         case = data.fixture(case_id)
@@ -198,13 +201,13 @@ def tiny_release(tmp_path, monkeypatch):
     for key, content in contents.items():
         (root / part[key]).write_bytes(content)
     (root / "manifest.json").write_text(json.dumps(manifest))
-    monkeypatch.setattr(corrected, "load_manifest", lambda directory: manifest)
+    monkeypatch.setattr(corrected, "load_manifest", lambda directory, **kwargs: manifest)
     source = {
         "repository": corrected.REPOSITORY,
-        "revision": corrected.REVISION,
-        "manifest_sha256": corrected.MANIFEST_SHA256,
+        "revision": corrected.FIXTURE_REVISION,
+        "manifest_sha256": corrected.FIXTURE_MANIFEST_SHA256,
     }
-    monkeypatch.setattr(corrected, "provenance", lambda directory: source)
+    monkeypatch.setattr(corrected, "provenance", lambda directory, **kwargs: source)
     for name in ("DATA-LICENSE.md", "CC-BY-4.0.txt", "tmQMg-LICENSE.txt", "xyz2mol_tm-LICENSE.txt"):
         path = root / "sources" / name
         path.parent.mkdir(exist_ok=True)

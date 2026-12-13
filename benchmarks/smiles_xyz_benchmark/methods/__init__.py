@@ -32,6 +32,7 @@ METHOD_IDS: tuple[str, ...] = (
 )
 
 _METHOD_CLASS_IMPORTS: dict[str, tuple[str, str]] = {
+    "tmc_lewisgen": ("benchmarks.smiles_xyz_benchmark.methods.tmc_lewisgen", "TMCLewisGenMethod"),
     "yarp": ("benchmarks.smiles_xyz_benchmark.methods.yarp", "YARPMethod"),
     "arc_perceive": (
         "benchmarks.smiles_xyz_benchmark.methods.arc_perceive",

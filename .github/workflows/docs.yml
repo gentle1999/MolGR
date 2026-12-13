@@ -7,6 +7,8 @@ on:
       - 'README*.md'
       - 'docs/**'
       - 'benchmarks/README*.md'
+      - 'benchmarks/versions*.md'
+      - 'benchmarks/versions.csv'
       - 'benchmarks/*_benchmark/README*.md'
       - 'benchmarks/dataset_xyz_benchmark/protocol*.md'
       - 'benchmarks/dataset_xyz_benchmark/manifests/*.csv.gz'

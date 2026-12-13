@@ -6,7 +6,7 @@
 
 ## 1. 准备输入
 
-将 [338-S.xyz](../../tests/data/xyz/338-S.xyz) 下载到工作目录，在该目录打开终端，安装 MolGR 和 rdkit-dof。
+下载 [338-S.xyz](../../tests/data/xyz/338-S.xyz)，在文件所在目录打开终端并安装依赖。
 
 ```bash
 pip install molgr rdkit-dof
@@ -16,7 +16,7 @@ pip install molgr rdkit-dof
 
 ## 2. 运行重建
 
-将下面的代码保存为同一目录下的 `reconstruct.py`。XYZ 注释给出总电荷 0、自旋多重度 1，坐标单位为 Å。
+在同一目录保存 `reconstruct.py`。XYZ 坐标单位为 Å，注释给出总电荷 0、自旋多重度 1。
 
 ```python
 from pathlib import Path
@@ -37,13 +37,11 @@ svg = MolToDofImage(mol, size=(720, 480), return_image=False)
 Path("338-S.svg").write_text(svg, encoding="utf-8")
 ```
 
-在终端运行脚本。
-
 ```bash
 python reconstruct.py
 ```
 
-预期输出
+首行依次为原子数、总键数、配位键数和总电荷。其余各行列出金属元素、形式电荷和相邻原子数。
 
 ```text
 67 89 24 0
@@ -54,10 +52,10 @@ Fe 2 10
 
 ## 3. 查看配位键
 
-用浏览器打开脚本生成的 `338-S.svg`。rdkit-dof 直接使用重建分子中的三维坐标绘图，并保留显式氢。
+用浏览器打开 `338-S.svg`。图中保留原始三维坐标和显式氢。
 
 ![rdkit-dof 渲染的 338-S 重建结果，含两个 Fe 中心和一个 Pd 中心。](../assets/338-S.svg)
 
-图中 Pd 与四个配位原子相连，每个 Fe 与两个五元环上的十个碳原子相连，合计正好是上一步统计的 24 条配位键。
+Pd 有 4 条配位键，每个 Fe 与两个五元环的 10 个碳相连，共 24 条配位键。
 
-下一步按任务查阅[批量处理](../usage/batches.zh-CN.md)，或查阅 [API 参数](../reference/api.zh-CN.md)。电荷、多重度和化学表示之间的关系见[重建模型](../explanation/reconstruction-model.zh-CN.md)。
+[批量处理](../usage/batches.zh-CN.md) · [API 参数](../reference/api.zh-CN.md) · [重建模型](../explanation/reconstruction-model.zh-CN.md)

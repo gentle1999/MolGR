@@ -1,81 +1,49 @@
 # Benchmark environment
 
-Set up the environment once in the MolGR repository. Choose a runner according to where your coordinates and reference graphs come from. [简体中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md) · [Software and versions](versions.md) · [Benchmark results](../docs/benchmarks/results.md)
 
 | Input | Coordinates and reference graph | Guide |
 | --- | --- | --- |
-| Published dataset | Coordinates and reference supplied for that dataset | [Reproduce the five-dataset benchmark](dataset_xyz_benchmark/README.md) |
+| Published dataset | Coordinates and reference supplied for that dataset | [Reproduce the seven-dataset benchmark](dataset_xyz_benchmark/README.md) |
+| [TMC-SpinPairs](https://github.com/gentle1999/TMC-SpinPairs) | Octa-MK and Duan for the seven-dataset study, Co–Dioxolene for a separate comparison | [Import the published references](dataset_xyz_benchmark/README.md#tmc-spinpairs) |
 | List of SMILES | Generate coordinates from each SMILES and compare against the original graph | [SMILES inputs](smiles_xyz_benchmark/README.md) |
 | Molfile or SDF | Read the coordinates and graph from the file | [Molfile and SDF inputs](molfile_xyz_benchmark/README.md) |
 
 ## Environment
 
-With uv and Python 3.10 available, run these commands from the repository root. The first creates or refreshes the environment. In a new shell, only the activation step is needed.
+On Linux, install uv, Git, curl, CMake and C/C++ compilers. Run these commands from the repository root.
 
 ```bash
 bash scripts/benchmark_env.sh create
 source .venv-benchmark/bin/activate
 ```
 
-The script uses `python3.10` and creates `.venv-benchmark` by default. MolGR supports Python 3.8 and later. The benchmark environment uses Python 3.10 or 3.11 and NumPy below 2 for compatibility with xyzgraph, cell2mol, and cosymlib. [Dependencies](pyproject.toml) · [Lockfile](uv.lock)
+`create` uses the [lockfile](uv.lock) to install the MolGR 0.1.12 wheel and cell2mol 2.0.0-rc1 and build ARC perception and resonance modules. In a new terminal, reactivate `.venv-benchmark`.
 
-On Linux, `create` builds the ARC perception and resonance modules and their native dependencies in this environment. The first build requires Git, curl, CMake and C/C++ compilers. After activation, run the dataset benchmark with `--method arc_perceive --top-k 10`.
-
-<details class="rule" markdown="1">
-<summary>Run one command with uv or switch the current shell</summary>
-
-For one command, use the script’s `run` entry point. For example, display the SMILES runner’s options.
+For the seven datasets, fetch TMC-LewisGen and check the environment.
 
 ```bash
-bash scripts/benchmark_env.sh run python -m benchmarks.smiles_xyz_benchmark.run --help
+git clone --depth 1 --branch v2.0.0 \
+  https://github.com/Reecy-Z/TMC-Lewis-Structure.git .local/upstream/TMC-Lewis-Structure
+bash scripts/benchmark_env.sh check
 ```
 
-To run several commands with uv, select the benchmark project for the shell and clear its settings when finished.
-
-```bash
-eval "$(bash scripts/benchmark_env.sh env)"
-uv run --frozen --no-sync python -m benchmarks.smiles_xyz_benchmark.run --help
-unset UV_PROJECT UV_PROJECT_ENVIRONMENT UV_PYTHON
-```
-
-</details>
+To reuse a checkout, skip cloning and point `TMC_LEWISGEN_ROOT` to the directory containing `Lewis-engine-ILP.py`. `check` verifies versions, source fingerprints and CBC. An empty JSON `errors` list indicates success.
 
 ## Available methods
 
-The SMILES and Molfile runners try every registered method for each input. The dataset runner selects one method per run with `--method`. To compare the two MolGR backends, run each on the same SQLite input database. [Method registry](smiles_xyz_benchmark/methods/__init__.py)
-
-| Implementation | Method ID |
-| --- | --- |
-| [MolGR](https://github.com/gentle1999/MolGR) (C++ / Python) | `molgr_cpp` / `molgr_fallback` |
-| [xyz2mol_tm](https://github.com/jensengroup/xyz2mol_tm/tree/db2734b084045ef895528c7a3d5040d38da23983) | `xyz2mol_tm` |
-| [YARP 3.0.1](https://github.com/Savoie-Research-Group/yarp/tree/v3.0.1) | `yarp` |
-| [Open Babel](https://github.com/openbabel/openbabel) | `openbabel_read_xyz` |
-| [ARC](https://github.com/ReactionMechanismGenerator/ARC/tree/08742a03375eabd0f5f9e4dfaea05271eb9bcdb5) | `arc_perceive` |
-| [xyzgraph](https://github.com/aligfellow/xyzgraph) | `xyzgraph_cheminf_full` |
-| [RDKit DetermineBonds](https://github.com/rdkit/rdkit/tree/master/Code/GraphMol/DetermineBonds) | `rdkit_determine_bonds` |
-| [cell2mol v2](https://github.com/lcmd-epfl/cell2mol/tree/8dac64f0457e021b0011ef0235d81bcc581511a7) | `cell2mol_v2` |
-
-See the [five-dataset protocol](dataset_xyz_benchmark/README.md#rerun-reconstruction-and-scoring) for native Top-k support, candidate generation and ordering by method.
+The [seven-dataset runner](dataset_xyz_benchmark/README.md#rerun-reconstruction-and-scoring) selects single-graph or Top-10 mode by [method ID](versions.md). SMILES and Molfile runs default to the nine implementations other than TMC-LewisGen.
 
 <details class="rule" markdown="1">
-<summary>xyz2mol_tm entry points</summary>
+<summary>Using xyz2mol_tm in a custom script</summary>
 
-For the five published datasets, the adapter selects the generic or Hückel entry point by element. The Hückel path accepts total charge and preserves coordination bonds. Its upstream SMILES round trip loses coordinates, so the adapter skips coordinate-dependent postprocessing. Timing includes temporary file I/O and serialization. A serialization error can still leave a graph for scoring. [Method inputs and routing](dataset_xyz_benchmark/README.md#single-graph-baselines)
-
-In custom scripts, import the shared method registry before MolGR. It loads RDKit’s Hückel and MolStandardize modules in the order required by the Linux native libraries. Restart in a fresh process if the adapter reports an import-order error.
-
-</details>
-
-<details class="rule" markdown="1">
-<summary>cell2mol v2 source and license</summary>
-
-The benchmark uses the upstream v2 branch. Check the license for that revision, including applicable GPL obligations, when enabling or distributing the baseline. [cell2mol v2](https://github.com/lcmd-epfl/cell2mol/tree/v2)
+Import the [shared method registry](smiles_xyz_benchmark/methods/__init__.py) before MolGR. It loads RDKit’s Hückel and MolStandardize modules in the order required by the Linux native libraries.
 
 </details>
 
 ## Interpret the results
 
-The SMILES and Molfile runners write two CSV files under `--out`. Compare methods in `summary.csv` and look up individual cases in `results.csv`. The five-dataset release provides per-case CSVs and a script to verify the figure. [Reproduce the frozen figure](dataset_xyz_benchmark/README.md#reproduce-the-figure-from-per-case-results)
+SMILES and Molfile runs write `summary.csv` (totals) and `results.csv` (individual cases) to `--out`.
 
 | Question | Fields | Interpretation |
 | --- | --- | --- |
@@ -88,8 +56,8 @@ The SMILES and Molfile runners write two CSV files under `--out`. Compare method
 <details class="rule" markdown="1">
 <summary>Audit counts, predicted structures, and timings</summary>
 
-In `summary.csv`, `count` is the eligible reference count. It equals `success_count` + `fail_count` + `inconclusive_count` + `runtime_failure_count`. The last counts attempts without a verdict. API errors are counted separately in `api_error_count`, including matches recorded in `matched_with_errors`.
+In `summary.csv`, `count = success_count + fail_count + inconclusive_count + runtime_failure_count`. `api_error_count` tracks API errors separately. `matched_with_errors` counts matches despite errors.
 
-In `results.csv`, inspect `input_smiles`, `ground_truth_smiles`, and `predicted_smiles` alongside `equivalence_method`. The reconstruction time is `timing_ms_total`. Method-specific timings are available in separate columns and in `timing_ms_breakdown_json`.
+In `results.csv`, compare `input_smiles`, `ground_truth_smiles` and `predicted_smiles`. `equivalence_method` identifies the comparison. `timing_ms_total` gives reconstruction time, with components in separate columns and `timing_ms_breakdown_json`.
 
 </details>

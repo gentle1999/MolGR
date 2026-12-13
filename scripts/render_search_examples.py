@@ -89,7 +89,7 @@ def write(root, name):
         (node, node.attrib.pop("data-en")) for node in root.iter() if "data-en" in node.attrib
     ]
     tree = ET.ElementTree(root)
-    tree.write(FIGURES / f"{name}.svg", encoding="utf-8", xml_declaration=True)
+    tree.write(FIGURES / f"{name}.zh-CN.svg", encoding="utf-8", xml_declaration=True)
     for node, english in translations:
         node.text = english
     tree.write(FIGURES / f"{name}.en.svg", encoding="utf-8", xml_declaration=True)

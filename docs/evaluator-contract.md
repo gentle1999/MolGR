@@ -1,10 +1,10 @@
 # Molecular graph equivalence
 
-Use `evaluate_equivalence(mol1, mol2)` to compare two RDKit graphs. It looks for an atom mapping consistent with connectivity, formal charge, and electron assignments. Supported resonance moves can establish equivalence between different drawings. [简体中文](evaluator-contract.zh-CN.md)
+`evaluate_equivalence(mol1, mol2)` maps atoms between two RDKit molecules and compares connectivity, formal charges and electron assignments, allowing supported resonance moves. [简体中文](evaluator-contract.zh-CN.md)
 
 ## Read a decision
 
-These acetamide structures keep the same atoms and hydrogen attachments. The double bond and formal charges change position.
+These acetamide resonance forms share hydrogen attachments but differ in double-bond and formal-charge placement.
 
 ```python
 from rdkit import Chem
@@ -22,11 +22,11 @@ print(result.decision.value)  # equivalent
 | `not_equivalent` | Evidence contradicts the selected conditions. | Different elements, isotopes, total charge, or incompatible connectivity. |
 | `inconclusive` | The input, rules, and budget leave the comparison undecided. | Search limit reached, unsupported query atoms, or incomplete stereo labels. |
 
-`check_equivalence(...)` returns `(bool, result)`. Both a mismatch and an inconclusive comparison return `False`. Store `result.decision` to count these separately in benchmarks.
+`check_equivalence(...)` returns `(bool, result)`. Both mismatch and inconclusive results give `False`. Use `result.decision` to distinguish them.
 
 ## Coordination and stereochemistry
 
-By default, comparison ignores metal-incident edges and stereo labels. To compare coordination environments, request metal connectivity explicitly. These inputs differ by one N→Cu contact.
+By default, comparison ignores edges incident to metals and all stereo labels. The two graphs differ only by an N→Cu bond.
 
 ```python
 from rdkit import Chem
@@ -44,18 +44,18 @@ print(result.decision.value)  # not_equivalent
 | `ignore_metal_coordination_bonds` | `True` | Set to `False` to preserve metal–ligand and metal–metal connectivity under the same atom mapping. The evaluator’s Lewis representation rules still apply to metal bond order and direction. |
 | `use_chirality` | `False` | Set to `True` to compare existing stereo labels. Fully labeled inputs can mismatch if every mapping contradicts the labels. A missing label on one side can leave the result inconclusive. |
 
-The evaluator reads assigned labels. It supports tetrahedral, double-bond, square-planar, trigonal-bipyramidal, and octahedral stereochemistry. Ignoring metal edges also skips labels that depend on those edges. Isotopes, metal elements, and normalized metal formal states still enter comparison.
+The evaluator reads existing tetrahedral, double-bond, square-planar, trigonal-bipyramidal and octahedral labels without inferring them from coordinates. Ignoring metal edges skips dependent labels. Isotopes, metal elements and normalized metal states still count.
 
 <details class="rule" markdown="1">
 <summary>Do different radical counts prove a mismatch?</summary>
 
-RDKit can infer radicals on low-valence atoms, while MolGR can explicitly label unpaired electrons. The evaluator distinguishes an explicit zero from a missing annotation. For supported carbene and metal Lewis forms, it normalizes local bonds and electron assignments before comparing labels under a mapping. Fragment radical totals alone do not establish a mismatch.
+RDKit can infer radical counts for low-valent atoms. MolGR can label unpaired electrons explicitly. Missing labels are unknown. Only shared labels are compared, after normalizing supported carbene and metal representations under the atom mapping. Fragment radical totals alone cannot establish a mismatch.
 
 </details>
 
 ## Resonance and search budgets
 
-Resonance moves change local bond orders, charges, and radical positions while fixing the atomic skeleton and hydrogen attachments. This covers amide resonance. Tautomerization that moves hydrogen between atoms is outside these rules. Preserve the `inconclusive` result when the search exhausts its budget without a witness.
+Resonance moves change local bond orders, formal charges and radical positions while preserving the skeleton and hydrogen attachments. Hydrogen-transfer tautomerism is outside scope. Unresolved searches return `inconclusive` when the budget runs out.
 
 | Parameter | Default | Work limited |
 | --- | ---: | --- |
@@ -64,17 +64,17 @@ Resonance moves change local bond orders, charges, and radical positions while f
 | `max_mappings` | `None` | Maximum complete mappings checked. The default allows 10,000. |
 | `max_mapping_nodes` | `100000` | Search nodes visited during mapping, including partial assignments. |
 
-The input limit is 4,096 atoms including expanded hydrogens. A direct graph match can return before resonance search.
+Inputs are limited to 4,096 atoms including expanded hydrogens. Direct matches skip resonance search.
 
 <details class="rule" markdown="1">
 <summary>What evidence supports a decision?</summary>
 
 - `reason` summarizes the decision. `invariants` records required properties such as total charge and elemental composition. `contradictions` lists conflicts.
 - `atom_mapping` gives the matching right-hand index for each left-hand atom. Indices start at zero after hydrogen expansion. A `resonance_witness` can show how both sides reach the same electronic state, using left-hand indices for both paths.
-- `bounded_search` and `native_stats` report explored states, mappings, and stopping conditions. Missing electronic labels are unknown. Only labels present on both sides can be compared.
+- `bounded_search` and `native_stats` report attempted states, mappings and stopping reasons.
 
 [Evaluator interface](../src/molgr/utils/equivalence.py) · [Tests that verify resonance witnesses](../tests/test_equivalence_native.py)
 
 </details>
 
-To check whether one molecule preserves its bonds, explicit hydrogens, and donor direction through serialization, use [SMILES round-trip validation](smiles-roundtrip.md).
+For bond, explicit-hydrogen and dative-direction checks after serialization, see [SMILES round trips](smiles-roundtrip.md).
