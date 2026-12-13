@@ -1478,7 +1478,7 @@
 
 
 <h1 id="benchmark-reconstruction-from-molfile-or-sdf">Benchmark reconstruction from Molfile or SDF</h1>
-<p>Reconstruct from Molfile or SDF coordinates and compare with the graph in the same file. <a href="https://github.com/gentle1999/MolGR/tree/cb6610cd75e279a3979247826a017bf71cb54182/tests/data/sdf">Examples</a> · <a href="../../zh-CN/benchmarks/molfile_xyz_benchmark/index.html">简体中文</a></p>
+<p>Reconstruct from Molfile or SDF coordinates and compare with the graph in the same file. <a href="https://github.com/gentle1999/MolGR/tree/06328663b3b31294b9de1d0beb83377e03b11942/tests/data/sdf">Examples</a> · <a href="../../zh-CN/benchmarks/molfile_xyz_benchmark/index.html">简体中文</a></p>
 <h2 id="run-one-structure">Run one structure</h2>
 <p><a href="../index.html#environment">Set up the benchmark environment</a> and run the <code>MoNNMo.sdf</code> example from the repository root.</p>
 <div class="highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span>.venv-benchmark/bin/activate
@@ -1498,7 +1498,7 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.molfile_xyz_b
 <ol>
 <li>RDKit reads the graph with <code>sanitize=False</code>, <code>removeHs=False</code> and <code>strictParsing=False</code>, retaining explicit hydrogens and checking for coordinates.</li>
 <li>The runner computes total formal charge and radical electron count, converts coordinates to XYZ and scores against the source graph.</li>
-<li>Parse failures and missing coordinates give <code>skipped</code> for each method. Look up the reason by case ID. <a href="https://github.com/gentle1999/MolGR/blob/cb6610cd75e279a3979247826a017bf71cb54182/scripts/molgr_cases_molfile.py">Input preparation</a></li>
+<li>Parse failures and missing coordinates give <code>skipped</code> for each method. Look up the reason by case ID. <a href="https://github.com/gentle1999/MolGR/blob/06328663b3b31294b9de1d0beb83377e03b11942/scripts/molgr_cases_molfile.py">Input preparation</a></li>
 </ol>
 
 

@@ -1681,7 +1681,7 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.dataset_xyz_b
 </ul>
 </details>
 <h2 id="rerun-reconstruction-and-scoring">Rerun reconstruction and scoring</h2>
-<p>For one task, pass the filename without <code>.sqlite</code> and the <a href="../versions.html">method ID</a> to the <a href="https://github.com/gentle1999/MolGR/blob/cb6610cd75e279a3979247826a017bf71cb54182/scripts/run_benchmark.sh">runner</a>. This example runs MolGR C++ on BorylXAT-DB.</p>
+<p>For one task, pass the filename without <code>.sqlite</code> and the <a href="../versions.html">method ID</a> to the <a href="https://github.com/gentle1999/MolGR/blob/06328663b3b31294b9de1d0beb83377e03b11942/scripts/run_benchmark.sh">runner</a>. This example runs MolGR C++ on BorylXAT-DB.</p>
 <div class="highlight"><pre><span></span><code>bash<span class="w"> </span>scripts/run_benchmark.sh<span class="w"> </span>borylxat<span class="w"> </span>molgr_cpp
 </code></pre></div>
 <p>Run all 60 tasks and generate tables and figures.</p>
@@ -1736,7 +1736,7 @@ python<span class="w"> </span>scripts/render_benchmark.py<span class="w"> </span
 </details>
 <details class="rule">
 <summary>Inputs and adapters for the six single-graph implementations</summary>
-<p>RDKit DetermineBonds, Open Babel, xyzgraph, xyz2mol_tm, cell2mol and TMC-LewisGen report only Top-1. <a href="https://github.com/gentle1999/MolGR/tree/cb6610cd75e279a3979247826a017bf71cb54182/benchmarks/smiles_xyz_benchmark/methods">Adapter source</a></p>
+<p>RDKit DetermineBonds, Open Babel, xyzgraph, xyz2mol_tm, cell2mol and TMC-LewisGen report only Top-1. <a href="https://github.com/gentle1999/MolGR/tree/06328663b3b31294b9de1d0beb83377e03b11942/benchmarks/smiles_xyz_benchmark/methods">Adapter source</a></p>
 <ul>
 <li>xyz2mol_tm selects the generic or Hückel entry point by element. The latter retains coordination bonds and skips postprocessing that requires coordinates lost in the SMILES round trip. Timing includes file I/O and serialization.</li>
 <li>cell2mol and TMC-LewisGen receive XYZ and total charge only. The cell2mol RDKit graph retains explicit hydrogens, formal charges and coordination bonds.</li>
