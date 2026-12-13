@@ -19,7 +19,8 @@ def test_rc1_preserves_native_complex_graph_and_does_not_require_coordinates(mon
     def get_molecule(input_path, name, input_charge, current_dir, debug):
         assert (input_charge, debug) == (1, 0)
         assert Path(input_path).read_text() == "input xyz"
-        assert Path(current_dir) == Path.cwd() != initial
+        assert Path(current_dir).samefile(Path.cwd())
+        assert Path.cwd() != initial
         paths.append(Path(current_dir))
         # The multi-fragment branch of XYZ parsing writes here.
         Path("Block_mol_0.xyz").write_text("fragment")
@@ -27,8 +28,8 @@ def test_rc1_preserves_native_complex_graph_and_does_not_require_coordinates(mon
 
     monkeypatch.setattr(adapter, "_entry_point", lambda: get_molecule)
     result = adapter.Cell2MolV2Method().run({"xyz_block": "input xyz", "total_charge": 1})
-    assert Path.cwd() == initial and paths and not paths[0].exists()
     assert result.status == "ok" and result.error is None
+    assert Path.cwd() == initial and paths and not paths[0].exists()
     assert Chem.MolToSmiles(result.rdkit_mol) == result.predicted_smiles == Chem.MolToSmiles(graph)
     assert result.rdkit_mol.GetNumAtoms() == 6
     assert result.rdkit_mol.GetNumConformers() == 0

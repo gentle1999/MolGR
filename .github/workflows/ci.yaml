@@ -71,7 +71,8 @@ jobs:
           uv pip install --python .venv-benchmark pytest
       - name: Run upstream method integrations
         run: |
-          .venv-benchmark/bin/python -m pytest -o addopts='' -q -m benchmark_integration --junitxml=benchmark-tests.xml \
+          # Use the pinned wheel instead of prepending src/ from the project pytest settings.
+          .venv-benchmark/bin/python -m pytest -o addopts='' -o pythonpath=. -q -m benchmark_integration --junitxml=benchmark-tests.xml \
             tests/test_arc_perceive_benchmark.py tests/test_yarp_benchmark.py \
             tests/test_benchmark_runner_scoring.py tests/test_xyz2mol_tm_adapter.py
           python - <<'PYTEST'
