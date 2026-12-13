@@ -1548,7 +1548,7 @@
     <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
 <span class="p">)</span>
 </code></pre></div>
-<p>默认使用可修改的全局对象 <code>molgr.config.CONFIG</code>。传入独立的 <code>config</code> 可将设置限定于本次调用。<a href="https://github.com/gentle1999/MolGR/blob/cb6610cd75e279a3979247826a017bf71cb54182/src/molgr/config.py">配置字段</a> · <a href="batches.html#多进程并行">批量与并行</a></p>
+<p>默认使用可修改的全局对象 <code>molgr.config.CONFIG</code>。传入独立的 <code>config</code> 可将设置限定于本次调用。<a href="https://github.com/gentle1999/MolGR/blob/06328663b3b31294b9de1d0beb83377e03b11942/src/molgr/config.py">配置字段</a> · <a href="batches.html#多进程并行">批量与并行</a></p>
 <h2 id="smiles-与显式氢">SMILES 与显式氢</h2>
 <p>保留原始 RDKit 分子可保存坐标、显式氢和电子标注。普通 SMILES 会丢失坐标和部分电子标注。</p>
 <p>设置 <code>config.interface.require_smiles_roundtrip = True</code> 可在返回前<a href="../smiles-roundtrip.html">校验 SMILES</a>。用 <code>molgr.mol_from_smiles()</code> 读回显式氢和局域键级。如需 RDKit 芳香键，重建和读取时均传入 <code>kekulize=False</code>。</p>

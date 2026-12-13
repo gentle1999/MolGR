@@ -1516,10 +1516,10 @@
 <p>在 GitHub Actions 手动运行 <strong>Build, Test, and Deploy</strong>，勾选 <code>build_release_wheels</code>，留空 <code>release_tag</code>。从该次运行的 <strong>Artifacts</strong> 下载各平台已测试的 wheel。</p>
 <h2 id="恢复中断的正式发布">恢复中断的正式发布</h2>
 <p>从 <code>main</code> 手动运行同一工作流，将 <code>release_tag</code> 设为已发布的稳定标签。工作流确认标签提交属于 <code>main</code> 历史、正式 Release 的目标为 <code>main</code> 后，从该标签重新构建并发布。</p>
-<p>各平台的构建矩阵和发布条件见<a href="https://github.com/gentle1999/MolGR/blob/cb6610cd75e279a3979247826a017bf71cb54182/.github/workflows/ci.yaml">GitHub 工作流</a>。</p>
+<p>各平台的构建矩阵和发布条件见<a href="https://github.com/gentle1999/MolGR/blob/06328663b3b31294b9de1d0beb83377e03b11942/.github/workflows/ci.yaml">GitHub 工作流</a>。</p>
 <h2 id="评测归档">评测归档</h2>
 <p><a href="https://github.com/gentle1999/MolGR/releases/tag/v0.1.12">MolGR v0.1.12</a> 附有<a href="https://github.com/gentle1999/MolGR/releases/download/v0.1.12/molgr-benchmark-f7f8aa007957bd467218062aad5455ae93db9be3.zip">七库逐例归档</a>。ZIP 文件名中的提交号标识受测发行版，包内 <code>deployment/project/</code> 保存实际运行的脚本和依赖锁文件。</p>
-<p>在仓库根目录用 Python ≥3.10 运行<a href="https://github.com/gentle1999/MolGR/blob/cb6610cd75e279a3979247826a017bf71cb54182/scripts/archive_benchmark.py">归档脚本</a>。<code>run</code> 下需保留服务器的 <code>deployment/</code>、<code>results/</code>、审计表、图表和工作簿，<code>case-stores/</code> 指向六份原始输入库。脚本核对文档数字、解压并复算结果，验证通过后将 ZIP 和同名 SHA-256 文件写入 <code>.local/exports/</code>。</p>
+<p>在仓库根目录用 Python ≥3.10 运行<a href="https://github.com/gentle1999/MolGR/blob/06328663b3b31294b9de1d0beb83377e03b11942/scripts/archive_benchmark.py">归档脚本</a>。<code>run</code> 下需保留服务器的 <code>deployment/</code>、<code>results/</code>、审计表、图表和工作簿，<code>case-stores/</code> 指向六份原始输入库。脚本核对文档数字、解压并复算结果，验证通过后将 ZIP 和同名 SHA-256 文件写入 <code>.local/exports/</code>。</p>
 <div class="highlight"><pre><span></span><code><span class="nv">run</span><span class="o">=</span>.local/reports/unified-20261213
 python3<span class="w"> </span>scripts/archive_benchmark.py<span class="w"> </span>--run<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$run</span><span class="s2">&quot;</span><span class="w"> </span>--cases<span class="w"> </span><span class="s2">&quot;</span><span class="nv">$run</span><span class="s2">/case-stores&quot;</span>
 </code></pre></div>
