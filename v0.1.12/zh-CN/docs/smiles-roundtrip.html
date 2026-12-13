@@ -1565,7 +1565,7 @@
 <p>即使共振等价，读回时的键级变化仍会影响校验。比较独立来源的图请用<a href="evaluator-contract.html">图等价判定</a>。</p>
 <details class="rule">
 <summary>为什么一些金属配位在输出中写成普通键？</summary>
-<p>为满足 RDKit 价态表，部分给体→金属配位键会转为普通单键。此时给体形式电荷加 1，金属减 1，总电荷不变。校验以转换后的图为准。<a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/tests/test_smiles_roundtrip.py">回归测试</a></p>
+<p>为满足 RDKit 价态表，部分给体→金属配位键会转为普通单键。此时给体形式电荷加 1，金属减 1，总电荷不变。校验以转换后的图为准。<a href="https://github.com/gentle1999/MolGR/blob/cb6610cd75e279a3979247826a017bf71cb54182/tests/test_smiles_roundtrip.py">回归测试</a></p>
 </details>
 <h2 id="校验失败时">校验失败时</h2>
 <p>直接读写或校验失败会抛出 <code>molgr.SmilesRoundtripError</code>。<code>str(error)</code> 给出原因。原子字段改变时，<code>error.details</code> 可包含源原子编号（从 1 开始）、字段名和前后值。</p>
@@ -1575,7 +1575,7 @@
 <li>多候选接口跳过失败图，继续检查下一张。</li>
 <li>批处理将诊断写入该项的 <code>status</code>，继续处理其他请求。</li>
 </ul>
-<p>标有 <code>suspicious_fallback</code> 的图需单独复核。<a href="reference/api.html#诊断与失败策略">重建 API</a> · <a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/src/molgr/utils/smiles.py">读写与校验实现</a></p>
+<p>标有 <code>suspicious_fallback</code> 的图需单独复核。<a href="reference/api.html#诊断与失败策略">重建 API</a> · <a href="https://github.com/gentle1999/MolGR/blob/cb6610cd75e279a3979247826a017bf71cb54182/src/molgr/utils/smiles.py">读写与校验实现</a></p>
 
 
 

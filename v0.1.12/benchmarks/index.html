@@ -1515,7 +1515,7 @@
 <div class="highlight"><pre><span></span><code>bash<span class="w"> </span>scripts/benchmark_env.sh<span class="w"> </span>create
 <span class="nb">source</span><span class="w"> </span>.venv-benchmark/bin/activate
 </code></pre></div>
-<p><code>create</code> uses the <a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/benchmarks/uv.lock">lockfile</a> to install the MolGR 0.1.12 wheel and cell2mol 2.0.0-rc1 and build ARC perception and resonance modules. In a new terminal, reactivate <code>.venv-benchmark</code>.</p>
+<p><code>create</code> uses the <a href="https://github.com/gentle1999/MolGR/blob/cb6610cd75e279a3979247826a017bf71cb54182/benchmarks/uv.lock">lockfile</a> to install the MolGR 0.1.12 wheel and cell2mol 2.0.0-rc1 and build ARC perception and resonance modules. In a new terminal, reactivate <code>.venv-benchmark</code>.</p>
 <p>For the seven datasets, fetch TMC-LewisGen and check the environment.</p>
 <div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>--depth<span class="w"> </span><span class="m">1</span><span class="w"> </span>--branch<span class="w"> </span>v2.0.0<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>https://github.com/Reecy-Z/TMC-Lewis-Structure.git<span class="w"> </span>.local/upstream/TMC-Lewis-Structure
@@ -1526,7 +1526,7 @@ bash<span class="w"> </span>scripts/benchmark_env.sh<span class="w"> </span>chec
 <p>The <a href="dataset_xyz_benchmark/index.html#rerun-reconstruction-and-scoring">seven-dataset runner</a> selects single-graph or Top-10 mode by <a href="versions.html">method ID</a>. SMILES and Molfile runs default to the nine implementations other than TMC-LewisGen.</p>
 <details class="rule">
 <summary>Using xyz2mol_tm in a custom script</summary>
-<p>Import the <a href="https://github.com/gentle1999/MolGR/blob/6b9d381c722faabdd8c33a13c4883d4176bb3f1c/benchmarks/smiles_xyz_benchmark/methods/__init__.py">shared method registry</a> before MolGR. It loads RDKit’s Hückel and MolStandardize modules in the order required by the Linux native libraries.</p>
+<p>Import the <a href="https://github.com/gentle1999/MolGR/blob/cb6610cd75e279a3979247826a017bf71cb54182/benchmarks/smiles_xyz_benchmark/methods/__init__.py">shared method registry</a> before MolGR. It loads RDKit’s Hückel and MolStandardize modules in the order required by the Linux native libraries.</p>
 </details>
 <h2 id="interpret-the-results">Interpret the results</h2>
 <p>SMILES and Molfile runs write <code>summary.csv</code> (totals) and <code>results.csv</code> (individual cases) to <code>--out</code>.</p>
