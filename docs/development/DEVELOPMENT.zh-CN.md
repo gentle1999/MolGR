@@ -46,10 +46,10 @@ uv run --isolated --locked --only-group docs --python 3.11 mkdocs serve
 | --- | --- | --- |
 | `baseline/` | 这套双语文档首次合入 `main` 时的快照，也是站点可追溯的最早版本 | 首次归档一次，之后固定 |
 | `dev/` | `main` 上的开发文档 | 文档或构建输入合入 `main` 时 |
-| `vX.Y.Z/` | 对应正式 Git 标签的中英文快照 | 对应稳定版包成功发布到 PyPI 后归档一次 |
-| `latest/` | 已归档的最高稳定版本 | 更高的稳定版本归档后 |
+| `vX.Y.Z/` | 对应稳定版的中英文文档 | 包发布到 PyPI 后首次归档 |
+| `latest/` | 指向已归档的最高稳定版本 | 随对应版本更新 |
 
-**Baseline** 始终从首次合入的提交构建。菜单显示短提交号，`versions.json` 的 `properties.commit` 保存完整 SHA。
+**Baseline** 始终从首次合入的提交构建。菜单显示短提交号，`versions.json` 的 `properties.commit` 保存完整 SHA。正式版的该字段指向软件标签提交。文档单独更新时，`properties.docs_commit` 记录文档源码提交。
 
 首页在首个正式版快照发布前指向 `dev/`，之后指向 `latest/`。引用基线 API 用 `baseline/zh-CN/docs/reference/api.html`，正式版将 `baseline` 换为完整标签。源码链接指向构建提交。更早的版本见 [Git 标签](https://github.com/gentle1999/MolGR/tags)。
 
