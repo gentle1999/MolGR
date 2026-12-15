@@ -1,0 +1,11 @@
+name,method,runner_id,tag,commit,distribution,package_version,source_sha256,source_url
+MolGR C++,molgr_cpp,molgr_cpp,v0.1.12,f7f8aa007957bd467218062aad5455ae93db9be3,molgr,0.1.12,,https://github.com/gentle1999/MolGR/tree/v0.1.12
+MolGR Python,molgr_python,molgr_fallback,v0.1.12,f7f8aa007957bd467218062aad5455ae93db9be3,molgr,0.1.12,,https://github.com/gentle1999/MolGR/tree/v0.1.12
+TMC-LewisGen,tmc_lewisgen,tmc_lewisgen,v2.0.0,82e41b51ef7f9150289fd718532e6b0b8d1fdab2,,,,https://github.com/Reecy-Z/TMC-Lewis-Structure/tree/82e41b51ef7f9150289fd718532e6b0b8d1fdab2
+xyz2mol_tm,xyz2mol_tm,xyz2mol_tm,,db2734b084045ef895528c7a3d5040d38da23983,xyz2mol-tm,0.1,,https://github.com/jensengroup/xyz2mol_tm/tree/db2734b084045ef895528c7a3d5040d38da23983
+YARP,yarp,yarp,v3.0.1,,,3.0.1,d2b5009a1b121ad1ba875f1dc8e1913063c7159a188ce8aafb56f9bab4eb2640,https://github.com/Savoie-Research-Group/yarp/tree/v3.0.1
+ARC,arc,arc_perceive,,08742a03375eabd0f5f9e4dfaea05271eb9bcdb5,,,,https://github.com/ReactionMechanismGenerator/ARC/tree/08742a03375eabd0f5f9e4dfaea05271eb9bcdb5
+xyzgraph,xyzgraph_cheminf_full,xyzgraph_cheminf_full,,,xyzgraph,1.6.10,,https://github.com/aligfellow/xyzgraph
+RDKit DetermineBonds,rdkit_determine_bonds,rdkit_determine_bonds,,,rdkit,2026.3.1,,https://github.com/rdkit/rdkit
+Open Babel,openbabel_read_xyz,openbabel_read_xyz,,,openbabel,3.2.1,,https://github.com/openbabel/openbabel
+cell2mol,cell2mol_v2,cell2mol_v2,2.0.0-rc1,9453962714d218f27386098be9f6ad30344896b7,cell2mol,2.0.0,04d8548570183ff32496845d5e57bc2b204305036d8ff8eb9a74165c8c25be5d,https://github.com/lcmd-epfl/cell2mol/tree/9453962714d218f27386098be9f6ad30344896b7

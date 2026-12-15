@@ -8,6 +8,14 @@
     }
   },
   {
+    "version": "v0.1.12.post1",
+    "title": "v0.1.12.post1",
+    "aliases": [],
+    "properties": {
+      "commit": "534f0e48e4bfbf7255624f101c1297da9ce5d446"
+    }
+  },
+  {
     "version": "v0.1.12",
     "title": "v0.1.12",
     "aliases": [

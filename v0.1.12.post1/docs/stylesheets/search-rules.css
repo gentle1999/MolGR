@@ -1,0 +1,35 @@
+/* Disclosure rows in the illustrated rule reference. */
+.md-typeset details.rule {
+  border: 0;
+  border-bottom: 1px solid var(--md-default-fg-color--lightest);
+  border-radius: 0;
+  box-shadow: none;
+  margin: 0;
+  padding: 0 .65rem;
+  font-size: .76rem;
+}
+
+.md-typeset details.rule > summary {
+  margin: 0 -.65rem;
+  padding: .5rem 1.8rem .5rem .65rem;
+  background: transparent;
+  font-weight: 500;
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset details.rule > summary::before {
+  display: none;
+}
+
+.md-typeset details.rule > summary::after {
+  background-color: var(--md-default-fg-color--light);
+}
+
+.md-typeset details.rule[open] > summary,
+.md-typeset details.rule > summary:hover {
+  background: var(--md-code-bg-color);
+}
+
+.md-typeset details.rule > details.rule {
+  margin-left: .35rem;
+}

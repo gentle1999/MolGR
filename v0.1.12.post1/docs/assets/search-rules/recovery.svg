@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="169" viewBox="0 0 600 169" role="img" aria-labelledby="title">
+  <title id="title">Each seed retains all candidates from its first successful search.</title>
+  <rect width="600" height="169" fill="white"/>
+  <g font-family="WenQuanYi Micro Hei,Microsoft YaHei,PingFang SC,sans-serif" text-anchor="middle" fill="#243741" font-size="17">
+    <text x="169" y="29">Primary search</text><text x="321" y="29">Increase depth</text><text x="487" y="29">Widen search / T1, T2</text>
+    <path d="M21 43H579 M21 99H579" stroke="#d3dedb"/>
+    <text x="57" y="80">Seed A</text><text x="57" y="137">Seed B</text>
+    <rect x="115" y="54" width="110" height="36" rx="5" fill="#e6f2ef"/><text x="170" y="79" fill="#17665f">Keep all</text>
+    <text x="170" y="137">Empty</text><path d="M208 131H249m-6 -5 6 5 -6 5" stroke="#526c68" fill="none"/>
+    <rect x="266" y="111" width="110" height="36" rx="5" fill="#e6f2ef"/><text x="321" y="136" fill="#17665f">Keep all</text>
+    <text x="321" y="80" fill="#667674">Skip</text><text x="487" y="80" fill="#667674">Skip</text><text x="487" y="137" fill="#667674">Skip</text>
+  </g>
+</svg>

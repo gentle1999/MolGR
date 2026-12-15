@@ -1,0 +1,1788 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Molecular graph reconstruction from XYZ coordinates, charge and spin multiplicity.">
+      
+      
+      
+        <link rel="canonical" href="https://gentle1999.github.io/MolGR/v0.1.12.post1/zh-CN/docs/benchmarks/results.html">
+      
+      
+        <link rel="prev" href="../architecture/search-rules.html">
+      
+      
+        <link rel="next" href="../../benchmarks/dataset_xyz_benchmark/index.html">
+      
+      
+        
+          <link rel="alternate" href="../../../docs/benchmarks/results.html" hreflang="en">
+        
+          <link rel="alternate" href="results.html" hreflang="zh-CN">
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.6">
+    
+    
+      
+        <title>评测结果 - MolGR</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.484c7ddc.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="../../../docs/stylesheets/search-rules.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#七个数据集的重建结果" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href="../../index.html" title="MolGR" class="md-header__button md-logo" aria-label="MolGR" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            MolGR
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              评测结果
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="选择当前语言">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../../docs/benchmarks/results.html" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="results.html" hreflang="zh-CN" class="md-select__link">
+              简体中文
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/gentle1999/MolGR" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gentle1999/MolGR
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="标签" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MolGR
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../index.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  文档目录
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorials/first-reconstruction.html" class="md-tabs__link">
+        
+  
+  
+    
+  
+  入门
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../usage/USAGE.html" class="md-tabs__link">
+          
+  
+  
+  操作指南
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../explanation/reconstruction-model.html" class="md-tabs__link">
+          
+  
+  
+  算法
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="results.html" class="md-tabs__link">
+          
+  
+  
+  基准测试
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../reference/api.html" class="md-tabs__link">
+          
+  
+  
+  参考
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../development/DEVELOPMENT.html" class="md-tabs__link">
+          
+  
+  
+  开发
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../index.html" title="MolGR" class="md-nav__button md-logo" aria-label="MolGR" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    MolGR
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/gentle1999/MolGR" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    gentle1999/MolGR
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MolGR
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    文档目录
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorials/first-reconstruction.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    入门
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    操作指南
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    操作指南
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usage/USAGE.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    重建分子
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usage/batches.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    批量处理
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usage/diagnostics.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    排查失败
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    算法
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    算法
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../explanation/reconstruction-model.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    重建模型
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/ALGORITHM_ARCHITECTURE.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    架构总览
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/search-rules.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    搜索与排序
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    基准测试
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    基准测试
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    评测结果
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="results.html" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    评测结果
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#仅含单重态的三个数据集" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        仅含单重态的三个数据集
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#含非单重态的四个数据集" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        含非单重态的四个数据集
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#如何读表和图" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        如何读表和图
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#数据和复现" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        数据和复现
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmarks/dataset_xyz_benchmark/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    复现指南
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmarks/versions.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    评测软件清单
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmarks/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    评测环境
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmarks/smiles_xyz_benchmark/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SMILES 输入
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../benchmarks/molfile_xyz_benchmark/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Molfile 输入
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    参考
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    参考
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference/api.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    重建 API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evaluator-contract.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    图等价判定
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../smiles-roundtrip.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SMILES 往返校验
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    开发
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    开发
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/DEVELOPMENT.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    构建与测试
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../development/backend-validation.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    后端验证
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../assets/index.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    文档插图
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../release/DEVELOPMENT_RELEASE_GUIDE.html" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    发布流程
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#仅含单重态的三个数据集" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        仅含单重态的三个数据集
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#含非单重态的四个数据集" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        含非单重态的四个数据集
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#如何读表和图" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        如何读表和图
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#数据和复现" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        数据和复现
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="七个数据集的重建结果">七个数据集的重建结果</h1>
+<p><a href="../../../docs/benchmarks/results.html">English</a></p>
+<p>十种实现在同一环境下处理了七个数据集的 566,800 条输入。匹配率仅统计参考图通过核验的 566,540 条输入。</p>
+<p>表中为 <strong>Top-1 / Top-10 匹配率（%）</strong>，按组内 Top-1 降序排列。“—”表示仅返回单图。各库按整体分组，汇总按可评分数加权。</p>
+<h2 id="仅含单重态的三个数据集">仅含单重态的三个数据集</h2>
+<p>三库共 305,027 条输入，全部可评分。</p>
+<!-- singlets_only -->
+
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th style="text-align: right;">GEOM-QM9</th>
+<th style="text-align: right;">GEOM-Drugs</th>
+<th style="text-align: right;">tmQMg-Corrected</th>
+<th style="text-align: right;">组内汇总</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MolGR C++</td>
+<td style="text-align: right;">99.970 / 99.972</td>
+<td style="text-align: right;"><strong>99.706</strong> / <strong>99.707</strong></td>
+<td style="text-align: right;"><strong>97.121</strong> / <strong>99.223</strong></td>
+<td style="text-align: right;"><strong>99.212</strong> / <strong>99.709</strong></td>
+</tr>
+<tr>
+<td>MolGR Python</td>
+<td style="text-align: right;">99.970 / 99.972</td>
+<td style="text-align: right;"><strong>99.706</strong> / <strong>99.707</strong></td>
+<td style="text-align: right;">97.081 / 99.175</td>
+<td style="text-align: right;">99.202 / 99.697</td>
+</tr>
+<tr>
+<td>TMC-LewisGen</td>
+<td style="text-align: right;"><strong>99.981</strong> / —</td>
+<td style="text-align: right;">99.698 / —</td>
+<td style="text-align: right;">83.598 / —</td>
+<td style="text-align: right;">96.026 / —</td>
+</tr>
+<tr>
+<td>cell2mol</td>
+<td style="text-align: right;">99.845 / —</td>
+<td style="text-align: right;">99.009 / —</td>
+<td style="text-align: right;">84.520 / —</td>
+<td style="text-align: right;">95.958 / —</td>
+</tr>
+<tr>
+<td>xyz2mol_tm</td>
+<td style="text-align: right;">94.075 / —</td>
+<td style="text-align: right;">99.543 / —</td>
+<td style="text-align: right;">91.308 / —</td>
+<td style="text-align: right;">95.215 / —</td>
+</tr>
+<tr>
+<td>xyzgraph</td>
+<td style="text-align: right;">95.083 / —</td>
+<td style="text-align: right;">95.540 / —</td>
+<td style="text-align: right;">8.446 / —</td>
+<td style="text-align: right;">74.810 / —</td>
+</tr>
+<tr>
+<td>Open Babel</td>
+<td style="text-align: right;">96.931 / —</td>
+<td style="text-align: right;">92.044 / —</td>
+<td style="text-align: right;">6.186 / —</td>
+<td style="text-align: right;">73.937 / —</td>
+</tr>
+<tr>
+<td>ARC</td>
+<td style="text-align: right;">99.745 / 99.745</td>
+<td style="text-align: right;">92.304 / 92.304</td>
+<td style="text-align: right;">0.000 / 0.000</td>
+<td style="text-align: right;">73.793 / 73.793</td>
+</tr>
+<tr>
+<td>RDKit DetermineBonds</td>
+<td style="text-align: right;">94.270 / —</td>
+<td style="text-align: right;">98.119 / —</td>
+<td style="text-align: right;">0.829 / —</td>
+<td style="text-align: right;">73.505 / —</td>
+</tr>
+<tr>
+<td>YARP</td>
+<td style="text-align: right;">99.914 / 99.926</td>
+<td style="text-align: right;">86.850 / 86.886</td>
+<td style="text-align: right;">3.615 / 3.617</td>
+<td style="text-align: right;">72.930 / 72.948</td>
+</tr>
+</tbody>
+</table>
+<!-- /singlets_only -->
+
+<details>
+<summary>三库明细（Top-1、3、5、10，重建结果与耗时）</summary>
+<p><a href="../../../docs/assets/benchmark-singlets.svg"><img alt="GEOM-QM9、GEOM-Drugs 和 tmQMg-Corrected 的 Top-k 匹配率、出图情况及重建耗时" src="../../../docs/assets/benchmark-singlets.svg" /></a></p>
+</details>
+<p>GEOM-QM9 和 GEOM-Drugs 分别收录小有机分子和类药分子，每个分子取一个构象。<a href="https://github.com/gentle1999/tmQMg-Corrected">tmQMg-Corrected</a> 提供 71,904 个过渡金属配合物的 Lewis 参考图。</p>
+<h2 id="含非单重态的四个数据集">含非单重态的四个数据集</h2>
+<p>四库共 261,773 条输入，其中 261,513 条可评分。BorylXAT-DB、Octa-MK 和 Duan 中的单重态也随整库计入本组。</p>
+<!-- contains_non_singlets -->
+
+<table>
+<thead>
+<tr>
+<th>方法</th>
+<th style="text-align: right;">BorylXAT-DB</th>
+<th style="text-align: right;">BDE</th>
+<th style="text-align: right;">Octa-MK</th>
+<th style="text-align: right;">Duan</th>
+<th style="text-align: right;">组内汇总</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MolGR C++</td>
+<td style="text-align: right;"><strong>97.224</strong> / <strong>97.235</strong></td>
+<td style="text-align: right;"><strong>99.646</strong> / <strong>99.665</strong></td>
+<td style="text-align: right;"><strong>99.799</strong> / <strong>99.943</strong></td>
+<td style="text-align: right;"><strong>95.395</strong> / <strong>98.822</strong></td>
+<td style="text-align: right;"><strong>99.520</strong> / <strong>99.577</strong></td>
+</tr>
+<tr>
+<td>MolGR Python</td>
+<td style="text-align: right;"><strong>97.224</strong> / <strong>97.235</strong></td>
+<td style="text-align: right;"><strong>99.646</strong> / <strong>99.665</strong></td>
+<td style="text-align: right;"><strong>99.799</strong> / <strong>99.943</strong></td>
+<td style="text-align: right;">90.753 / 93.859</td>
+<td style="text-align: right;">99.470 / 99.524</td>
+</tr>
+<tr>
+<td>xyz2mol_tm</td>
+<td style="text-align: right;">69.150 / —</td>
+<td style="text-align: right;">99.156 / —</td>
+<td style="text-align: right;">99.083 / —</td>
+<td style="text-align: right;">82.363 / —</td>
+<td style="text-align: right;">97.954 / —</td>
+</tr>
+<tr>
+<td>YARP</td>
+<td style="text-align: right;">94.122 / 94.156</td>
+<td style="text-align: right;">99.500 / 99.608</td>
+<td style="text-align: right;">3.552 / 3.552</td>
+<td style="text-align: right;">0.000 / 0.000</td>
+<td style="text-align: right;">96.971 / 97.073</td>
+</tr>
+<tr>
+<td>Open Babel</td>
+<td style="text-align: right;">27.377 / —</td>
+<td style="text-align: right;">95.523 / —</td>
+<td style="text-align: right;">0.859 / —</td>
+<td style="text-align: right;">0.357 / —</td>
+<td style="text-align: right;">90.921 / —</td>
+</tr>
+<tr>
+<td>ARC</td>
+<td style="text-align: right;">3.967 / 3.967</td>
+<td style="text-align: right;">91.456 / 91.468</td>
+<td style="text-align: right;">0.000 / 0.000</td>
+<td style="text-align: right;">0.000 / 0.000</td>
+<td style="text-align: right;">86.278 / 86.290</td>
+</tr>
+<tr>
+<td>xyzgraph</td>
+<td style="text-align: right;">51.439 / —</td>
+<td style="text-align: right;">36.891 / —</td>
+<td style="text-align: right;">0.516 / —</td>
+<td style="text-align: right;">2.142 / —</td>
+<td style="text-align: right;">36.529 / —</td>
+</tr>
+<tr>
+<td>RDKit DetermineBonds</td>
+<td style="text-align: right;">46.831 / —</td>
+<td style="text-align: right;">22.071 / —</td>
+<td style="text-align: right;">0.687 / —</td>
+<td style="text-align: right;">0.000 / —</td>
+<td style="text-align: right;">22.391 / —</td>
+</tr>
+<tr>
+<td>TMC-LewisGen</td>
+<td style="text-align: right;">44.662 / —</td>
+<td style="text-align: right;">0.000 / —</td>
+<td style="text-align: right;">99.427 / —</td>
+<td style="text-align: right;">90.646 / —</td>
+<td style="text-align: right;">3.818 / —</td>
+</tr>
+<tr>
+<td>cell2mol</td>
+<td style="text-align: right;">49.584 / —</td>
+<td style="text-align: right;">0.000 / —</td>
+<td style="text-align: right;">71.613 / —</td>
+<td style="text-align: right;">92.074 / —</td>
+<td style="text-align: right;">3.629 / —</td>
+</tr>
+</tbody>
+</table>
+<!-- /contains_non_singlets -->
+
+<details>
+<summary>四库明细（Top-1、3、5、10，重建结果与耗时）</summary>
+<p><a href="../../../docs/assets/benchmark-nonsinglets.svg"><img alt="BorylXAT-DB、BDE、Octa-MK 和 Duan 的 Top-k 匹配率、出图情况及重建耗时" src="../../../docs/assets/benchmark-nonsinglets.svg" /></a></p>
+</details>
+<p>BorylXAT-DB 收录氯原子转移反应中分别优化的硼基自由基、含氯底物、B–Cl 产物和碳自由基。BDE 的 246,323 个含碳双重态自由基片段来自均裂，占本组可评分输入的 94.2%。组间差异还受化学组成影响。cell2mol 在 BDE 上均未出图，其中 246,322 例未找到满足总电荷的分配。</p>
+<p><a href="https://archive.materialscloud.org/records/6y3x4-np254">Octa-MK</a> 和 <a href="https://doi.org/10.1021/jacsau.2c00547.s001">Duan</a> 收录配合物在不同自旋态下成对优化的结构。<a href="https://github.com/gentle1999/TMC-SpinPairs">TMC-SpinPairs</a> 假设配体为闭壳层，用 g-xTB 的 Wiberg 键级核验配体连接并确定整数键级。</p>
+<p>6,552 条输入中，21 条未通过末步收敛检查，239 条未通过模板、价态或骨架核验。可评分的 Octa-MK 和 Duan 结构分别为 3,491 和 2,801 条。<a href="https://github.com/gentle1999/TMC-SpinPairs/tree/main/datasets/co-dioxolene">Co–Dioxolene</a> 的 90 条主集结构单独评测。</p>
+<h2 id="如何读表和图">如何读表和图</h2>
+<p><strong>标记规则</strong></p>
+<p>各库和组内汇总分别标出最佳 Top-1。Top-3、Top-5、Top-10 的各自最高值须严格超过最佳 Top-1 才标出。按命中数比较，并列均标出。表中用粗体，图中用粗体加下划线。图中方法名加粗表示 MolGR 后端。</p>
+<p>GEOM-QM9 上，TMC-LewisGen 的 Top-1 命中 133,098 条（99.981%）。两个 MolGR 后端的 Top-3、Top-5 和 Top-10 均命中 133,086 条（99.972%），少 12 条。因此仅标出 TMC-LewisGen 的 Top-1。</p>
+<p><strong>匹配与计数</strong></p>
+<p>前 <em>k</em> 张图中有任一张与参考图等价，即计一次 Top-<em>k</em> 命中。比较允许共振等价，忽略立体化学和金属配位键。堆叠条与匹配率均以可评分输入为分母。</p>
+<ul>
+<li><strong>Match</strong> 至少一张图命中。</li>
+<li><strong>Timeout</strong> 重建超时且未返回图。</li>
+<li><strong>No match</strong> 其余输入，含比较未决的结构。</li>
+</ul>
+<p><strong>重建耗时</strong></p>
+<p>合并各次调用的耗时计算分位数，含失败调用和 260 条无核验参考图的输入。超时按 10,000 ms 计，超时前返回的图仍按原名次评分。每张图的比较另计时，限时 5 秒。MolGR Python 在 Duan 上的 149 次超时均计入耗时，其中 143 条可评分，计入 Timeout。</p>
+<p>耗时轴为对数刻度。圆点表示 P50，箱体表示 P25–P75，两端短线表示 P05 和 P95，菱形表示 P99。</p>
+<h2 id="数据和复现">数据和复现</h2>
+<p><a href="../../../docs/benchmarks/summary.csv">分库与分组汇总（CSV）</a> · <a href="../../../docs/benchmarks/pooled.csv">七库总计（CSV）</a> · <a href="https://github.com/gentle1999/MolGR/releases/download/v0.1.12/molgr-benchmark-f7f8aa007957bd467218062aad5455ae93db9be3.zip">逐例归档（ZIP）</a> · <a href="../../benchmarks/dataset_xyz_benchmark/index.html">复现指南</a> · <a href="../../benchmarks/versions.html">评测软件与版本</a></p>
+<p><code>timeout</code> 和 <code>all_timeout_no_graph</code> 分别统计可评分输入和全部输入中超时且未出图的次数。MolGR Python 在 tmQMg-Corrected 和 Duan 上分别超时 34 和 149 次。其余 566,617 条输入的候选数、首次命中名次和最终判定在两个后端间均一致。</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.top", "content.code.copy"], "search": "../../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.79ae519e.min.js"></script>
+      
+        <script src="../../../docs/javascripts/rule-links.js"></script>
+      
+    
+  </body>
+</html>
