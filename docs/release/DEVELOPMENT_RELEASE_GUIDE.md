@@ -1,8 +1,8 @@
 # Publish to PyPI
 
-Create a `vX.Y.Z` tag and GitHub Release from `main`. Clear the pre-release option and select **Publish release**. After checks pass, the workflow uploads wheels and the source archive to PyPI and attaches them to the release.
+Create a stable tag `vX.Y.Z` from `main`. For documentation or metadata revisions, use `vX.Y.Z.postN`, for example `v0.1.12.post1`. Create a GitHub Release from the tag, clear the pre-release option and select **Publish release**.
 
-After PyPI publication, the workflow [archives both documentation languages](../development/DEVELOPMENT.md#publish-the-documentation) from the same tag.
+After checks pass, the workflow uploads wheels and the source archive to PyPI, attaches them to the release and [archives both documentation languages](../development/DEVELOPMENT.md#publish-the-documentation) from the same tag. Benchmark records retain the version actually tested.
 
 ## Check wheels before release
 

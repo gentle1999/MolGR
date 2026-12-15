@@ -45,7 +45,7 @@ PRs targeting `main` or `develop` build both languages in strict mode. The heade
 | Path | Contents | Updated when |
 | --- | --- | --- |
 | `dev/` | Development documentation from `main` | Documentation or build inputs change on `main` |
-| `vX.Y.Z/` | English and Chinese documentation for a stable release | First archived after publication on PyPI |
+| `vX.Y.Z/`, `vX.Y.Z.postN/` | English and Chinese documentation for a stable release | First archived after publication on PyPI |
 | `latest/` | Redirect to the highest archived stable version | Tracks that version |
 
 The site opens `latest/` by default and `dev/` before the first stable release. To cite a specific version, replace `latest` with the full tag, for example `v0.1.12/docs/reference/api.html`. [All tags](https://github.com/gentle1999/MolGR/tags)

@@ -1,8 +1,8 @@
 # 发布到 PyPI
 
-在 GitHub 上从 `main` 创建 `vX.Y.Z` 标签和 Release，取消勾选预发布，点击 **Publish release**。检查通过后，工作流将 wheel 和源码包上传至 PyPI 并附加到 Release。
+从 `main` 创建正式版标签 `vX.Y.Z`。仅修订文档或发布元数据时可用 `vX.Y.Z.postN`，例如 `v0.1.12.post1`。在 GitHub 上用该标签创建 Release，取消勾选预发布，点击 **Publish release**。
 
-PyPI 发布成功后，工作流从同一标签[归档双语文档](../development/DEVELOPMENT.zh-CN.md#发布文档)。
+检查通过后，工作流将 wheel 和源码包上传至 PyPI 并附加到 Release，再从同一标签[归档双语文档](../development/DEVELOPMENT.zh-CN.md#发布文档)。评测记录保留实际受测的软件版本。
 
 ## 发布前检查 wheel
 

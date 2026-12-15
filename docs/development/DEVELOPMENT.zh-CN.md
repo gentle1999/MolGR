@@ -45,7 +45,7 @@ uv run --isolated --locked --only-group docs --python 3.11 mkdocs serve
 | 入口 | 内容 | 更新时间 |
 | --- | --- | --- |
 | `dev/` | `main` 上的开发文档 | 文档或构建输入合入 `main` 时 |
-| `vX.Y.Z/` | 对应稳定版的中英文文档 | 包发布到 PyPI 后首次归档 |
+| `vX.Y.Z/`、`vX.Y.Z.postN/` | 对应稳定版的中英文文档 | 包发布到 PyPI 后首次归档 |
 | `latest/` | 指向已归档的最高稳定版本 | 随对应版本更新 |
 
 首页默认打开 `latest/`。首个正式版归档前，首页打开 `dev/`。引用特定版本时，用完整标签替换 `latest`，例如 `v0.1.12/zh-CN/docs/reference/api.html`。[所有标签](https://github.com/gentle1999/MolGR/tags)

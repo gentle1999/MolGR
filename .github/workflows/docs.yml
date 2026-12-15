@@ -18,6 +18,7 @@ on:
       - 'uv.lock'
       - 'scripts/mkdocs_hooks.py'
       - 'scripts/archive_docs.sh'
+      - 'scripts/release_tags.sh'
       - 'scripts/ci_run_docs.sh'
       - '.github/workflows/docs.yml'
   workflow_call:
@@ -61,7 +62,8 @@ jobs:
           set -euo pipefail
           commit=$(git rev-parse HEAD)
           if [[ -n "$RELEASE_TAG" ]]; then
-            [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            source scripts/release_tags.sh
+            [[ "$RELEASE_TAG" =~ $release_tag_pattern ]]
             gh api "repos/$GITHUB_REPOSITORY/releases/tags/$RELEASE_TAG" \
               --jq '(.draft == false) and (.prerelease == false) and (.target_commitish == "main")' | grep -qx true
             curl --fail --silent --show-error --retry 4 --retry-all-errors \
@@ -90,7 +92,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           # Apply the current archive policy even when rebuilding an older release.
-          cp scripts/archive_docs.sh "$RUNNER_TEMP/archive_docs.sh"
+          cp scripts/archive_docs.sh scripts/release_tags.sh "$RUNNER_TEMP/"
           git checkout --detach "$DOCS_SOURCE"
           bash scripts/ci_run_docs.sh bash "$RUNNER_TEMP/archive_docs.sh" "$DOCS_VERSION"
           git push origin gh-pages

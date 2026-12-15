@@ -147,16 +147,22 @@ jobs:
         run: |
           set -euo pipefail
           source_sha="$GITHUB_SHA"
-          release_tag="$EVENT_TAG"
+          release_tag=""
           if [ -n "$REQUESTED_TAG" ]; then
             [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/main ]]
-            [[ "$REQUESTED_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            source scripts/release_tags.sh
+            [[ "$REQUESTED_TAG" =~ $release_tag_pattern ]]
             source_sha=$(git rev-parse "refs/tags/$REQUESTED_TAG^{commit}")
             git merge-base --is-ancestor "$source_sha" origin/main
             gh api "repos/$GITHUB_REPOSITORY/releases/tags/$REQUESTED_TAG" \
               --jq '(.draft == false) and (.prerelease == false) and (.target_commitish == "main")' \
               | grep -qx true
             release_tag="$REQUESTED_TAG"
+          elif [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            source scripts/release_tags.sh
+            if [[ "$EVENT_TAG" =~ $release_tag_pattern ]]; then
+              release_tag="$EVENT_TAG"
+            fi
           fi
           echo "sha=$source_sha" >> "$GITHUB_OUTPUT"
           echo "tag=$release_tag" >> "$GITHUB_OUTPUT"
@@ -261,9 +267,7 @@ jobs:
       (github.event_name == 'release' && github.event.action == 'published' &&
       github.event.release.prerelease == false &&
       github.event.release.target_commitish == 'main' &&
-      startsWith(github.event.release.tag_name, 'v') &&
-      !contains(github.event.release.tag_name, 'rc') &&
-      !contains(github.event.release.tag_name, '.dev'))
+      needs.get-metadata.outputs.release_tag != '')
     strategy:
       fail-fast: false
       matrix:
@@ -441,8 +445,7 @@ jobs:
       (github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'release' && github.event.action == 'published' &&
       github.event.release.prerelease == false && github.event.release.target_commitish == 'main' &&
-      startsWith(github.event.release.tag_name, 'v') &&
-      !contains(github.event.release.tag_name, 'rc') && !contains(github.event.release.tag_name, '.dev'))
+      needs.get-metadata.outputs.release_tag != '')
 
     environment:
       name: pypi
@@ -479,8 +482,17 @@ jobs:
       - name: Build sdist
         run: uv build --sdist --out-dir dist
 
-      - name: Show distributions
-        run: ls -lah dist
+      - name: Check distribution versions against the release tag
+        env:
+          RELEASE_TAG: ${{ needs.get-metadata.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          version=${RELEASE_TAG#v}
+          test -f "dist/molgr-$version.tar.gz"
+          for wheel in dist/*.whl; do
+            [[ -f "$wheel" && "$wheel" == "dist/molgr-$version-"*.whl ]]
+          done
+          ls -lah dist
 
       - name: Publish to PyPI
         run: uv publish

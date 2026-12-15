@@ -7,7 +7,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 def dynamic_metadata(settings, project):
     version = project["version"]
-    stable = re.fullmatch(r"\d+\.\d+\.\d+", version)
+    stable = re.fullmatch(r"\d+\.\d+\.\d+(?:\.post\d+)?", version)
     ref = f"v{version}" if stable else "main"
     site = "https://gentle1999.github.io/MolGR/" + (ref if stable else "dev")
 

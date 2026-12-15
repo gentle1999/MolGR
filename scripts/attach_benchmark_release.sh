@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Run in the stable release job with GH_TOKEN and GH_REPO set.
 set -euo pipefail
+source "$(dirname "${BASH_SOURCE[0]}")/release_tags.sh"
 release_tag=${1:?expected a stable release tag}
-[[ $release_tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+[[ $release_tag =~ $release_tag_pattern ]]
 stage=benchmark-next
 # Listing drafts also distinguishes an empty queue from a failed GitHub request.
 stage_id=$(gh api --paginate "repos/{owner}/{repo}/releases?per_page=100" \
