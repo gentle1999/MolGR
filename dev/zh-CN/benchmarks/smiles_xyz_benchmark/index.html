@@ -1493,16 +1493,16 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.smiles_xyz_be
 CCO
 c1ccccc1
 </code></pre></div>
-<p>可选表头为 <code>smiles</code>、<code>canonicalsmiles</code> 或 <code>canonicalsmi</code>，前一行可写 <code>general</code>。跳过空行和表头后应用 <code>--limit</code>。<a href="https://github.com/gentle1999/MolGR/blob/534f0e48e4bfbf7255624f101c1297da9ce5d446/tests/test_cases.csv">示例文件</a></p>
+<p>可选表头为 <code>smiles</code>、<code>canonicalsmiles</code> 或 <code>canonicalsmi</code>，前一行可写 <code>general</code>。跳过空行和表头后应用 <code>--limit</code>。<a href="https://github.com/gentle1999/MolGR/blob/8ff1de673b5d47780b070dacf63750d5c86e9e1d/tests/test_cases.csv">示例文件</a></p>
 <h2 id="坐标与参考图">坐标与参考图</h2>
 <ol>
 <li>RDKit 解析输入 SMILES，保留源分子作参考，同时生成规范 SMILES 供结果表展示。</li>
 <li>给分子加显式氢，用固定随机种子嵌入三维构象，再用 UFF 力场优化坐标。</li>
-<li>从含氢结构计算总形式电荷和自由基电子数，生成 XYZ 供各方法重建。若准备失败，该输入在每种方法下都记为 <code>skipped</code>。<a href="https://github.com/gentle1999/MolGR/blob/534f0e48e4bfbf7255624f101c1297da9ce5d446/scripts/molgr_cases_smiles_csv.py">输入处理代码</a></li>
+<li>从含氢结构计算总形式电荷和自由基电子数，生成 XYZ 供各方法重建。若准备失败，该输入在每种方法下都记为 <code>skipped</code>。<a href="https://github.com/gentle1999/MolGR/blob/8ff1de673b5d47780b070dacf63750d5c86e9e1d/scripts/molgr_cases_smiles_csv.py">输入处理代码</a></li>
 </ol>
 <details class="rule">
 <summary>比较两次运行或测量 MolGR C++ 批量吞吐</summary>
-<p>对比运行时，固定输入、条目数、方法注册表和<a href="https://github.com/gentle1999/MolGR/blob/534f0e48e4bfbf7255624f101c1297da9ce5d446/benchmarks/uv.lock">依赖锁文件</a>，记录 Git 提交并分开保存输出。默认逐样本串行，MolGR C++ 在分子内并行。加 <code>--jobs N</code>（N &gt; 1）改用原生批处理并行调度样本。</p>
+<p>对比运行时，固定输入、条目数、方法注册表和<a href="https://github.com/gentle1999/MolGR/blob/8ff1de673b5d47780b070dacf63750d5c86e9e1d/benchmarks/uv.lock">依赖锁文件</a>，记录 Git 提交并分开保存输出。默认逐样本串行，MolGR C++ 在分子内并行。加 <code>--jobs N</code>（N &gt; 1）改用原生批处理并行调度样本。</p>
 </details>
 
 

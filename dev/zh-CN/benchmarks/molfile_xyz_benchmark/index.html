@@ -1478,7 +1478,7 @@
 
 
 <h1 id="从-molfile-或-sdf-评测重建">从 Molfile 或 SDF 评测重建</h1>
-<p>用 Molfile 或 SDF 中的坐标重建分子，与同一文件中的分子图比较。<a href="https://github.com/gentle1999/MolGR/tree/534f0e48e4bfbf7255624f101c1297da9ce5d446/tests/data/sdf">样例目录</a> · <a href="../../../benchmarks/molfile_xyz_benchmark/index.html">English</a></p>
+<p>用 Molfile 或 SDF 中的坐标重建分子，与同一文件中的分子图比较。<a href="https://github.com/gentle1999/MolGR/tree/8ff1de673b5d47780b070dacf63750d5c86e9e1d/tests/data/sdf">样例目录</a> · <a href="../../../benchmarks/molfile_xyz_benchmark/index.html">English</a></p>
 <h2 id="运行单个结构">运行单个结构</h2>
 <p><a href="../index.html#环境">创建评测环境</a>后，在仓库根目录运行 <code>MoNNMo.sdf</code> 示例。</p>
 <div class="highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span>.venv-benchmark/bin/activate
@@ -1498,7 +1498,7 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.molfile_xyz_b
 <ol>
 <li>RDKit 以 <code>sanitize=False</code>、<code>removeHs=False</code> 和 <code>strictParsing=False</code> 读取源图，保留显式氢并检查构象坐标。</li>
 <li>从源图计算总形式电荷和自由基电子数，将坐标转为 XYZ 供重建，以源图评分。</li>
-<li>解析失败或缺少坐标时，各方法均记为 <code>skipped</code>。按样本编号查原因。<a href="https://github.com/gentle1999/MolGR/blob/534f0e48e4bfbf7255624f101c1297da9ce5d446/scripts/molgr_cases_molfile.py">输入处理代码</a></li>
+<li>解析失败或缺少坐标时，各方法均记为 <code>skipped</code>。按样本编号查原因。<a href="https://github.com/gentle1999/MolGR/blob/8ff1de673b5d47780b070dacf63750d5c86e9e1d/scripts/molgr_cases_molfile.py">输入处理代码</a></li>
 </ol>
 
 

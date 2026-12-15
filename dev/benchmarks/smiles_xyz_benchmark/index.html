@@ -1493,16 +1493,16 @@ python<span class="w"> </span>-m<span class="w"> </span>benchmarks.smiles_xyz_be
 CCO
 c1ccccc1
 </code></pre></div>
-<p>Optional headers are <code>smiles</code>, <code>canonicalsmiles</code> or <code>canonicalsmi</code>, optionally preceded by <code>general</code>. <code>--limit</code> applies after blank lines and headers are skipped. <a href="https://github.com/gentle1999/MolGR/blob/534f0e48e4bfbf7255624f101c1297da9ce5d446/tests/test_cases.csv">Sample file</a></p>
+<p>Optional headers are <code>smiles</code>, <code>canonicalsmiles</code> or <code>canonicalsmi</code>, optionally preceded by <code>general</code>. <code>--limit</code> applies after blank lines and headers are skipped. <a href="https://github.com/gentle1999/MolGR/blob/8ff1de673b5d47780b070dacf63750d5c86e9e1d/tests/test_cases.csv">Sample file</a></p>
 <h2 id="coordinates-and-reference-graph">Coordinates and reference graph</h2>
 <ol>
 <li>RDKit reads the SMILES, retains the original molecule as the reference, and generates canonical SMILES for the results table.</li>
 <li>It adds explicit hydrogens, embeds a 3D conformer with a fixed random seed, and optimizes the coordinates with the universal force field (UFF).</li>
-<li>The runner derives total formal charge and radical-electron count from the hydrogen-complete graph and supplies XYZ to the methods. If preparation fails, each method receives a <code>skipped</code> record. <a href="https://github.com/gentle1999/MolGR/blob/534f0e48e4bfbf7255624f101c1297da9ce5d446/scripts/molgr_cases_smiles_csv.py">Input preparation</a></li>
+<li>The runner derives total formal charge and radical-electron count from the hydrogen-complete graph and supplies XYZ to the methods. If preparation fails, each method receives a <code>skipped</code> record. <a href="https://github.com/gentle1999/MolGR/blob/8ff1de673b5d47780b070dacf63750d5c86e9e1d/scripts/molgr_cases_smiles_csv.py">Input preparation</a></li>
 </ol>
 <details class="rule">
 <summary>Compare runs or measure MolGR C++ batch throughput</summary>
-<p>For comparisons, keep inputs, count, method registry and <a href="https://github.com/gentle1999/MolGR/blob/534f0e48e4bfbf7255624f101c1297da9ce5d446/benchmarks/uv.lock">lockfile</a> fixed. Record the Git commit and save outputs separately. By default, samples run serially with parallelism within each MolGR C++ reconstruction. Use <code>--jobs N</code> (N &gt; 1) for native batch parallelism across samples.</p>
+<p>For comparisons, keep inputs, count, method registry and <a href="https://github.com/gentle1999/MolGR/blob/8ff1de673b5d47780b070dacf63750d5c86e9e1d/benchmarks/uv.lock">lockfile</a> fixed. Record the Git commit and save outputs separately. By default, samples run serially with parallelism within each MolGR C++ reconstruction. Use <code>--jobs N</code> (N &gt; 1) for native batch parallelism across samples.</p>
 </details>
 
 
