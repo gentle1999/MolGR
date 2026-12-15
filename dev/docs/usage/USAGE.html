@@ -1548,7 +1548,7 @@
     <span class="n">config</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
 <span class="p">)</span>
 </code></pre></div>
-<p>The default is the mutable global <code>molgr.config.CONFIG</code>. Pass a separate <code>config</code> to scope settings to one call. <a href="https://github.com/gentle1999/MolGR/blob/06328663b3b31294b9de1d0beb83377e03b11942/src/molgr/config.py">Configuration fields</a> · <a href="batches.html#process-based-parallelism">Batch parallelism</a></p>
+<p>The default is the mutable global <code>molgr.config.CONFIG</code>. Pass a separate <code>config</code> to scope settings to one call. <a href="https://github.com/gentle1999/MolGR/blob/534f0e48e4bfbf7255624f101c1297da9ce5d446/src/molgr/config.py">Configuration fields</a> · <a href="batches.html#process-based-parallelism">Batch parallelism</a></p>
 <h2 id="smiles-and-explicit-hydrogens">SMILES and explicit hydrogens</h2>
 <p>Keep the original RDKit molecule for coordinates, explicit hydrogens and electron annotations. Ordinary SMILES loses coordinates and some electron annotations.</p>
 <p>Set <code>config.interface.require_smiles_roundtrip = True</code> to <a href="../smiles-roundtrip.html">validate SMILES</a> before return. Read explicit hydrogens and localized bond orders with <code>molgr.mol_from_smiles()</code>. For RDKit aromatic bonds, pass <code>kekulize=False</code> during both reconstruction and reading.</p>

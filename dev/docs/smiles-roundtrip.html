@@ -1565,7 +1565,7 @@
 <p>Changed bond orders affect validation even for resonance equivalents. Use <a href="evaluator-contract.html">graph equivalence</a> for independently sourced graphs.</p>
 <details class="rule">
 <summary>Why can a metal contact appear as an ordinary bond?</summary>
-<p>To satisfy RDKit valence rules, MolGR converts some donor→metal bonds to single bonds. The donor formal charge increases by one and the metal charge decreases by one, preserving total charge. Validation uses the converted graph. <a href="https://github.com/gentle1999/MolGR/blob/06328663b3b31294b9de1d0beb83377e03b11942/tests/test_smiles_roundtrip.py">Regression tests</a></p>
+<p>To satisfy RDKit valence rules, MolGR converts some donor→metal bonds to single bonds. The donor formal charge increases by one and the metal charge decreases by one, preserving total charge. Validation uses the converted graph. <a href="https://github.com/gentle1999/MolGR/blob/534f0e48e4bfbf7255624f101c1297da9ce5d446/tests/test_smiles_roundtrip.py">Regression tests</a></p>
 </details>
 <h2 id="diagnose-a-failure">Diagnose a failure</h2>
 <p>Direct read or validation failures raise <code>molgr.SmilesRoundtripError</code>. <code>str(error)</code> gives the cause. For changed atom fields, <code>error.details</code> may include the one-based source index, field name and both values.</p>
@@ -1575,7 +1575,7 @@
 <li>Ranked calls skip rejected graphs and continue.</li>
 <li>Batch calls record diagnostics in <code>status</code> and continue with the next request.</li>
 </ul>
-<p>Review <code>suspicious_fallback</code> graphs separately. <a href="reference/api.html#diagnostics-and-failure-policy">Reconstruction API</a> · <a href="https://github.com/gentle1999/MolGR/blob/06328663b3b31294b9de1d0beb83377e03b11942/src/molgr/utils/smiles.py">Implementation</a></p>
+<p>Review <code>suspicious_fallback</code> graphs separately. <a href="reference/api.html#diagnostics-and-failure-policy">Reconstruction API</a> · <a href="https://github.com/gentle1999/MolGR/blob/534f0e48e4bfbf7255624f101c1297da9ce5d446/src/molgr/utils/smiles.py">Implementation</a></p>
 
 
 

@@ -1383,7 +1383,7 @@
 input.electronic_state
 </code></pre></div>
 <p>Neutral hydrogen has one electron. Retry with <code>spin_multiplicity=2</code>. For batches, check the failed item’s <code>status</code> and original request first.</p>
-<p>With <code>config.interface.reconstruction_failure_policy = "return_suspicious"</code>, reconstruction failures may return the initial Open Babel graph. Review graphs marked <code>_MolGRReconstructionStatus="suspicious_fallback"</code>. Batch <code>status</code> remains non-<code>None</code>. Invalid input still raises. <a href="https://github.com/gentle1999/MolGR/blob/06328663b3b31294b9de1d0beb83377e03b11942/src/molgr/diagnostics.py">Diagnostic fields</a></p>
+<p>With <code>config.interface.reconstruction_failure_policy = "return_suspicious"</code>, reconstruction failures may return the initial Open Babel graph. Review graphs marked <code>_MolGRReconstructionStatus="suspicious_fallback"</code>. Batch <code>status</code> remains non-<code>None</code>. Invalid input still raises. <a href="https://github.com/gentle1999/MolGR/blob/534f0e48e4bfbf7255624f101c1297da9ce5d446/src/molgr/diagnostics.py">Diagnostic fields</a></p>
 <p><a href="../reference/api.html#diagnostics-and-failure-policy">Diagnostic codes and failure policy</a></p>
 
 
