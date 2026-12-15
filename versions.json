@@ -10,7 +10,9 @@
   {
     "version": "v0.1.12.post1",
     "title": "v0.1.12.post1",
-    "aliases": [],
+    "aliases": [
+      "latest"
+    ],
     "properties": {
       "commit": "534f0e48e4bfbf7255624f101c1297da9ce5d446"
     }
@@ -18,9 +20,7 @@
   {
     "version": "v0.1.12",
     "title": "v0.1.12",
-    "aliases": [
-      "latest"
-    ],
+    "aliases": [],
     "properties": {
       "commit": "f7f8aa007957bd467218062aad5455ae93db9be3",
       "docs_commit": "06328663b3b31294b9de1d0beb83377e03b11942"
