@@ -501,7 +501,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.get-metadata.outputs.release_tag }}
-          files: dist/*
+          files: |
+            dist/molgr-*.whl
+            dist/molgr-*.tar.gz
+          fail_on_unmatched_files: true
 
       - name: Attach queued benchmark results to the stable release
         env:
